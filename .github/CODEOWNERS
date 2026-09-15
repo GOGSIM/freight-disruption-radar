@@ -1,19 +1,19 @@
-/database/                              @member1
-/frontend/src/features/map/             @member1
-/frontend/src/features/freight/         @member1
-/frontend/src/features/hazards/         @member1
-/frontend/src/features/analytics/       @member1
+/database/                              @depressedk1dd17
+/frontend/src/features/map/             @depressedk1dd17
+/frontend/src/features/freight/         @depressedk1dd17
+/frontend/src/features/hazards/         @depressedk1dd17
+/frontend/src/features/analytics/       @depressedk1dd17
 
-/cpp-router/                            @member2
-/frontend/src/features/routing/         @member2
-/frontend/src/features/scenarios/       @member2
+/cpp-router/                            @Konsave1
+/frontend/src/features/routing/         @Konsave1
+/frontend/src/features/scenarios/       @Konsave1
 
-/backend/                               @member3
-/etl/                                   @member3
-/ml/                                    @member3
-/migrations/                            @member3 @member1
+/backend/                               @GOGSIM
+/etl/                                   @GOGSIM
+/ml/                                    @GOGSIM
+/migrations/                            @GOGSIM @depressedk1dd17
 
-/frontend/src/api/                      @member1 @member2
-/contracts/                             @member1 @member2 @member3
-/.github/                               @member1 @member2 @member3
-/compose.yml                            @member1 @member2 @member3
+/frontend/src/api/                      @depressedk1dd17 @Konsave1
+/contracts/                             @depressedk1dd17 @Konsave1 @GOGSIM
+/.github/                               @depressedk1dd17 @Konsave1 @GOGSIM
+/compose.yml                            @depressedk1dd17 @Konsave1 @GOGSIM

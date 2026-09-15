@@ -19,7 +19,7 @@
 Если README расходится с устной договорённостью — сначала создайте Issue/ADR и исправьте README, а уже затем меняйте архитектуру.
 
 > [!IMPORTANT]
-> В репозитории необходимо заменить placeholders `<OWNER>`, `@member1`, `@member2`, `@member3` на реальные GitHub-логины команды. Пока это не сделано, CODEOWNERS и clone-команды считаются шаблонами.
+> GitHub owner: `GOGSIM`. Участник №1: `@depressedk1dd17`; участник №2: `@Konsave1`; участник №3: `@GOGSIM`.
 >
 > **Версия этого operating manual: v2.0.** В неё добавлен обязательный Week 0 / Bootstrap Gate, точные межмодульные контракты и правила, необходимые для одновременного старта всех трёх участников.
 
@@ -83,27 +83,27 @@
 Week 1 начинается только после того, как все пункты ниже отмечены как выполненные:
 
 ```text
-[ ] Private GitHub repository создан
+[x] Private GitHub repository создан
 [ ] Все 3 участника имеют доступ
-[ ] <OWNER>, @member1, @member2, @member3 заменены в README/CODEOWNERS
-[ ] default branch = main
+[x] `GOGSIM`, `@depressedk1dd17`, `@Konsave1`, `@GOGSIM` заменены в README/CODEOWNERS
+[x] default branch = main
 [ ] squash merge включён
 [ ] delete head branches after merge включён
 [ ] PR review policy согласована
-[ ] root repository skeleton merged в main
-[ ] .gitignore существует
-[ ] .gitattributes существует
-[ ] .editorconfig существует
-[ ] .python-version существует
-[ ] .node-version существует
-[ ] .env.example существует
-[ ] compose.yml существует хотя бы с PostGIS
-[ ] Python workspace устанавливается через uv
-[ ] C++ skeleton конфигурируется CMake
-[ ] frontend устанавливается через npm ci
-[ ] contracts/examples содержат bootstrap fixtures
-[ ] data/sample/dev-mini существует
-[ ] CI bootstrap workflow запускается
+[x] root repository skeleton merged в main
+[x] .gitignore существует
+[x] .gitattributes существует
+[x] .editorconfig существует
+[x] .python-version существует
+[x] .node-version существует
+[x] .env.example существует
+[x] compose.yml существует хотя бы с PostGIS
+[x] Python workspace устанавливается через uv
+[x] C++ skeleton конфигурируется CMake
+[x] frontend устанавливается через npm ci
+[x] contracts/examples содержат bootstrap fixtures
+[x] data/sample/dev-mini существует
+[x] CI bootstrap workflow запускается
 [ ] Windows participant выполнил clean clone verification
 [ ] macOS participant выполнил clean clone verification
 ```
@@ -1290,7 +1290,7 @@ ssh -T git@github.com
 ### 9.4. Clone
 
 ```bash
-git clone git@github.com:<OWNER>/freight-disruption-radar.git
+git clone git@github.com:GOGSIM/freight-disruption-radar.git
 cd freight-disruption-radar
 cp .env.example .env
 ```
@@ -1371,7 +1371,7 @@ ssh -T git@github.com
 ### 10.4. Clone
 
 ```powershell
-git clone git@github.com:<OWNER>/freight-disruption-radar.git
+git clone git@github.com:GOGSIM/freight-disruption-radar.git
 Set-Location freight-disruption-radar
 Copy-Item .env.example .env
 ```
@@ -1847,24 +1847,24 @@ Block deletion
 Пример `.github/CODEOWNERS`:
 
 ```text
-/database/                              @member1
-/frontend/src/features/map/             @member1
-/frontend/src/features/freight/         @member1
-/frontend/src/features/hazards/         @member1
-/frontend/src/features/analytics/       @member1
+/database/                              @depressedk1dd17
+/frontend/src/features/map/             @depressedk1dd17
+/frontend/src/features/freight/         @depressedk1dd17
+/frontend/src/features/hazards/         @depressedk1dd17
+/frontend/src/features/analytics/       @depressedk1dd17
 
-/cpp-router/                            @member2
-/frontend/src/features/routing/         @member2
-/frontend/src/features/scenarios/       @member2
+/cpp-router/                            @Konsave1
+/frontend/src/features/routing/         @Konsave1
+/frontend/src/features/scenarios/       @Konsave1
 
-/backend/                               @member3
-/etl/                                   @member3
-/ml/                                    @member3
-/migrations/                            @member3 @member1
+/backend/                               @GOGSIM
+/etl/                                   @GOGSIM
+/ml/                                    @GOGSIM
+/migrations/                            @GOGSIM @depressedk1dd17
 
-/.github/                               @member1 @member2 @member3
-/infra/                                 @member1 @member2 @member3
-/compose.yml                            @member1 @member2 @member3
+/.github/                               @depressedk1dd17 @Konsave1 @GOGSIM
+/infra/                                 @depressedk1dd17 @Konsave1 @GOGSIM
+/compose.yml                            @depressedk1dd17 @Konsave1 @GOGSIM
 ```
 
 Review matrix:

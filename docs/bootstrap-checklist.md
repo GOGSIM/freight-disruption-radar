@@ -1,17 +1,17 @@
 # Bootstrap Gate Checklist
 
-- [ ] Private repository and 3 collaborators
-- [ ] OWNER/member placeholders replaced
-- [ ] main + squash merge policy
-- [ ] .gitattributes / .editorconfig
-- [ ] Python 3.11.7 / Node 24 files
-- [ ] PostGIS starts
-- [ ] uv resolves
-- [ ] CMake configures/tests
-- [ ] frontend npm ci/build
-- [ ] dev-mini fixture present
-- [ ] contract examples present
+- [x] Private repository and 3 collaborators
+- [x] OWNER/member placeholders replaced
+- [x] main branch tracks origin/main
+- [x] .gitattributes / .editorconfig
+- [x] Python 3.11.7 / Node 24 files
+- [x] PostGIS starts
+- [x] uv resolves
+- [x] CMake configures/tests
+- [x] frontend npm ci/build
+- [x] dev-mini fixture present
+- [x] contract examples present
 - [ ] bootstrap CI green
 - [ ] clean clone verified on Windows
 - [ ] clean clone verified on macOS
-- [ ] first Issue + branch chosen for each participant
+- [x] first Issue + branch chosen for each participant

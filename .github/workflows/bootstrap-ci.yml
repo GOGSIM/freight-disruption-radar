@@ -44,3 +44,56 @@ jobs:
             echo 'Raw/processed data must not be tracked'
             exit 1
           fi
+
+  python-bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python packages
+        run: python -m compileall backend etl ml scripts
+      - name: Run bootstrap checks
+        run: |
+          python scripts/verify_environment.py
+          python scripts/smoke_test.py
+
+  cpp-bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure CMake
+        run: cmake -S cpp-router -B build/cpp-router
+      - name: Build C++ smoke target
+        run: cmake --build build/cpp-router --parallel
+      - name: Run C++ smoke tests
+        run: ctest --test-dir build/cpp-router --output-on-failure
+
+  frontend-bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Check frontend bootstrap
+        working-directory: frontend
+        run: |
+          npm run typecheck
+          npm test -- --run
+          npm run build
+
+  db-bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start PostGIS
+        run: docker compose up -d db
+      - name: Check PostGIS status
+        run: docker compose ps

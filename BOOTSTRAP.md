@@ -4,7 +4,7 @@
 
 Перед merge:
 
-1. Замените `<OWNER>`, `@member1`, `@member2`, `@member3`.
+1. GitHub owner и CODEOWNERS заполнены: `GOGSIM`, `@depressedk1dd17`, `@Konsave1`, `@GOGSIM`.
 2. Проверьте `.env.example`; не коммитьте `.env`.
 3. Выполните `docker compose up -d db` и `docker compose ps`.
 4. Убедитесь, что `data/sample/dev-mini` и `contracts/examples` закоммичены.
