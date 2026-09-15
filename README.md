@@ -84,12 +84,12 @@ Week 1 начинается только после того, как все пу
 
 ```text
 [x] Private GitHub repository создан
-[ ] Все 3 участника имеют доступ
+[x] Все 3 участника имеют доступ
 [x] `GOGSIM`, `@depressedk1dd17`, `@Konsave1`, `@GOGSIM` заменены в README/CODEOWNERS
 [x] default branch = main
-[ ] squash merge включён
-[ ] delete head branches after merge включён
-[ ] PR review policy согласована
+[x] squash merge включён
+[x] delete head branches after merge включён
+[x] PR review policy согласована
 [x] root repository skeleton merged в main
 [x] .gitignore существует
 [x] .gitattributes существует
@@ -104,8 +104,8 @@ Week 1 начинается только после того, как все пу
 [x] contracts/examples содержат bootstrap fixtures
 [x] data/sample/dev-mini существует
 [x] CI bootstrap workflow запускается
-[ ] Windows participant выполнил clean clone verification
-[ ] macOS participant выполнил clean clone verification
+[x] Windows participant выполнил clean clone verification
+[x] macOS participant выполнил clean clone verification
 ```
 
 Если хотя бы один обязательный пункт красный, команда не начинает строить production-функции: сначала исправляется bootstrap.
@@ -1880,6 +1880,38 @@ Review matrix:
 | ETL | №3 | №1 |
 | ML | №3 | №1 |
 | CI/infra | совместно | второй участник |
+
+Правила review:
+
+1. Нельзя пушить рабочие изменения напрямую в `main`.
+2. Любая задача делается в отдельной ветке: `feat/...`, `fix/...`, `refactor/...`, `docs/...`.
+3. После завершения создаётся Pull Request в `main`.
+4. Для merge нужен минимум **1 approval от другого участника**.
+5. Автор PR сам себе approval не ставит.
+6. Все комментарии reviewer должны быть либо исправлены, либо обсуждены и закрыты.
+7. Если CI красный — merge запрещён.
+8. Основной способ merge — **Squash merge**.
+9. После merge feature-ветка удаляется.
+
+Предметные правила reviewer:
+
+- **DB / PostgreSQL / PostGIS / SQL — участник №1.** PR обязательно смотрит **участник №3**, потому что №3 использует схему БД из Python/FastAPI/ETL. Проверяется совместимость схемы с backend, миграции, названия полей, типы данных, constraints и API-потребности.
+- **C++ routing / Dijkstra / A* / graph logic — участник №2.** PR обязательно смотрит **участник №3**, потому что №3 отвечает за интеграцию C++ через pybind11 в Python backend. Проверяется публичный C++ contract, типы, обработка ошибок, формат входа/выхода и совместимость с Python binding.
+- **Python / FastAPI / ETL / ML — участник №3.** PR смотрит **участник №1 или №2** в зависимости от затронутой части. Если PR связан с БД/ETL — предпочтителен review №1. Если PR связан с routing/pybind11 — предпочтителен review №2. Если это чистый API/ML — подходит любой из №1/№2.
+- **Frontend №1 — карта / freight / hazards / analytics.** PR смотрит **участник №2**. Проверяется, что изменения не ломают общий frontend, shared-компоненты, routing UI и API types.
+- **Frontend №2 — routing / scenario simulator / route comparison.** PR смотрит **участник №1**. Проверяется совместимость с картой, слоями, общими компонентами и визуальным стилем.
+
+Короткая схема:
+
+```text
+№1 DB        → review №3
+№2 C++       → review №3
+№3 Python    → review №1 или №2
+№1 Frontend  → review №2
+№2 Frontend  → review №1
+```
+
+Главная цель — не формальное review, а проверка каждой границы между модулями тем участником, который реально будет использовать этот модуль дальше.
 
 ---
 

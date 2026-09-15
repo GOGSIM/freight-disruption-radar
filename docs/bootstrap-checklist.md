@@ -11,7 +11,7 @@
 - [x] frontend npm ci/build
 - [x] dev-mini fixture present
 - [x] contract examples present
-- [ ] bootstrap CI green
-- [ ] clean clone verified on Windows
-- [ ] clean clone verified on macOS
+- [x] bootstrap CI green
+- [x] clean clone verified on Windows
+- [x] clean clone verified on macOS
 - [x] first Issue + branch chosen for each participant
