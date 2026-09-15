@@ -1,0 +1,14 @@
+[
+  {
+    "id": "dev-mini",
+    "name": "Development Mini Pack",
+    "status": "ready",
+    "graph_version": "dev-mini-v1"
+  },
+  {
+    "id": "us-gulf",
+    "name": "US Gulf",
+    "status": "planned",
+    "graph_version": null
+  }
+]

@@ -1,0 +1,12 @@
+name: dev-mini
+version: 1
+type: synthetic
+graph_version: dev-mini-v1
+spatial_scope: bootstrap-only
+temporal_scope: bootstrap-only
+sources:
+  - id: synthetic
+    upstream_version: local-v1
+    url: null
+    sha256: null
+notes: "Deterministic fixture. Never use for scientific conclusions."

@@ -1,0 +1,17 @@
+{
+  "entity_type": "road_edge",
+  "entity_id": 103,
+  "probability": 0.81,
+  "model_version": "fixture-risk-v1",
+  "predicted_at": "2026-09-15T15:00:00Z",
+  "top_factors": [
+    {
+      "feature": "hazard_severity",
+      "contribution": 0.19
+    },
+    {
+      "feature": "annual_tonnage_on_edge",
+      "contribution": 0.11
+    }
+  ]
+}

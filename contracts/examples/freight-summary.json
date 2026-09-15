@@ -1,0 +1,18 @@
+{
+  "data_pack": "dev-mini",
+  "total_tonnage": 150000.0,
+  "total_value_usd": 240000000.0,
+  "flow_count": 2,
+  "top_commodities": [
+    {
+      "code": "FOOD",
+      "name": "Food",
+      "tonnage": 90000.0
+    },
+    {
+      "code": "CHEM",
+      "name": "Chemicals",
+      "tonnage": 60000.0
+    }
+  ]
+}

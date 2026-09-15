@@ -1,0 +1,19 @@
+/database/                              @member1
+/frontend/src/features/map/             @member1
+/frontend/src/features/freight/         @member1
+/frontend/src/features/hazards/         @member1
+/frontend/src/features/analytics/       @member1
+
+/cpp-router/                            @member2
+/frontend/src/features/routing/         @member2
+/frontend/src/features/scenarios/       @member2
+
+/backend/                               @member3
+/etl/                                   @member3
+/ml/                                    @member3
+/migrations/                            @member3 @member1
+
+/frontend/src/api/                      @member1 @member2
+/contracts/                             @member1 @member2 @member3
+/.github/                               @member1 @member2 @member3
+/compose.yml                            @member1 @member2 @member3

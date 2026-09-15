@@ -1,0 +1,21 @@
+{
+  "origin_node": 1,
+  "destination_node": 6,
+  "shortest": {
+    "edge_ids": [
+      101,
+      103,
+      105
+    ],
+    "distance_m": 3000
+  },
+  "safest_fixture_risk": {
+    "risk_lambda": 2.0,
+    "edge_ids": [
+      107,
+      109,
+      111
+    ],
+    "distance_m": 3600
+  }
+}

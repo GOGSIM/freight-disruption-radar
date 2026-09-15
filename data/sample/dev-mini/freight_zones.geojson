@@ -1,0 +1,73 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone-west",
+        "name": "Dev West"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -95.405,
+              29.745
+            ],
+            [
+              -95.395,
+              29.745
+            ],
+            [
+              -95.395,
+              29.755
+            ],
+            [
+              -95.405,
+              29.755
+            ],
+            [
+              -95.405,
+              29.745
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "zone-east",
+        "name": "Dev East"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -95.345,
+              29.745
+            ],
+            [
+              -95.335,
+              29.745
+            ],
+            [
+              -95.335,
+              29.755
+            ],
+            [
+              -95.345,
+              29.755
+            ],
+            [
+              -95.345,
+              29.745
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

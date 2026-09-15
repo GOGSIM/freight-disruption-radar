@@ -1,0 +1,12 @@
+[
+  {
+    "id": "dev-west",
+    "name": "Dev West",
+    "country_code": "XX"
+  },
+  {
+    "id": "dev-east",
+    "name": "Dev East",
+    "country_code": "XX"
+  }
+]

@@ -1,0 +1,46 @@
+name: bootstrap-ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  repository-sanity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Required files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f README.md
+          test -f .gitignore
+          test -f .gitattributes
+          test -f .editorconfig
+          test -f .env.example
+          test -f compose.yml
+          test -d contracts/examples
+          test -d data/sample/dev-mini
+      - name: Validate JSON fixtures
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          files = list(Path('contracts/examples').glob('*.json')) + list(Path('data/sample/dev-mini').glob('*.json'))
+          for p in files:
+              json.loads(p.read_text(encoding='utf-8'))
+              print('OK', p)
+          PY
+      - name: Reject obvious secrets and large raw artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -E '(^|/)\.env$|\.(pem|key)$'; then
+            echo 'Tracked secret-like file detected'
+            exit 1
+          fi
+          if git ls-files | grep -E '^data/(raw|processed)/'; then
+            echo 'Raw/processed data must not be tracked'
+            exit 1
+          fi

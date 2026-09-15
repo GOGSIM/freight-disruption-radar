@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "haz-1",
+        "type": "flood",
+        "severity": 0.81,
+        "start_at": "2026-09-15T12:00:00Z",
+        "end_at": "2026-09-16T12:00:00Z"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -95.382,
+              29.745
+            ],
+            [
+              -95.358,
+              29.745
+            ],
+            [
+              -95.358,
+              29.755
+            ],
+            [
+              -95.382,
+              29.755
+            ],
+            [
+              -95.382,
+              29.745
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

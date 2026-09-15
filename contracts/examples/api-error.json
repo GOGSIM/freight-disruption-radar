@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "ROUTE_NOT_FOUND",
+    "message": "No route exists for the selected origin and destination.",
+    "details": {
+      "data_pack": "dev-mini"
+    },
+    "request_id": "bootstrap-example"
+  }
+}
