@@ -1,4 +1,8 @@
-"""Minimal FastAPI application factory for Week 0 bootstrap."""
+"""FastAPI application factory for the Python foundation."""
+
+from __future__ import annotations
+
+from backend.app.schemas import HealthLiveResponse
 
 
 def create_app():
@@ -11,11 +15,15 @@ def create_app():
             "Install backend extras before running the API."
         ) from exc
 
+    from backend.app.api.v1.router import router as v1_router
+
     app = FastAPI(title="Freight Disruption Radar", version="0.0.0")
 
-    @app.get("/health/live")
-    def live() -> dict[str, str]:
-        return {"status": "ok"}
+    @app.get("/health/live", response_model=HealthLiveResponse)
+    def live() -> HealthLiveResponse:
+        return HealthLiveResponse(status="ok")
+
+    app.include_router(v1_router)
 
     return app
 
@@ -24,4 +32,3 @@ try:
     app = create_app()
 except RuntimeError:
     app = None
-

@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import unittest
+
+
+try:
+    from fastapi.testclient import TestClient
+except (ModuleNotFoundError, RuntimeError):  # pragma: no cover - depends on backend extra
+    TestClient = None
+
+
+@unittest.skipIf(TestClient is None, "FastAPI TestClient requires backend extras")
+class AppTests(unittest.TestCase):
+    def setUp(self) -> None:
+        from backend.app.main import create_app
+
+        self.client = TestClient(create_app())
+
+    def test_health_live(self) -> None:
+        response = self.client.get("/health/live")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+
+    def test_openapi_contains_week_1_routes(self) -> None:
+        openapi = self.client.get("/openapi.json").json()
+        paths = openapi["paths"]
+
+        expected_paths = {
+            "/health/live",
+            "/api/v1/data-packs",
+            "/api/v1/regions",
+            "/api/v1/freight/summary",
+            "/api/v1/hazards",
+            "/api/v1/hazards/{hazard_id}",
+            "/api/v1/hazards/{hazard_id}/exposure",
+            "/api/v1/routes/compare",
+            "/api/v1/risk/prediction",
+        }
+
+        self.assertTrue(expected_paths.issubset(paths))
+
+
+if __name__ == "__main__":
+    unittest.main()

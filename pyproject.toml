@@ -4,11 +4,15 @@ version = "0.0.0"
 description = "Bootstrap workspace for Freight Disruption Radar."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
-dependencies = []
+dependencies = [
+    "pydantic>=2.13",
+    "PyYAML>=6.0",
+]
 
 [project.optional-dependencies]
 backend = [
     "fastapi>=0.140",
+    "httpx2>=2.13.1",
     "uvicorn[standard]>=0.35",
 ]
 db = [
@@ -29,4 +33,3 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-
