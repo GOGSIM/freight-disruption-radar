@@ -87,82 +87,82 @@
 
 ### 2. meta.dataset_releases — версии данных
 
-Назначение: хранить сведения о конкретной версии полученных данных.
-Источник отвечает на вопрос «откуда данные?», а релиз — «какие именно данные
-мы использовали?». У одного источника может быть много релизов.
+Назначение: идентифицировать конкретную версию входных данных и её происхождение.
+Статус: предложенное исправление замечания GOGSIM; требуется review до миграций.
 
-Статус: предложение для review участника №3.
-Для первого черновика одна запись представляет один неизменяемый файл или архив.
-Гранулярность многофайловых наборов требуется согласовать отдельно.
+Режим external — один неизменяемый внешний файл/архив с полным provenance.
+Режим synthetic — локальный версионируемый fixture pack без обязательной загрузки
+из сети. Режим задаётся доверенной конфигурацией ingestion/manifest, а не используется
+для обхода проверок внешних данных. Разные source kinds допустимы только явно.
 
-Поля:
-
-- id — bigint, обязательное. Внутренний идентификатор, PK.
-- source_id — bigint, обязательное. FK → meta.data_sources.id.
-- upstream_version — text, обязательное. Версия поставщика или обозначение снимка.
-- retrieved_at — timestamptz, обязательное. Время первого получения этого релиза.
-- source_url — text, обязательное. Адрес происхождения данных.
-- sha256 — text, обязательное. Контрольная сумма фактического файла или архива.
-- file_size — bigint, обязательное. Размер этого же файла или архива в байтах.
-- spatial_scope — text, обязательное. Территория, которую охватывают данные.
-- temporal_scope — text, обязательное. Период, к которому относятся данные.
-- schema_version — text, обязательное. Версия структуры данных; её смысл нужно
-  одинаково определить в manifest и ETL.
+| Поле | Тип | NULL допустим | Значение |
+|---|---|---|---|
+| id | bigint | нет | PK |
+| source_id | bigint | нет | FK meta.data_sources.id |
+| provenance_kind | text | нет | external / synthetic |
+| upstream_version | text | нет | Версия источника |
+| synthetic_key | text | только external | Стабильный ключ fixture pack/release |
+| retrieved_at | timestamptz | только synthetic | Фактическое время получения, не выдумывать |
+| source_url | text | только synthetic | Фактический адрес происхождения |
+| sha256 | text | только synthetic | Checksum реального артефакта |
+| file_size | bigint | только synthetic | Размер того же артефакта в байтах |
+| spatial_scope | text | нет | Территориальный охват |
+| temporal_scope | text | нет | Временной охват; synthetic может быть bootstrap-only |
+| schema_version | text | нет | Версия нормализованного входного контракта loader |
 
 Ограничения:
 
-- PRIMARY KEY (id).
-- source_id должен ссылаться на существующий источник.
-- file_size ≥ 0.
-- sha256 содержит ровно 64 шестнадцатеричных символа; предложение — нижний регистр.
-- Обязательные текстовые поля не могут быть пустыми или состоять из пробелов.
-- Предлагаемый ключ повторного ingest: UNIQUE (source_id, upstream_version, sha256).
-  Он применим после согласования гранулярности релиза. Повторная загрузка того же
-  релиза должна использовать существующую запись, а не создавать дубликат.
+- PK(id), FK(source_id), provenance_kind IN ('external','synthetic').
+- external: retrieved_at, source_url, sha256, file_size NOT NULL; synthetic_key IS NULL.
+- synthetic: synthetic_key NOT NULL и непустой; четыре provenance-поля выше могут
+  оставаться NULL. NULL означает отсутствие сведений, а не нулевой размер или checksum.
+- Если file_size указан: >=0. Если sha256 указан: 64 hex-символа нижнего регистра.
+- sha256 и file_size либо оба NULL, либо оба заполнены для одного артефакта.
+- Любое заполненное текстовое поле непустое после trim.
+- Все timestamps timezone-aware. started_at загрузки не заменяет retrieved_at релиза.
 
-Связи:
+Повторный ingest — два частичных уникальных индекса:
 
-- Каждый релиз принадлежит ровно одному источнику.
-- В дальнейшем meta.ingestion_runs будет хранить отдельные попытки загрузки.
-- Нормализованные данные должны сохранять связь с релизом своего происхождения;
-  конкретные FK определяются при проектировании соответствующих таблиц.
+- UNIQUE(source_id, upstream_version, sha256) WHERE provenance_kind='external'.
+- UNIQUE(source_id, synthetic_key) WHERE provenance_kind='synthetic'.
 
-Удаление и изменение:
+Обычный UNIQUE с nullable sha256 не защищает synthetic от повторов, поэтому ключи
+разделены. synthetic_key включает pack name/version и source id/upstream version.
+Его компоненты задаются loader структурно; сериализация JSON-массива строк избегает
+коллизий разделителей. Изменение содержимого fixture требует повышения pack version.
+Ключ версии не является checksum и не доказывает идентичность произвольных файлов.
+При неизменном ключе, но других metadata loader сообщает version conflict, не
+переписывает существующий релиз. Обнаружение произвольной правки содержимого при
+том же manifest требует отдельной проверки Git/fixture hashes перед ingest.
 
-- Предложение: запрещать удаление релиза, на который ссылаются загруженные данные.
-- Не перезаписывать checksum и содержимое уже используемого релиза. Изменённые
-  входные данные должны быть представлены отдельной записью релиза.
+Пример dev-mini из действующего manifest:
 
-Корректный пример — сценарий проверки:
+- source_id: FK на data_sources.code = synthetic (создать/найти источник явно).
+- provenance_kind: synthetic.
+- upstream_version: local-v1.
+- synthetic_key: ["dev-mini","1","synthetic","local-v1"] (текстовая каноническая JSON-запись).
+- retrieved_at, source_url, sha256, file_size: NULL.
+- spatial_scope и temporal_scope: bootstrap-only.
+- schema_version: dev-mini-loader-v1 — предложенная явная константа seed adapter,
+  а не выдуманная версия поставщика; закрепить в контракте №3.
 
-- Источник dev-mini уже существует.
-- Для фактического локального архива вычислены sha256 и file_size.
-- Указаны его версия, адрес происхождения, территория и период.
-- retrieved_at записан с часовым поясом.
-- Это описание проверки, а не готовая строка для INSERT: checksum нельзя выдумывать.
+Отсутствие retrieved_at/file_size и явные url:null/sha256:null в manifest поэтому
+допустимы для synthetic seed без фиктивных значений. Внешний релиз с такими же
+пропусками должен отклоняться. Никакого DEFAULT now() для неизвестного retrieved_at.
 
-Некорректные примеры:
+Удаление: RESTRICT при наличии связанных данных. Входной release и его содержимое
+неизменяемы; ingestion_runs хранит отдельные попытки загрузки.
+Индексы: PK, два частичных UNIQUE и общий индекс source_id для поиска обоих режимов.
+Потребитель: provenance UI, ETL repeatability, выбор точных входов расчёта.
 
-- Релиз с source_id, которого нет в meta.data_sources: нарушение FK.
-- file_size = -1: нарушение проверки размера.
-- sha256 = unknown: нарушение формата checksum.
+Негативные сценарии: внешний релиз без checksum; synthetic без synthetic_key;
+повтор того же synthetic_key; отрицательный размер; несуществующий source_id.
+Позитивный сценарий: текущий dev-mini manifest с NULL provenance принимается seed
+adapter, повторная загрузка использует тот же release. Это спецификация будущих
+проверок, не утверждение о выполненных DB-тестах.
 
-Индексы:
-
-- PK обеспечивает поиск релиза по id.
-- Предлагаемый UNIQUE создаёт индекс с source_id первым полем, который подходит
-  для поиска релизов источника. Отдельный индекс только на source_id пока не нужен.
-
-Пример использования:
-
-- Показать пользователю источник, версию и дату получения данных.
-- Определить, какой снимок использовался при воспроизведении расчёта.
-
-Открытые вопросы:
-
-- Как оформляется source_url локального dev-mini?
-- Как описываются многофайловые релизы и их checksum?
-- Нужны ли структурированные границы периода вместо temporal_scope text?
+Открытый вопрос: формат многофайлового external release требует отдельного решения;
+synthetic nullable case не распространяется на внешний ETL автоматически.
 
 ### 3. core.countries — страны
 
@@ -354,8 +354,296 @@
 - Как исключить двойной подсчёт при сопоставлении одной исходной категории
   с несколькими каноническими категориями?
 
-## Готовность первого черновика
+### 6. core.transport_modes — виды транспорта
 
-Описаны пять начальных таблиц. SQL, миграции и проверки в работающей БД ещё
-не реализованы. Следующий шаг — review участника №3 и перенос согласованных
-связей в ER-диаграмму. Нерешённые вопросы не считаются принятыми контрактами.
+Канонические виды перевозок.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| code | text | UNIQUE, например road |
+| name | text | непустое |
+
+Ограничения и качество: code/name непустые. Только road участвует в текущем автомобильном routing.
+
+Потребитель и индексы: Фильтр грузопотоков; достаточно индекса UNIQUE(code).
+
+
+Связи: один вид транспорта используется многими freight_flows через transport_mode_id.
+Удаление используемого mode запрещено (RESTRICT). Пример: code=road,
+name=Автомобильные перевозки. Пустое имя и повтор code=road отклоняются.
+В dev-mini mode отсутствует в CSV: seed adapter явно задаёт road для этого pack,
+не делает такое предположение для всех будущих внешних источников.
+
+## Расширение W1: зоны, граф, события и маршруты
+
+Статус: proposed для review №3 и №2. Это дизайн, не выполненные миграции.
+Все поля обязательны, кроме помеченных NULL. Все текстовые ключи непустые.
+Время — UTC/timestamptz; distance — метры; geometry — EPSG:4326.
+Удаление записей по FK по умолчанию RESTRICT; очистка derived-данных — отдельная
+транзакционная операция, не каскадное удаление источников.
+
+### meta.ingestion_runs
+
+Одна попытка загрузки конкретного релиза.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| release_id | bigint | FK meta.dataset_releases.id |
+| status | text | queued/running/succeeded/failed |
+| started_at | timestamptz | NULL до старта |
+| finished_at | timestamptz | NULL до завершения |
+| error_message | text | NULL, без секретов |
+
+Ограничения и качество: finished_at >= started_at; terminal status требует времени завершения. Повтор создаёт новый run, но не новый release.
+
+Потребитель и индексы: История загрузки и диагностика ETL; индекс (release_id, started_at).
+
+### core.freight_zones
+
+Грузовая зона в версии исходного набора; это не административный регион.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| source_release_id | bigint | FK meta.dataset_releases.id |
+| source_record_id | text | исходный код зоны |
+| name | text | непустое |
+| geom | geometry(MultiPolygon,4326) | валидная непустая геометрия |
+
+Ограничения и качество: UNIQUE(source_release_id, source_record_id). Нет обязательного region_id: зона может пересекать несколько регионов и стран. Spatial сопоставление отдельно.
+
+Потребитель и индексы: Карта и построение connectors; GiST(geom).
+
+### core.commodity_mappings
+
+Сопоставление категории поставщика с канонической категорией в конкретном релизе.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| source_release_id | bigint | FK meta.dataset_releases.id |
+| coding_scheme | text | непустое |
+| source_code | text | непустое |
+| commodity_id | bigint | FK core.commodities.id |
+
+Ограничения и качество: UNIQUE(source_release_id, coding_scheme, source_code). MVP: один исходный код -> одна категория; несколько исходных кодов могут вести в одну. Mapping с распределением веса требует отдельного решения. Неизвестный код уходит в quarantine, не теряется.
+
+Потребитель и индексы: Нормализация ETL; индекс UNIQUE для lookup и индекс commodity_id для поиска зависимостей.
+
+### core.freight_flows
+
+Один нормализованный O-D поток одной категории, вида транспорта и периода.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| source_release_id | bigint | FK meta.dataset_releases.id |
+| source_record_id | text | стабильный ключ записи ETL |
+| origin_zone_id | bigint | FK core.freight_zones.id |
+| destination_zone_id | bigint | FK core.freight_zones.id |
+| commodity_id | bigint | FK core.commodities.id |
+| transport_mode_id | bigint | FK core.transport_modes.id |
+| period_start | date | включительно |
+| period_end | date | исключительно |
+| tonnage | numeric | метрические тонны, >=0 |
+| monetary_value | numeric | NULL или >=0 |
+| currency_code | text | NULL при неизвестной стоимости |
+| price_basis | text | NULL при неизвестной стоимости; база цен |
+
+Ограничения и качество: UNIQUE(source_release_id, source_record_id); period_end > period_start. Стоимость известна только вместе с currency_code и price_basis. Без конвертации нельзя суммировать разные валюты/базы цен. Origin=destination допустим. Release для flows и release для зон могут различаться, но должны быть зафиксированы manifest.
+
+Потребитель и индексы: Freight summary; индекс (origin_zone_id,destination_zone_id), затем индексы фильтров только по измерениям.
+
+### core.road_nodes
+
+Дорожный узел конкретного снимка графа.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK, внутренний int64 |
+| network_release_id | bigint | FK meta.dataset_releases.id |
+| graph_version | text | версия preprocessing |
+| source_record_id | text | исходный ID узла |
+| geom | geometry(Point,4326) | непустая |
+
+Ограничения и качество: UNIQUE(network_release_id,graph_version,source_record_id); UNIQUE(id,network_release_id,graph_version) для составных FK. Один и тот же OSM ID в разных снимках не означает один внутренний ID.
+
+Потребитель и индексы: Graph loader, ближайший узел; GiST(geom), для meter nearest query — обоснованный GiST geography expression при реализации.
+
+### core.road_edges
+
+Направленное дорожное ребро; обратное направление — другая запись.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK; равен C++ EdgeId |
+| network_release_id | bigint | FK meta.dataset_releases.id |
+| graph_version | text | версия preprocessing |
+| source_record_id | text | ключ сегмента и направления, не только OSM way ID |
+| from_node_id | bigint | FK core.road_nodes.id |
+| to_node_id | bigint | FK core.road_nodes.id |
+| road_class | text | для eligible classes |
+| length_m | double precision | конечное число >0, метры |
+| geom | geometry(LineString,4326) | порядок from -> to |
+
+Ограничения и качество: UNIQUE(network_release_id,graph_version,source_record_id); UNIQUE(id,network_release_id,graph_version). Составные FK для обоих узлов требуют тот же network_release_id и graph_version. Геометрия должна начинаться/заканчиваться у соответствующих узлов (tolerance фиксируется ETL). Базовый граф неизменяемый.
+
+Потребитель и индексы: Загрузка графа и spatial impact; индекс (network_release_id,graph_version), индексы endpoint IDs и GiST(geom).
+
+### core.zone_connectors
+
+Результат привязки одной зоны к узлу одного снимка графа.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| zone_id | bigint | FK core.freight_zones.id |
+| network_release_id | bigint | FK meta.dataset_releases.id |
+| graph_version | text | версия графа |
+| road_node_id | bigint | NULL; FK core.road_nodes.id |
+| source_release_id | bigint | FK meta.dataset_releases.id; релиз геометрии зоны |
+| method | text | point_on_surface_nearest/manual |
+| connector_distance_m | double precision | NULL или конечное >=0 |
+| status | text | resolved/unresolved |
+| validated | boolean | явный флаг проверки |
+| reason | text | NULL только при отсутствии проблемы |
+
+Ограничения и качество: UNIQUE(zone_id,network_release_id,graph_version). Составной FK узла проверяет снимок графа; source_release_id совпадает с релизом зоны через составной FK. Resolved требует node/distance; unresolved требует NULL node/distance, reason и validated=false. Для маршрута нужен resolved AND validated. Изменение привязки после использования -> новая graph_version.
+
+Потребитель и индексы: Поиск коннекторов O-D; UNIQUE lookup. Threshold и eligible classes фиксируются config/manifest.
+
+### core.hazard_types
+
+Канонический тип опасного события.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| code | text | UNIQUE |
+| name | text | непустое |
+
+Ограничения и качество: Непустые code/name, mapping исходных типов на канонические согласуется с №3.
+
+Потребитель и индексы: Фильтр событий; UNIQUE(code).
+
+### core.hazard_events
+
+Версия события из определённого источника.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| source_release_id | bigint | FK meta.dataset_releases.id |
+| source_record_id | text | исходный ID |
+| hazard_type_id | bigint | FK core.hazard_types.id |
+| start_at | timestamptz | начало UTC |
+| end_at | timestamptz | NULL для неизвестного окончания |
+| severity | double precision | NULL либо конечное [0,1] |
+
+Ограничения и качество: UNIQUE(source_release_id,source_record_id). end_at >= start_at. Severity — характеристика события, не ML probability; не подменять ей edge risk. События разных источников не объединяются молча.
+
+Потребитель и индексы: Фильтр по времени/типу; индекс (hazard_type_id,start_at), дополнительные по плану запроса.
+
+### core.hazard_geometries
+
+Одна из геометрий воздействия события с методом и уверенностью.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| hazard_id | bigint | FK core.hazard_events.id |
+| geometry_key | text | стабильный ключ части/метода |
+| geom | geometry(Geometry,4326) | валидная непустая Point/LineString/MultiPolygon |
+| geometry_method | text | source/fixture/buffer и параметры по контракту |
+| confidence | double precision | конечное [0,1] |
+
+Ограничения и качество: UNIQUE(hazard_id,geometry_key). Геометрии одного события объединяются при поиске impacted edges; один edge нельзя учитывать несколько раз. Точка без явного буфера не изображается как площадь воздействия.
+
+Потребитель и индексы: BBox карта и spatial impact; GiST(geom), индекс hazard_id.
+
+### analytics.od_route_assignments
+
+Один baseline маршрут уникальной пары зон в данном графе и connector configuration.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| id | bigint | PK |
+| origin_zone_id | bigint | FK core.freight_zones.id |
+| destination_zone_id | bigint | FK core.freight_zones.id |
+| network_release_id | bigint | FK meta.dataset_releases.id |
+| graph_version | text | версия графа и connectors |
+| origin_connector_id | bigint | FK core.zone_connectors.id |
+| destination_connector_id | bigint | FK core.zone_connectors.id |
+| assignment_version | text | версия алгоритма, настроек и tie-break |
+| status | text | ok/unreachable/unresolved |
+| distance_m | double precision | NULL или конечное >=0 |
+| computed_at | timestamptz | UTC |
+
+Ограничения и качество: UNIQUE(origin_zone_id,destination_zone_id,network_release_id,graph_version,assignment_version). FK коннекторов должны также проверять zone_id и снимок графа. Нет commodity_id: маршрут разделяется всеми flows той же O-D. status=ok требует resolved/validated connectors; failed statuses имеют NULL distance и 0 route edges.
+
+Потребитель и индексы: Привязка flows к baseline, exposure; составной UNIQUE и индексы FK коннекторов.
+
+### analytics.od_route_edges
+
+Позиция направленного ребра в маршруте.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| assignment_id | bigint | PK part 1; FK analytics.od_route_assignments.id |
+| sequence_no | integer | PK part 2; >=0 |
+| edge_id | bigint | FK core.road_edges.id |
+
+Ограничения и качество: PK(assignment_id,sequence_no), позиции непрерывны от 0. Edge должен принадлежать графу assignment; соседние edges связны, первая/последняя вершины совпадают с connector nodes. Это межтабличная проверка ETL/constraint trigger, не обычный CHECK. Повтор edge на разных позициях допустим; exposure дедуплицирует flow.
+
+Потребитель и индексы: Геометрия по порядку, impacted assignments; индекс edge_id.
+
+### analytics.hazard_road_impacts
+
+Факт воздействия одного события на одно ребро при фиксированном методе расчёта.
+
+| Поле | Тип | Правило |
+|---|---|---|
+| hazard_id | bigint | PK part 1; FK core.hazard_events.id |
+| edge_id | bigint | PK part 2; FK core.road_edges.id |
+| impact_version | text | PK part 3; версия метода/параметров |
+| method | text | intersects/dwithin |
+| buffer_m | double precision | конечное >=0; 0 для intersects |
+| computed_at | timestamptz | UTC |
+
+Ограничения и качество: PK(hazard_id,edge_id,impact_version). Не дублировать воздействие от нескольких geometries. Метод и buffer фиксированы для impact_version. Exposure выбирает ровно одну версию, не суммирует версии.
+
+Потребитель и индексы: Affected roads и exposure; PK по hazard, отдельный индекс edge_id.
+
+
+## Составные FK и исполняемые проверки
+
+Для composite FK нужны соответствующие UNIQUE у родителей:
+
+- freight_zones: UNIQUE(id,source_release_id).
+- road_nodes и road_edges: UNIQUE(id,network_release_id,graph_version).
+- zone_connectors: UNIQUE(id,zone_id,network_release_id,graph_version).
+
+zone_connectors(zone_id,source_release_id) ссылается на freight_zones(id,source_release_id).
+Для road_node_id=NULL composite FK допускает отсутствие node только в unresolved;
+CHECK состояния исключает partially resolved запись.
+Каждый assignment connector FK включает connector ID, соответствующий zone ID,
+network_release_id и graph_version.
+
+Связность route_edges, совпадение графа, сумма distance_m и validated connectors
+проверяются loader в транзакции и при необходимости deferred constraint trigger.
+Обычный CHECK не читает соседние строки/таблицы. Успешный пустой путь допустим только
+при совпадающих connector nodes и distance_m=0. Для непустого пути расстояние равно
+сумме length_m в пределах согласованной численной погрешности.
+
+Для geometry: NOT NULL, NOT ST_IsEmpty, ST_IsValid, фиксированный SRID/тип;
+точки и линии должны иметь допустимые lon/lat. NaN/Infinity численных метрик запрещены.
+Внешние плохие записи отклоняются/карантинируются с причиной, не чинятся незаметно.
+
+## Стартовая миграция и W1 scope
+
+Начальная задача включает шесть таблиц: data_sources, dataset_releases, countries,
+regions, commodities, transport_modes. Все шесть должны участвовать в review первой
+миграции. Расширенные сущности W1 задают последующий дизайн; это не требование
+включить все 19 таблиц в один migration revision.
