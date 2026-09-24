@@ -9,6 +9,52 @@
 В именах на диаграмме `meta_` означает схему `meta`, `core_` — схему `core`.
 Например, `meta_data_sources` — это `meta.data_sources`.
 
+## Диаграмма
+
+```mermaid
+erDiagram
+    meta_data_sources ||--o{ meta_dataset_releases : has
+    core_countries ||--o{ core_regions : contains
+
+    meta_data_sources {
+        bigint id PK
+        text code UK
+        text name
+        text description "nullable"
+        timestamptz created_at
+    }
+    meta_dataset_releases {
+        bigint id PK
+        bigint source_id FK "composite unique part 1"
+        text upstream_version "composite unique part 2"
+        timestamptz retrieved_at
+        text source_url
+        text sha256 "composite unique part 3"
+        bigint file_size
+        text spatial_scope
+        text temporal_scope
+        text schema_version
+    }
+    core_countries {
+        bigint id PK
+        text code UK
+        text name
+    }
+    core_regions {
+        bigint id PK
+        bigint country_id FK "composite unique part 1"
+        text coding_scheme "composite unique part 2"
+        text code "composite unique part 3"
+        text name
+    }
+    core_commodities {
+        bigint id PK
+        text code UK
+        text name
+        text description "nullable"
+    }
+```
+
 ## Как читать
 
 - PK — первичный ключ; FK — внешний ключ; UK — уникальное поле.
@@ -38,6 +84,8 @@
 
 ## Просмотр
 
-Открой er-v0.mmd в редакторе с поддержкой Mermaid. Для просмотра в Markdown
-скопируй его содержимое в блок с языком `mermaid`. Исходник диаграммы не является SQL
-и не создаёт таблицы в PostgreSQL.
+На GitHub открой этот README в ветке с изменениями: блок Mermaid выше отображается
+как схема таблиц и связей. Устанавливать программу для открытия .mmd не требуется.
+
+При изменении er-v0.mmd обновляй также блок Mermaid в этом README, чтобы они
+совпадали. Исходник диаграммы не является SQL и не создаёт таблицы в PostgreSQL.
