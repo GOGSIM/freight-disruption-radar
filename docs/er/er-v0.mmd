@@ -1,0 +1,193 @@
+erDiagram
+    meta_data_sources ||--o{ meta_dataset_releases : has
+    core_countries ||--o{ core_regions : contains
+
+    meta_data_sources {
+        bigint id PK
+        text code UK
+        text name
+        text description "nullable"
+        timestamptz created_at
+    }
+    meta_dataset_releases {
+        bigint id PK
+        bigint source_id FK
+        text provenance_kind
+        text upstream_version
+        text synthetic_key "required for synthetic"
+        timestamptz retrieved_at "nullable for synthetic"
+        text source_url "nullable for synthetic"
+        text sha256 "nullable for synthetic"
+        bigint file_size "nullable for synthetic"
+        text spatial_scope
+        text temporal_scope
+        text schema_version
+    }
+    core_countries {
+        bigint id PK
+        text code UK
+        text name
+    }
+    core_regions {
+        bigint id PK
+        bigint country_id FK "composite unique part 1"
+        text coding_scheme "composite unique part 2"
+        text code "composite unique part 3"
+        text name
+    }
+    core_commodities {
+        bigint id PK
+        text code UK
+        text name
+        text description "nullable"
+    }
+    meta_ingestion_runs {
+        bigint id PK
+        bigint release_id FK
+        text status
+        timestamptz started_at "nullable"
+        timestamptz finished_at "nullable"
+        text error_message "nullable"
+    }
+    meta_dataset_releases ||--o{ meta_ingestion_runs : release_id
+    core_transport_modes {
+        bigint id PK
+        text code
+        text name
+    }
+    core_freight_zones {
+        bigint id PK
+        bigint source_release_id FK
+        text source_record_id
+        text name
+        geometry geom
+    }
+    meta_dataset_releases ||--o{ core_freight_zones : source_release_id
+    core_commodity_mappings {
+        bigint id PK
+        bigint source_release_id FK
+        text coding_scheme
+        text source_code
+        bigint commodity_id FK
+    }
+    meta_dataset_releases ||--o{ core_commodity_mappings : source_release_id
+    core_commodities ||--o{ core_commodity_mappings : commodity_id
+    core_freight_flows {
+        bigint id PK
+        bigint source_release_id FK
+        text source_record_id
+        bigint origin_zone_id FK
+        bigint destination_zone_id FK
+        bigint commodity_id FK
+        bigint transport_mode_id FK
+        date period_start
+        date period_end
+        numeric tonnage
+        numeric monetary_value "nullable"
+        text currency_code "nullable"
+        text price_basis "nullable"
+    }
+    meta_dataset_releases ||--o{ core_freight_flows : source_release_id
+    core_freight_zones ||--o{ core_freight_flows : origin_zone_id
+    core_freight_zones ||--o{ core_freight_flows : destination_zone_id
+    core_commodities ||--o{ core_freight_flows : commodity_id
+    core_transport_modes ||--o{ core_freight_flows : transport_mode_id
+    core_road_nodes {
+        bigint id PK
+        bigint network_release_id FK
+        text graph_version
+        text source_record_id
+        geometry geom
+    }
+    meta_dataset_releases ||--o{ core_road_nodes : network_release_id
+    core_road_edges {
+        bigint id PK
+        bigint network_release_id FK
+        text graph_version
+        text source_record_id
+        bigint from_node_id FK
+        bigint to_node_id FK
+        text road_class
+        double_precision length_m
+        geometry geom
+    }
+    meta_dataset_releases ||--o{ core_road_edges : network_release_id
+    core_road_nodes ||--o{ core_road_edges : from_node_id
+    core_road_nodes ||--o{ core_road_edges : to_node_id
+    core_zone_connectors {
+        bigint id PK
+        bigint zone_id FK
+        bigint network_release_id FK
+        text graph_version
+        bigint road_node_id FK "nullable"
+        bigint source_release_id FK
+        text method
+        double_precision connector_distance_m "nullable"
+        text status
+        boolean validated
+        text reason "nullable"
+    }
+    core_freight_zones ||--o{ core_zone_connectors : zone_id
+    meta_dataset_releases ||--o{ core_zone_connectors : network_release_id
+    core_road_nodes |o--o{ core_zone_connectors : road_node_id
+    meta_dataset_releases ||--o{ core_zone_connectors : source_release_id
+    core_hazard_types {
+        bigint id PK
+        text code UK
+        text name
+    }
+    core_hazard_events {
+        bigint id PK
+        bigint source_release_id FK
+        text source_record_id
+        bigint hazard_type_id FK
+        timestamptz start_at
+        timestamptz end_at "nullable"
+        double_precision severity "nullable"
+    }
+    meta_dataset_releases ||--o{ core_hazard_events : source_release_id
+    core_hazard_types ||--o{ core_hazard_events : hazard_type_id
+    core_hazard_geometries {
+        bigint id PK
+        bigint hazard_id FK
+        text geometry_key
+        geometry geom
+        text geometry_method
+        double_precision confidence
+    }
+    core_hazard_events ||--o{ core_hazard_geometries : hazard_id
+    analytics_od_route_assignments {
+        bigint id PK
+        bigint origin_zone_id FK
+        bigint destination_zone_id FK
+        bigint network_release_id FK
+        text graph_version
+        bigint origin_connector_id FK
+        bigint destination_connector_id FK
+        text assignment_version
+        text status
+        double_precision distance_m "nullable"
+        timestamptz computed_at
+    }
+    core_freight_zones ||--o{ analytics_od_route_assignments : origin_zone_id
+    core_freight_zones ||--o{ analytics_od_route_assignments : destination_zone_id
+    meta_dataset_releases ||--o{ analytics_od_route_assignments : network_release_id
+    core_zone_connectors ||--o{ analytics_od_route_assignments : origin_connector_id
+    core_zone_connectors ||--o{ analytics_od_route_assignments : destination_connector_id
+    analytics_od_route_edges {
+        bigint assignment_id PK
+        integer sequence_no PK
+        bigint edge_id FK
+    }
+    analytics_od_route_assignments ||--o{ analytics_od_route_edges : assignment_id
+    core_road_edges ||--o{ analytics_od_route_edges : edge_id
+    analytics_hazard_road_impacts {
+        bigint hazard_id PK
+        bigint edge_id PK
+        text impact_version PK
+        text method
+        double_precision buffer_m
+        timestamptz computed_at
+    }
+    core_hazard_events ||--o{ analytics_hazard_road_impacts : hazard_id
+    core_road_edges ||--o{ analytics_hazard_road_impacts : edge_id
