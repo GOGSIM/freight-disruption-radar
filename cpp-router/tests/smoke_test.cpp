@@ -1,13 +1,48 @@
-#include <cassert>
+#include <array>
+#include <cstdint>
+#include <type_traits>
+
+#include <catch2/catch_test_macros.hpp>
 
 #include "freight_router/graph.hpp"
+#include "freight_router/graph_snapshot.hpp"
 
-int main() {
+TEST_CASE("the C++ routing skeleton links and stores an edge", "[smoke]") {
     freight_router::Graph graph;
     graph.add_edge({101, 1, 2, 1000.0, 0.1F});
     graph.add_edge({103, 2, 3, 1000.0, 0.81F});
 
-    assert(graph.edge_count() == 2);
-    return 0;
+    REQUIRE(graph.edge_count() == 2);
 }
 
+TEST_CASE("GraphSnapshot exposes the agreed typed batch boundary", "[smoke][contract]") {
+    STATIC_REQUIRE(std::is_same_v<freight_router::NodeId, std::int64_t>);
+    STATIC_REQUIRE(std::is_same_v<freight_router::EdgeId, std::int64_t>);
+
+    const std::array<freight_router::NodeId, 2> node_ids{1, 2};
+    const std::array<double, 2> node_lat{55.75, 59.93};
+    const std::array<double, 2> node_lon{37.62, 30.31};
+    const std::array<freight_router::EdgeId, 1> edge_ids{101};
+    const std::array<freight_router::NodeId, 1> edge_from{1};
+    const std::array<freight_router::NodeId, 1> edge_to{2};
+    const std::array<double, 1> edge_distance{635000.0};
+    const std::array<float, 1> edge_base_risk{0.1F};
+
+    const freight_router::GraphSnapshot snapshot{
+        "dev-mini",
+        "v0",
+        "bootstrap",
+        node_ids,
+        node_lat,
+        node_lon,
+        edge_ids,
+        edge_from,
+        edge_to,
+        edge_distance,
+        edge_base_risk,
+    };
+
+    REQUIRE(snapshot.node_count() == 2);
+    REQUIRE(snapshot.edge_count() == 1);
+    REQUIRE(snapshot.edge_ids.front() == 101);
+}
