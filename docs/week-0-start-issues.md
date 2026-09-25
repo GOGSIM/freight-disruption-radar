@@ -29,13 +29,13 @@ Scope:
 Title:
 
 ```text
-feat(router): implement graph core and Dijkstra smoke route
+[ROUTER] Implement graph core and toy Dijkstra
 ```
 
 Branch:
 
 ```text
-feat/router-core-dijkstra
+feat/router-graph-core
 ```
 
 Scope:
@@ -45,6 +45,9 @@ Scope:
 - add smoke tests for connected, disconnected, and source-equals-target cases;
 - align `GraphSnapshot` and `RouteResult` contracts with №3;
 - outline the Route Planner shell.
+
+The issue and branch are prepared during Week 0. Algorithm implementation
+starts only after the Bootstrap Gate is complete.
 
 ## №3 — Python Backend, ETL & ML
 
