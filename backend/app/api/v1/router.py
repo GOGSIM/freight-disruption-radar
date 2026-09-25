@@ -1,12 +1,21 @@
-"""Week 1 fixture-backed API routes."""
+"""Week 1 API routes backed by PostgreSQL when configured, fixtures otherwise."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+import logging
+import os
+import secrets
+from collections.abc import Callable
+from typing import TypeVar
 
+from fastapi import APIRouter, Header, HTTPException, status
+
+from backend.app import db
 from backend.app.fixtures import load_example
 from backend.app.schemas import (
     DataPackResponse,
+    DemoStateRequest,
+    DemoStateWriteResponse,
     FreightSummaryResponse,
     HazardDetailResponse,
     HazardExposureResponse,
@@ -19,10 +28,68 @@ from backend.app.schemas import (
 
 
 router = APIRouter(prefix="/api/v1")
+logger = logging.getLogger(__name__)
+T = TypeVar("T")
+
+
+def try_database(call: Callable[[], T]) -> T | None:
+    if not db.is_configured():
+        return None
+    try:
+        return call()
+    except Exception as exc:
+        logger.warning("Database read failed; falling back to fixtures: %s", exc)
+        return None
+
+
+def require_admin_token(x_admin_token: str | None) -> None:
+    expected = os.getenv("ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ADMIN_TOKEN is not configured",
+        )
+    if x_admin_token is None or not secrets.compare_digest(x_admin_token, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin token",
+        )
+
+
+@router.get("/db/status")
+def database_status() -> dict[str, object]:
+    return db.status()
+
+
+@router.put("/demo-state", response_model=DemoStateWriteResponse)
+def replace_demo_state(
+    payload: DemoStateRequest,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+) -> DemoStateWriteResponse:
+    require_admin_token(x_admin_token)
+    if not db.is_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="DATABASE_URL is not configured",
+        )
+
+    result = db.replace_demo_state(payload.model_dump(mode="json"))
+    return DemoStateWriteResponse(status="ok", **result)
+
+
+@router.get("/demo-state", response_model=DemoStateRequest)
+def get_demo_state() -> DemoStateRequest:
+    row = try_database(db.demo_state)
+    if row is not None:
+        return DemoStateRequest.model_validate(row)
+    return DemoStateRequest.model_validate(load_example("demo-state.json"))
 
 
 @router.get("/data-packs", response_model=list[DataPackResponse])
 def list_data_packs() -> list[DataPackResponse]:
+    rows = try_database(db.list_data_packs)
+    if rows:
+        return [DataPackResponse.model_validate(item) for item in rows]
     return [DataPackResponse.model_validate(item) for item in load_example("data-packs.json")]
 
 
@@ -33,32 +100,49 @@ def list_regions() -> list[RegionResponse]:
 
 @router.get("/freight/summary", response_model=FreightSummaryResponse)
 def freight_summary() -> FreightSummaryResponse:
+    row = try_database(db.freight_summary)
+    if row is not None:
+        return FreightSummaryResponse.model_validate(row)
     return FreightSummaryResponse.model_validate(load_example("freight-summary.json"))
 
 
 @router.get("/hazards", response_model=list[HazardListItem])
 def list_hazards() -> list[HazardListItem]:
+    rows = try_database(db.list_hazards)
+    if rows:
+        return [HazardListItem.model_validate(item) for item in rows]
     return [HazardListItem.model_validate(item) for item in load_example("hazards.json")]
 
 
 @router.get("/hazards/{hazard_id}", response_model=HazardDetailResponse)
 def hazard_detail(hazard_id: str) -> HazardDetailResponse:
+    row = try_database(lambda: db.hazard_detail(hazard_id))
+    if row is not None:
+        return HazardDetailResponse.model_validate(row)
     fixture = HazardDetailResponse.model_validate(load_example("hazard-detail.json"))
     return fixture.model_copy(update={"id": hazard_id})
 
 
 @router.get("/hazards/{hazard_id}/exposure", response_model=HazardExposureResponse)
 def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
+    row = try_database(lambda: db.hazard_exposure(hazard_id))
+    if row is not None:
+        return HazardExposureResponse.model_validate(row)
     fixture = HazardExposureResponse.model_validate(load_example("hazard-exposure.json"))
     return fixture.model_copy(update={"hazard_id": hazard_id})
 
 
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
 def compare_routes(_: RouteCompareRequest) -> RouteComparisonResponse:
+    row = try_database(lambda: db.route_comparison(_.data_pack))
+    if row is not None:
+        return RouteComparisonResponse.model_validate(row)
     return RouteComparisonResponse.model_validate(load_example("route-comparison.json"))
 
 
 @router.get("/risk/prediction", response_model=RiskPredictionResponse)
 def risk_prediction() -> RiskPredictionResponse:
+    row = try_database(db.risk_prediction)
+    if row is not None:
+        return RiskPredictionResponse.model_validate(row)
     return RiskPredictionResponse.model_validate(load_example("risk-prediction.json"))
-

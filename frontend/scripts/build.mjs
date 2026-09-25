@@ -1,11 +1,13 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const repoRoot = resolve(root, "..");
-const fixturePath = resolve(repoRoot, "contracts/examples/data-packs.json");
-const dataPacks = JSON.parse(await readFile(fixturePath, "utf8"));
+const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
+
+function jsonForHtml(value) {
+  return JSON.stringify(value).replaceAll("<", "\\u003c");
+}
 
 await mkdir(resolve(root, "dist"), { recursive: true });
 await writeFile(
@@ -16,14 +18,352 @@ await writeFile(
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Freight Disruption Radar</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, Segoe UI, Arial, sans-serif;
+        background: #111820;
+        color: #eef4f8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          linear-gradient(120deg, rgba(45, 130, 116, 0.18), transparent 34%),
+          linear-gradient(160deg, transparent 50%, rgba(180, 73, 54, 0.16)),
+          #111820;
+      }
+
+      main {
+        width: min(1180px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 28px 0 36px;
+      }
+
+      header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        padding-bottom: 22px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 30px;
+        line-height: 1.15;
+        letter-spacing: 0;
+      }
+
+      h2 {
+        margin: 0 0 14px;
+        font-size: 18px;
+        letter-spacing: 0;
+      }
+
+      p {
+        margin: 8px 0 0;
+        color: #9fb0bc;
+        line-height: 1.5;
+      }
+
+      button {
+        min-height: 40px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 6px;
+        padding: 0 14px;
+        background: #2f7d6d;
+        color: #f7fbfc;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #36917e;
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        padding: 0 10px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 6px;
+        color: #c9d7df;
+        background: rgba(255, 255, 255, 0.06);
+        white-space: nowrap;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .panel {
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 8px;
+        padding: 16px;
+        background: rgba(16, 25, 33, 0.82);
+      }
+
+      .panel.wide {
+        grid-column: span 2;
+      }
+
+      .metric {
+        display: block;
+        margin-top: 10px;
+        font-size: 28px;
+        font-weight: 700;
+      }
+
+      .muted {
+        color: #9fb0bc;
+      }
+
+      .list {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 34px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-top: 8px;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        min-height: 26px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: rgba(91, 141, 220, 0.18);
+        color: #bcd2f4;
+        font-size: 13px;
+      }
+
+      .risk-bar {
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+        margin-top: 14px;
+      }
+
+      .risk-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #4fa388, #d79745, #d75f4e);
+        transition: width 220ms ease;
+      }
+
+      .route {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .route-box {
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        padding-top: 10px;
+      }
+
+      code {
+        color: #bcd2f4;
+        overflow-wrap: anywhere;
+      }
+
+      @media (max-width: 860px) {
+        header {
+          display: grid;
+        }
+
+        .grid {
+          grid-template-columns: 1fr;
+        }
+
+        .panel.wide {
+          grid-column: auto;
+        }
+
+        .route {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
   </head>
   <body>
-    <main id="root">Bootstrap build OK: ${dataPacks.length} data packs</main>
+    <main>
+      <header>
+        <div>
+          <h1>Freight Disruption Radar</h1>
+          <p>Live demo connected to the Yandex Serverless Containers API.</p>
+        </div>
+        <div class="status" id="status">Connecting...</div>
+      </header>
+
+      <section class="grid" aria-live="polite">
+        <article class="panel">
+          <h2>Freight</h2>
+          <span class="muted">Total tonnage</span>
+          <strong class="metric" id="tonnage">-</strong>
+        </article>
+
+        <article class="panel">
+          <h2>Value</h2>
+          <span class="muted">Total value</span>
+          <strong class="metric" id="value">-</strong>
+        </article>
+
+        <article class="panel">
+          <h2>Flows</h2>
+          <span class="muted">Loaded records</span>
+          <strong class="metric" id="flows">-</strong>
+        </article>
+
+        <article class="panel">
+          <h2>Risk</h2>
+          <span class="muted" id="risk-meta">Waiting</span>
+          <strong class="metric" id="risk">-</strong>
+          <div class="risk-bar"><div class="risk-fill" id="risk-fill"></div></div>
+        </article>
+
+        <article class="panel wide">
+          <h2>Data Packs</h2>
+          <ul class="list" id="packs"></ul>
+        </article>
+
+        <article class="panel wide">
+          <h2>Commodities</h2>
+          <ul class="list" id="commodities"></ul>
+        </article>
+
+        <article class="panel wide">
+          <h2>Hazards</h2>
+          <ul class="list" id="hazards"></ul>
+        </article>
+
+        <article class="panel wide">
+          <h2>Route Comparison</h2>
+          <div class="route">
+            <div class="route-box">
+              <strong>Shortest</strong>
+              <p id="shortest">-</p>
+            </div>
+            <div class="route-box">
+              <strong>Safest</strong>
+              <p id="safest">-</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <p>API: <code id="api-url"></code></p>
+      <p><button type="button" id="reload">Refresh data</button></p>
+    </main>
+
+    <script>
+      const API_URL = ${jsonForHtml(apiUrl)};
+      const statusEl = document.querySelector("#status");
+      const apiUrlEl = document.querySelector("#api-url");
+      apiUrlEl.textContent = API_URL;
+
+      const formatNumber = new Intl.NumberFormat("en-US");
+      const formatCurrency = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0,
+      });
+
+      async function getJson(path, options) {
+        const response = await fetch(API_URL + path, {
+          headers: { Accept: "application/json" },
+          ...options,
+        });
+        if (!response.ok) {
+          throw new Error(path + " failed with " + response.status);
+        }
+        return response.json();
+      }
+
+      function setRows(selector, rows) {
+        const list = document.querySelector(selector);
+        list.innerHTML = rows.map((row) => '<li class="row">' + row + '</li>').join("");
+      }
+
+      async function load() {
+        statusEl.textContent = "Loading...";
+        const [packs, summary, hazards, risk, routes] = await Promise.all([
+          getJson("/data-packs"),
+          getJson("/freight/summary"),
+          getJson("/hazards"),
+          getJson("/risk/prediction"),
+          getJson("/routes/compare", {
+            method: "POST",
+            headers: { Accept: "application/json", "Content-Type": "application/json" },
+            body: JSON.stringify({ data_pack: "dev-mini" }),
+          }),
+        ]);
+
+        document.querySelector("#tonnage").textContent = formatNumber.format(summary.total_tonnage);
+        document.querySelector("#value").textContent = formatCurrency.format(summary.total_value_usd);
+        document.querySelector("#flows").textContent = formatNumber.format(summary.flow_count);
+
+        const riskPercent = Math.round(risk.probability * 100);
+        document.querySelector("#risk").textContent = riskPercent + "%";
+        document.querySelector("#risk-meta").textContent = risk.entity_type + " #" + risk.entity_id;
+        document.querySelector("#risk-fill").style.width = riskPercent + "%";
+
+        setRows("#packs", packs.map((pack) =>
+          '<span>' + pack.name + '</span><span class="tag">' + pack.status + '</span>'
+        ));
+        setRows("#commodities", summary.top_commodities.map((item) =>
+          '<span>' + item.name + '</span><span>' + formatNumber.format(item.tonnage) + ' t</span>'
+        ));
+        setRows("#hazards", hazards.map((hazard) =>
+          '<span>' + hazard.type + '</span><span class="tag">' + Math.round(hazard.severity * 100) + '% severity</span>'
+        ));
+
+        document.querySelector("#shortest").textContent =
+          formatNumber.format(routes.shortest.distance_m) + " m, risk " + Math.round(routes.shortest.weighted_risk * 100) + "%";
+        document.querySelector("#safest").textContent =
+          formatNumber.format(routes.safest.distance_m) + " m, risk " + Math.round(routes.safest.weighted_risk * 100) + "%";
+
+        statusEl.textContent = "API online";
+      }
+
+      document.querySelector("#reload").addEventListener("click", () => {
+        load().catch((error) => {
+          statusEl.textContent = "API error";
+          console.error(error);
+        });
+      });
+
+      load().catch((error) => {
+        statusEl.textContent = "API error";
+        console.error(error);
+      });
+    </script>
   </body>
 </html>
 `,
   "utf8",
 );
 
-console.log("frontend bootstrap build ok");
-
+console.log("frontend demo build ok");

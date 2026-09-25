@@ -1,0 +1,357 @@
+"""Small PostgreSQL repository for the deployed demo API."""
+
+from __future__ import annotations
+
+import os
+from contextlib import contextmanager
+from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+
+def database_url() -> str | None:
+    raw_url = os.getenv("DATABASE_URL")
+    if not raw_url:
+        return None
+
+    parts = urlsplit(raw_url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    if "sslmode" not in query:
+        query["sslmode"] = "require"
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
+def is_configured() -> bool:
+    return bool(database_url())
+
+
+@contextmanager
+def connect():
+    try:
+        import psycopg
+        from psycopg.rows import dict_row
+    except ModuleNotFoundError as exc:  # pragma: no cover - deployment dependency
+        raise RuntimeError("psycopg is required when DATABASE_URL is set") from exc
+
+    with psycopg.connect(database_url(), row_factory=dict_row) as conn:
+        yield conn
+
+
+def _fetch_all(query: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, params)
+            return list(cur.fetchall())
+
+
+def _fetch_one(query: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, params)
+            return cur.fetchone()
+
+
+def list_data_packs() -> list[dict[str, Any]]:
+    return _fetch_all(
+        """
+        select id, name, status, graph_version
+        from app.data_packs
+        order by case status when 'ready' then 0 else 1 end, id
+        """
+    )
+
+
+def freight_summary() -> dict[str, Any] | None:
+    row = _fetch_one(
+        """
+        select data_pack, total_tonnage, total_value_usd, flow_count
+        from app.freight_summary
+        where data_pack = 'dev-mini'
+        """
+    )
+    if row is None:
+        return None
+
+    commodities = _fetch_all(
+        """
+        select code, name, tonnage
+        from app.freight_summary_commodities
+        where data_pack = %s
+        order by tonnage desc, code
+        """,
+        (row["data_pack"],),
+    )
+    return {**row, "top_commodities": commodities}
+
+
+def list_hazards() -> list[dict[str, Any]]:
+    return _fetch_all(
+        """
+        select id, type, severity, start_at, end_at, geometry
+        from app.hazards
+        order by start_at desc, id
+        """
+    )
+
+
+def hazard_detail(hazard_id: str) -> dict[str, Any] | None:
+    return _fetch_one(
+        """
+        select id, type, severity, source, geometry_method, confidence, start_at, end_at
+        from app.hazards
+        where id = %s
+        """,
+        (hazard_id,),
+    )
+
+
+def hazard_exposure(hazard_id: str) -> dict[str, Any] | None:
+    row = _fetch_one(
+        """
+        select hazard_id, affected_edge_ids, affected_edge_count, exposed_tonnage, exposed_value_usd
+        from app.hazard_exposures
+        where hazard_id = %s
+        """,
+        (hazard_id,),
+    )
+    if row is None:
+        return None
+
+    commodities = _fetch_all(
+        """
+        select code, tonnage
+        from app.hazard_exposure_commodities
+        where hazard_id = %s
+        order by tonnage desc, code
+        """,
+        (hazard_id,),
+    )
+    return {**row, "commodities": commodities}
+
+
+def risk_prediction() -> dict[str, Any] | None:
+    return _fetch_one(
+        """
+        select entity_type, entity_id, probability, model_version, predicted_at, top_factors
+        from app.risk_prediction
+        where id = 1
+        """
+    )
+
+
+def route_comparison(data_pack: str) -> dict[str, Any] | None:
+    row = _fetch_one(
+        "select response from app.route_comparison where data_pack = %s",
+        (data_pack,),
+    )
+    if row is None:
+        return None
+    return row["response"]
+
+
+def demo_state() -> dict[str, Any] | None:
+    packs = list_data_packs()
+    summary = freight_summary()
+    risk = risk_prediction()
+    route = route_comparison("dev-mini")
+
+    if summary is None or risk is None or route is None:
+        return None
+
+    hazards = []
+    exposures = []
+    for hazard in list_hazards():
+        detail = hazard_detail(hazard["id"])
+        hazards.append({**hazard, **(detail or {})})
+        exposure = hazard_exposure(hazard["id"])
+        if exposure is not None:
+            exposures.append(exposure)
+
+    return {
+        "data_packs": packs,
+        "freight_summary": summary,
+        "hazards": hazards,
+        "hazard_exposures": exposures,
+        "risk_prediction": risk,
+        "route_comparison": route,
+    }
+
+
+def status() -> dict[str, Any]:
+    if not is_configured():
+        return {"configured": False, "ok": False, "data_pack_count": None, "error": None}
+
+    try:
+        row = _fetch_one("select count(*) as count from app.data_packs")
+    except Exception as exc:  # pragma: no cover - deployment diagnostic
+        return {
+            "configured": True,
+            "ok": False,
+            "data_pack_count": None,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+    return {
+        "configured": True,
+        "ok": True,
+        "data_pack_count": row["count"] if row is not None else 0,
+        "error": None,
+    }
+
+
+def replace_demo_state(payload: dict[str, Any]) -> dict[str, int]:
+    try:
+        from psycopg.types.json import Json
+    except ModuleNotFoundError as exc:  # pragma: no cover - deployment dependency
+        raise RuntimeError("psycopg is required when DATABASE_URL is set") from exc
+
+    data_packs = payload["data_packs"]
+    freight_summary_payload = payload["freight_summary"]
+    hazards = payload["hazards"]
+    hazard_exposures = payload.get("hazard_exposures", [])
+    risk_prediction_payload = payload["risk_prediction"]
+    route_comparison_payload = payload["route_comparison"]
+
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("delete from app.route_comparison")
+            cur.execute("delete from app.risk_prediction")
+            cur.execute("delete from app.hazard_exposure_commodities")
+            cur.execute("delete from app.hazard_exposures")
+            cur.execute("delete from app.hazards")
+            cur.execute("delete from app.freight_summary_commodities")
+            cur.execute("delete from app.freight_summary")
+            cur.execute("delete from app.data_packs")
+
+            for item in data_packs:
+                cur.execute(
+                    """
+                    insert into app.data_packs (id, name, status, graph_version)
+                    values (%s, %s, %s, %s)
+                    """,
+                    (item["id"], item["name"], item["status"], item.get("graph_version")),
+                )
+
+            cur.execute(
+                """
+                insert into app.freight_summary (
+                    data_pack,
+                    total_tonnage,
+                    total_value_usd,
+                    flow_count
+                )
+                values (%s, %s, %s, %s)
+                """,
+                (
+                    freight_summary_payload["data_pack"],
+                    freight_summary_payload["total_tonnage"],
+                    freight_summary_payload["total_value_usd"],
+                    freight_summary_payload["flow_count"],
+                ),
+            )
+            for item in freight_summary_payload["top_commodities"]:
+                cur.execute(
+                    """
+                    insert into app.freight_summary_commodities (data_pack, code, name, tonnage)
+                    values (%s, %s, %s, %s)
+                    """,
+                    (
+                        freight_summary_payload["data_pack"],
+                        item["code"],
+                        item["name"],
+                        item["tonnage"],
+                    ),
+                )
+
+            for item in hazards:
+                cur.execute(
+                    """
+                    insert into app.hazards (
+                        id,
+                        type,
+                        severity,
+                        start_at,
+                        end_at,
+                        source,
+                        geometry_method,
+                        confidence,
+                        geometry
+                    )
+                    values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        item["id"],
+                        item["type"],
+                        item["severity"],
+                        item["start_at"],
+                        item.get("end_at"),
+                        item["source"],
+                        item["geometry_method"],
+                        item["confidence"],
+                        Json(item["geometry"]),
+                    ),
+                )
+
+            for item in hazard_exposures:
+                cur.execute(
+                    """
+                    insert into app.hazard_exposures (
+                        hazard_id,
+                        affected_edge_ids,
+                        affected_edge_count,
+                        exposed_tonnage,
+                        exposed_value_usd
+                    )
+                    values (%s, %s, %s, %s, %s)
+                    """,
+                    (
+                        item["hazard_id"],
+                        item["affected_edge_ids"],
+                        item["affected_edge_count"],
+                        item["exposed_tonnage"],
+                        item["exposed_value_usd"],
+                    ),
+                )
+                for commodity in item["commodities"]:
+                    cur.execute(
+                        """
+                        insert into app.hazard_exposure_commodities (hazard_id, code, tonnage)
+                        values (%s, %s, %s)
+                        """,
+                        (item["hazard_id"], commodity["code"], commodity["tonnage"]),
+                    )
+
+            cur.execute(
+                """
+                insert into app.risk_prediction (
+                    id,
+                    entity_type,
+                    entity_id,
+                    probability,
+                    model_version,
+                    predicted_at,
+                    top_factors
+                )
+                values (1, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    risk_prediction_payload["entity_type"],
+                    risk_prediction_payload["entity_id"],
+                    risk_prediction_payload["probability"],
+                    risk_prediction_payload["model_version"],
+                    risk_prediction_payload["predicted_at"],
+                    Json(risk_prediction_payload["top_factors"]),
+                ),
+            )
+
+            cur.execute(
+                """
+                insert into app.route_comparison (data_pack, response)
+                values (%s, %s)
+                """,
+                (
+                    freight_summary_payload["data_pack"],
+                    Json(route_comparison_payload),
+                ),
+            )
+
+    return {"data_pack_count": len(data_packs), "hazard_count": len(hazards)}

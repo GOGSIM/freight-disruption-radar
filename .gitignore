@@ -44,6 +44,7 @@ Thumbs.db
 # Data artifacts
 data/raw/
 data/processed/
+contracts/examples/demo-state-export.json
 *.osm.pbf
 *.parquet
 

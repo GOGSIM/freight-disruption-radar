@@ -1,0 +1,128 @@
+{
+  "data_packs": [
+    {
+      "id": "dev-mini",
+      "name": "Development Mini Pack",
+      "status": "ready",
+      "graph_version": "dev-mini-v1"
+    },
+    {
+      "id": "us-gulf",
+      "name": "US Gulf",
+      "status": "planned",
+      "graph_version": null
+    }
+  ],
+  "freight_summary": {
+    "data_pack": "dev-mini",
+    "total_tonnage": 150000.0,
+    "total_value_usd": 240000000.0,
+    "flow_count": 2,
+    "top_commodities": [
+      {
+        "code": "FOOD",
+        "name": "Food",
+        "tonnage": 90000.0
+      },
+      {
+        "code": "CHEM",
+        "name": "Chemicals",
+        "tonnage": 60000.0
+      }
+    ]
+  },
+  "hazards": [
+    {
+      "id": "haz-1",
+      "type": "flood",
+      "severity": 0.81,
+      "start_at": "2026-09-15T12:00:00Z",
+      "end_at": "2026-09-16T12:00:00Z",
+      "source": "fixture",
+      "geometry_method": "geojson",
+      "confidence": 1.0,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-95.382, 29.745],
+            [-95.358, 29.745],
+            [-95.358, 29.755],
+            [-95.382, 29.755],
+            [-95.382, 29.745]
+          ]
+        ]
+      }
+    }
+  ],
+  "hazard_exposures": [
+    {
+      "hazard_id": "haz-1",
+      "affected_edge_ids": [101, 103, 105],
+      "affected_edge_count": 3,
+      "exposed_tonnage": 150000.0,
+      "exposed_value_usd": 240000000.0,
+      "commodities": [
+        {
+          "code": "FOOD",
+          "tonnage": 90000.0
+        },
+        {
+          "code": "CHEM",
+          "tonnage": 60000.0
+        }
+      ]
+    }
+  ],
+  "risk_prediction": {
+    "entity_type": "road_edge",
+    "entity_id": 103,
+    "probability": 0.81,
+    "model_version": "fixture-risk-v1",
+    "predicted_at": "2026-09-15T15:00:00Z",
+    "top_factors": [
+      {
+        "feature": "hazard_severity",
+        "contribution": 0.19
+      },
+      {
+        "feature": "annual_tonnage_on_edge",
+        "contribution": 0.11
+      }
+    ]
+  },
+  "route_comparison": {
+    "shortest": {
+      "edge_ids": [101, 103, 105],
+      "distance_m": 3000.0,
+      "weighted_risk": 0.72,
+      "max_edge_risk": 0.81,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-95.4, 29.75],
+          [-95.38, 29.75],
+          [-95.36, 29.75],
+          [-95.34, 29.75]
+        ]
+      }
+    },
+    "safest": {
+      "edge_ids": [107, 109, 111],
+      "distance_m": 3600.0,
+      "weighted_risk": 0.18,
+      "max_edge_risk": 0.2,
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-95.4, 29.75],
+          [-95.38, 29.77],
+          [-95.36, 29.77],
+          [-95.34, 29.75]
+        ]
+      }
+    },
+    "graph_version": "dev-mini-v1",
+    "risk_version": "fixture-risk-v1"
+  }
+}

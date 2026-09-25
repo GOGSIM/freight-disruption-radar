@@ -120,3 +120,29 @@ class RouteCompareRequest(BaseModel):
 
     data_pack: str = "dev-mini"
 
+
+class DemoHazardInput(BaseModel):
+    id: str
+    type: str
+    severity: float = Field(ge=0.0, le=1.0)
+    start_at: datetime
+    end_at: datetime | None = None
+    geometry: dict[str, Any]
+    source: str = "api"
+    geometry_method: str = "geojson"
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class DemoStateRequest(BaseModel):
+    data_packs: list[DataPackResponse]
+    freight_summary: FreightSummaryResponse
+    hazards: list[DemoHazardInput]
+    hazard_exposures: list[HazardExposureResponse] = Field(default_factory=list)
+    risk_prediction: RiskPredictionResponse
+    route_comparison: RouteComparisonResponse
+
+
+class DemoStateWriteResponse(BaseModel):
+    status: Literal["ok"]
+    data_pack_count: int
+    hazard_count: int

@@ -9,6 +9,7 @@ def create_app():
     """Create the API app once backend dependencies are installed."""
     try:
         from fastapi import FastAPI
+        from fastapi.middleware.cors import CORSMiddleware
     except ModuleNotFoundError as exc:
         raise RuntimeError(
             "FastAPI is an optional bootstrap dependency. "
@@ -18,6 +19,13 @@ def create_app():
     from backend.app.api.v1.router import router as v1_router
 
     app = FastAPI(title="Freight Disruption Radar", version="0.0.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     @app.get("/health/live", response_model=HealthLiveResponse)
     def live() -> HealthLiveResponse:
