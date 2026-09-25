@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import os
 import unittest
+from unittest.mock import patch
+
+from backend.app import settings
 
 
 try:
@@ -22,12 +26,20 @@ class AppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
+    def test_health_ready_requires_database(self) -> None:
+        with patch.dict(settings._DOTENV, {}, clear=True), patch.dict(os.environ, {}, clear=True):
+            response = self.client.get("/health/ready")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["detail"]["configured"], False)
+
     def test_openapi_contains_week_1_routes(self) -> None:
         openapi = self.client.get("/openapi.json").json()
         paths = openapi["paths"]
 
         expected_paths = {
             "/health/live",
+            "/health/ready",
             "/api/v1/data-packs",
             "/api/v1/regions",
             "/api/v1/freight/summary",

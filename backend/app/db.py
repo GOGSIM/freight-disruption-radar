@@ -5,19 +5,23 @@ from __future__ import annotations
 import os
 from contextlib import contextmanager
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from backend.app.settings import psycopg_database_url
+
+
+EXPECTED_ALEMBIC_VERSION = "202609250001"
+FOUNDATION_TABLES = (
+    "meta.data_sources",
+    "meta.dataset_releases",
+    "core.countries",
+    "core.regions",
+    "core.commodities",
+    "core.transport_modes",
+)
 
 
 def database_url() -> str | None:
-    raw_url = os.getenv("DATABASE_URL")
-    if not raw_url:
-        return None
-
-    parts = urlsplit(raw_url)
-    query = dict(parse_qsl(parts.query, keep_blank_values=True))
-    if "sslmode" not in query:
-        query["sslmode"] = "require"
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+    return psycopg_database_url()
 
 
 def is_configured() -> bool:
@@ -195,6 +199,52 @@ def status() -> dict[str, Any]:
         "ok": True,
         "data_pack_count": row["count"] if row is not None else 0,
         "error": None,
+    }
+
+
+def ready_status() -> dict[str, Any]:
+    if not is_configured():
+        return {
+            "configured": False,
+            "ok": False,
+            "alembic_version": None,
+            "missing_tables": list(FOUNDATION_TABLES),
+            "error": "DATABASE_URL is not configured",
+        }
+
+    try:
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select version_num from public.alembic_version")
+                version_row = cur.fetchone()
+                version = version_row["version_num"] if version_row else None
+
+                missing_tables: list[str] = []
+                for table_name in FOUNDATION_TABLES:
+                    cur.execute("select to_regclass(%s) as relation", (table_name,))
+                    row = cur.fetchone()
+                    if row is None or row["relation"] is None:
+                        missing_tables.append(table_name)
+
+                cur.execute("select 1 from core.transport_modes where code = 'road'")
+                has_road_mode = cur.fetchone() is not None
+    except Exception as exc:  # pragma: no cover - deployment diagnostic
+        return {
+            "configured": True,
+            "ok": False,
+            "alembic_version": None,
+            "missing_tables": list(FOUNDATION_TABLES),
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+    ok = version == EXPECTED_ALEMBIC_VERSION and not missing_tables and has_road_mode
+    return {
+        "configured": True,
+        "ok": ok,
+        "alembic_version": version,
+        "missing_tables": missing_tables,
+        "has_road_mode": has_road_mode,
+        "error": None if ok else "Database foundation is not at the expected Week 2 state",
     }
 
 

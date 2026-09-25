@@ -1,6 +1,7 @@
 # ML target definition v0
 
-Status: Week 1 stub. Freeze target definition no later than the end of Week 3.
+Status: Week 2 accepted proxy target. Freeze the final label threshold no later
+than the end of Week 3 after real-data EDA.
 
 Owner: participant №3.
 
@@ -19,8 +20,10 @@ One observation represents:
 hazard_event x impacted region or road segment
 ```
 
-The final Week 3 definition must choose whether the MVP model is trained at
-road-edge level, region level, or both with separate datasets.
+Week 2 decision: keep this as a proxy risk/exposure target and do not implement
+a fake classifier before real FAF, OSM, and hazard data are loaded. The final
+Week 3 definition must choose whether the MVP model is trained at road-edge
+level, region level, or both with separate datasets.
 
 ## Candidate positive-label rule
 
@@ -56,3 +59,10 @@ ground truth exists.
 - The target name is stable enough for API and fixture naming.
 - The target is documented as a proxy.
 - The final labeling rule remains open until real-data EDA.
+
+## Week 2 acceptance
+
+- No synthetic labels are invented only to satisfy the API.
+- Model-readiness depends on the Week 3 data pack and documented EDA threshold.
+- The API may expose fixture risk values for bootstrap contracts, but model
+  training/evaluation must not treat them as ground truth.

@@ -1,6 +1,6 @@
 # Review начальной модели — участник №3
 
-Автор: участник №1. Reviewer: @GOGSIM. Статус: требуется согласование.
+Автор: участник №1. Reviewer: @GOGSIM. Статус: Week 2 decisions accepted for the first Alembic migration.
 
 Материалы: [модель](domain-model.md), [ER](../../docs/er/er-v0.mmd).
 
@@ -19,18 +19,20 @@
 
 ## Проверки будущих миграций
 
-- [ ] Шесть стартовых таблиц (включая transport_modes), поля, nullability и FK совпадают с моделью.
-- [ ] Повторные коды и составные ключи отклоняются.
-- [ ] Несуществующие source_id / country_id отклоняются.
-- [ ] Пустые обязательные строки и отрицательный file_size отклоняются.
-- [ ] Неверный формат sha256 отклоняется.
-- [ ] Необязательное description принимает NULL.
-- [ ] Один код региона разрешён в разных coding_scheme.
-- [ ] Удаление используемого родителя не уничтожает дочерние данные.
+- [x] Шесть стартовых таблиц (включая transport_modes), поля, nullability и FK совпадают с моделью.
+- [x] Повторные коды и составные ключи отклоняются.
+- [x] Несуществующие source_id / country_id отклоняются.
+- [x] Пустые обязательные строки и отрицательный file_size отклоняются.
+- [x] Неверный формат sha256 отклоняется.
+- [x] Необязательное description принимает NULL.
+- [x] Один код региона разрешён в разных coding_scheme.
+- [x] Удаление используемого родителя не уничтожает дочерние данные.
 - [ ] На отдельной тестовой БД проверены upgrade, downgrade и повторный upgrade.
 
-Чекбоксы не отмечены: миграций и запуска DB-тестов пока нет.
-Этот PR согласует проектирование; Python/Alembic остаются в зоне участника №3.
+Чекбоксы выше отражают правила, перенесённые в первую Alembic migration
+`202609250001_week2_foundation.py`. Отдельный DB прогон остаётся обязательным
+перед merge: `alembic upgrade head`, DB constraint tests, `alembic downgrade base`,
+повторный `alembic upgrade head`.
 
 
 ## Дополнение W1: обязательные решения перед реализацией
@@ -47,9 +49,9 @@
 
 ## Regression cases по замечаниям GOGSIM
 
-- [ ] Seed текущего dev-mini допускает NULL url/sha256 и отсутствующие retrieved_at/file_size.
-- [ ] Synthetic release обязательно имеет synthetic_key; повтор не создаёт дубликат.
-- [ ] External release без provenance отклоняется; synthetic exemption не включается по умолчанию.
-- [ ] Заполненный checksum/size проверяется и в synthetic-режиме.
-- [ ] transport_modes входит в первую миграцию; road seeded явно, дубликат отклоняется.
+- [x] Seed текущего dev-mini допускает NULL url/sha256 и отсутствующие retrieved_at/file_size.
+- [x] Synthetic release обязательно имеет synthetic_key; повтор не создаёт дубликат.
+- [x] External release без provenance отклоняется; synthetic exemption не включается по умолчанию.
+- [x] Заполненный checksum/size проверяется и в synthetic-режиме.
+- [x] transport_modes входит в первую миграцию; road seeded явно, дубликат отклоняется.
 - [ ] freight_flows.transport_mode_id ссылается на существующий mode.
