@@ -14,7 +14,7 @@ large graph does not cross the Python/C++ boundary as millions of dictionaries.
 |---|---|---|
 | `data_pack_id` | UTF-8 string | Data pack that owns the graph |
 | `graph_version` | UTF-8 string | Version of the derived graph |
-| `network_release_id` | UTF-8 string | Source network release |
+| `network_release_id` | int64 | FK to `meta.dataset_releases.id` |
 | `node_count` | int64 | Number of entries in every node array |
 | `edge_count` | int64 | Number of entries in every edge array |
 
@@ -48,7 +48,7 @@ finishes.
 4. Every `edge_from` and `edge_to` references an ID present in `node_ids`.
 5. The graph is directed. A reverse traversal requires a separate reverse edge.
 6. All arrays in a node or edge group have the same length.
-7. `edge_distance` is finite and non-negative.
+7. `edge_distance` is finite and strictly positive.
 8. `edge_base_risk` is finite and lies in `[0, 1]`.
 9. An invalid snapshot is rejected as a whole; partial graph construction is
    not part of this contract.

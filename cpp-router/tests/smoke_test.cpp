@@ -31,7 +31,7 @@ TEST_CASE("GraphSnapshot exposes the agreed typed batch boundary", "[smoke][cont
     const freight_router::GraphSnapshot snapshot{
         "dev-mini",
         "v0",
-        "bootstrap",
+        1,
         node_ids,
         node_lat,
         node_lon,
@@ -45,4 +45,5 @@ TEST_CASE("GraphSnapshot exposes the agreed typed batch boundary", "[smoke][cont
     REQUIRE(snapshot.node_count() == 2);
     REQUIRE(snapshot.edge_count() == 1);
     REQUIRE(snapshot.edge_ids.front() == 101);
+    REQUIRE(snapshot.network_release_id == 1);
 }

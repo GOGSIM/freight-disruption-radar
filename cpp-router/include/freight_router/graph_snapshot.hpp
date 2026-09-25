@@ -8,13 +8,10 @@
 
 namespace freight_router {
 
-// Non-owning, typed boundary for one batch load from Python into the router.
-// The producer must keep every referenced buffer alive for the duration of a
-// build_router call. Validation and graph construction belong to Week 1+.
 struct GraphSnapshot {
     std::string_view data_pack_id;
     std::string_view graph_version;
-    std::string_view network_release_id;
+    std::int64_t network_release_id;
 
     std::span<const NodeId> node_ids;
     std::span<const double> node_lat;
@@ -35,4 +32,4 @@ struct GraphSnapshot {
     }
 };
 
-}  // namespace freight_router
+}
