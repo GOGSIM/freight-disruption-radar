@@ -53,7 +53,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install Python dependencies
-        run: python -m pip install ".[backend,db,ml,test]"
+        run: python -m pip install fastapi httpx2 "pydantic>=2.13" PyYAML pytest
       - name: Compile Python packages
         run: python -m compileall backend etl ml scripts
       - name: Run bootstrap checks
@@ -101,7 +101,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install DB dependencies
-        run: python -m pip install ".[db,test]"
+        run: python -m pip install "alembic>=1.16" "psycopg[binary]>=3.2" "sqlalchemy>=2.0" pytest
       - name: Start PostGIS
         run: docker compose up -d db
       - name: Check PostGIS status
@@ -128,5 +128,6 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: |
-          alembic downgrade base
+          alembic downgrade 202609250001:base --sql | docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1
+          docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1 -c "drop table if exists public.alembic_version"
           alembic upgrade head
