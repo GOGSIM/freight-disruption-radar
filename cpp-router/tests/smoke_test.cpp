@@ -9,9 +9,13 @@
 
 TEST_CASE("the C++ routing skeleton links and stores an edge", "[smoke]") {
     freight_router::Graph graph;
+    graph.add_node({1});
+    graph.add_node({2});
+    graph.add_node({3});
     graph.add_edge({101, 1, 2, 1000.0, 0.1F});
     graph.add_edge({103, 2, 3, 1000.0, 0.81F});
 
+    REQUIRE(graph.node_count() == 3);
     REQUIRE(graph.edge_count() == 2);
 }
 

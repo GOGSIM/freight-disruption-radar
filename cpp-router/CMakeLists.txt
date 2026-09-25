@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(CTest)
 
 add_library(freight_router_core
+    src/dijkstra.cpp
     src/graph.cpp
 )
 
@@ -30,6 +31,8 @@ if(BUILD_TESTING)
     FetchContent_MakeAvailable(Catch2)
 
     add_executable(freight_router_smoke_test
+        tests/dijkstra_test.cpp
+        tests/graph_test.cpp
         tests/smoke_test.cpp
     )
 
