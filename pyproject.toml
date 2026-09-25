@@ -23,6 +23,9 @@ db = [
 ml = [
     "scikit-learn>=1.7",
 ]
+test = [
+    "pytest>=8.0",
+]
 
 [tool.uv]
 package = false
