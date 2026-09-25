@@ -1,9 +1,14 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { routePlannerStops } from "../src/features/routing/route-planner.js";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
+const routePlannerOptions = routePlannerStops
+  .map((stop) => `<option value="${stop.id}">${stop.label}</option>`)
+  .join("");
 
 function jsonForHtml(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
@@ -73,7 +78,8 @@ await writeFile(
         line-height: 1.5;
       }
 
-      button {
+      button,
+      select {
         min-height: 40px;
         border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 6px;
@@ -179,6 +185,24 @@ await writeFile(
         gap: 12px;
       }
 
+      .route-planner {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+        gap: 12px;
+      }
+
+      .route-field {
+        display: grid;
+        gap: 7px;
+        color: #9fb0bc;
+      }
+
+      select {
+        width: 100%;
+        background: #18242d;
+      }
+
       .route-box {
         border-top: 1px solid rgba(255, 255, 255, 0.08);
         padding-top: 10px;
@@ -203,6 +227,10 @@ await writeFile(
         }
 
         .route {
+          grid-template-columns: 1fr;
+        }
+
+        .route-planner {
           grid-template-columns: 1fr;
         }
       }
@@ -260,6 +288,22 @@ await writeFile(
         </article>
 
         <article class="panel wide">
+          <h2>Route Planner</h2>
+          <form class="route-planner" id="route-planner">
+            <label class="route-field">
+              Origin
+              <select id="route-origin" name="origin">${routePlannerOptions}</select>
+            </label>
+            <label class="route-field">
+              Destination
+              <select id="route-destination" name="destination">${routePlannerOptions}</select>
+            </label>
+            <button type="submit">Preview route</button>
+          </form>
+          <p id="route-preview">Mock mode is ready.</p>
+        </article>
+
+        <article class="panel wide">
           <h2>Route Comparison</h2>
           <div class="route">
             <div class="route-box">
@@ -278,7 +322,9 @@ await writeFile(
       <p><button type="button" id="reload">Refresh data</button></p>
     </main>
 
-    <script>
+    <script type="module">
+      import { previewRoute } from "./route-planner.js";
+
       const API_URL = ${jsonForHtml(apiUrl)};
       const statusEl = document.querySelector("#status");
       const apiUrlEl = document.querySelector("#api-url");
@@ -289,6 +335,22 @@ await writeFile(
         style: "currency",
         currency: "USD",
         maximumFractionDigits: 0,
+      });
+
+      const originSelect = document.querySelector("#route-origin");
+      const destinationSelect = document.querySelector("#route-destination");
+      destinationSelect.value = "new-orleans";
+
+      document.querySelector("#route-planner").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const route = previewRoute(originSelect.value, destinationSelect.value);
+        const preview = document.querySelector("#route-preview");
+        if (route.status !== "ready") {
+          preview.textContent = route.message;
+          return;
+        }
+        preview.textContent =
+          formatNumber.format(route.distanceM) + " m across " + route.edgeCount + " mock edges";
       });
 
       async function getJson(path, options) {
@@ -364,6 +426,11 @@ await writeFile(
 </html>
 `,
   "utf8",
+);
+
+await copyFile(
+  resolve(root, "src/features/routing/route-planner.js"),
+  resolve(root, "dist/route-planner.js"),
 );
 
 console.log("frontend demo build ok");
