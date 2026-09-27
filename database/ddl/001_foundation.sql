@@ -1,5 +1,5 @@
--- Reference SQL generated from participant 3 revision 202609250001.
--- Alembic is the executable source of truth. Disposable database only.
+-- SQL из миграции участника №3 202609250001.
+-- Рабочую БД обновляем через Alembic. Этот файл проверяем только на отдельной тестовой БД.
 create schema if not exists meta;
 
 create schema if not exists core;

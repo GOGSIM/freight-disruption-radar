@@ -1,4 +1,4 @@
--- Included within a transaction by either runner; rows are rolled back.
+-- Оба файла запуска открывают транзакцию. В конце тестовые записи откатываются.
 CREATE FUNCTION pg_temp.expect_failure(statement text, wanted_state text, wanted_constraint text)
 RETURNS void LANGUAGE plpgsql AS $$
 DECLARE actual_state text; actual_constraint text;
@@ -27,7 +27,7 @@ INSERT INTO core.regions(country_id,coding_scheme,code,name)
 INSERT INTO core.commodities(code,name) VALUES ('w2-test','Test commodity');
 INSERT INTO core.transport_modes(id,code,name) VALUES (900001,'w2-test-road','Test road');
 
--- dev-mini manifest: nullable provenance, explicit adapter key/schema version.
+-- Для dev-mini сведения об источнике могут быть NULL. Ключ и версию формата задаёт загрузчик.
 INSERT INTO meta.dataset_releases(source_id,provenance_kind,upstream_version,synthetic_key,
     spatial_scope,temporal_scope,schema_version)
 SELECT id,'synthetic','local-v1','["dev-mini","1","synthetic","local-v1"]',
@@ -39,7 +39,7 @@ INSERT INTO meta.dataset_releases(source_id,provenance_kind,upstream_version,
 SELECT id,'external','v1','2026-09-26T12:00:00Z','https://example.invalid/test',
     repeat('a',64),0,'test','test','test-v1'
 FROM meta.data_sources WHERE code='w2-test-source';
--- A different checksum of the same upstream version is a distinct artifact.
+-- Другой checksum той же версии: такую запись можно добавить.
 INSERT INTO meta.dataset_releases(source_id,provenance_kind,upstream_version,
     retrieved_at,source_url,sha256,file_size,spatial_scope,temporal_scope,schema_version)
 SELECT id,'external','v1','2026-09-26T12:00:00Z','https://example.invalid/test',

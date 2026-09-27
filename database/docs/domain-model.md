@@ -648,16 +648,20 @@ regions, commodities, transport_modes. Все шесть должны участ
 миграции. Расширенные сущности W1 задают последующий дизайн; это не требование
 включить все 19 таблиц в один migration revision.
 
-## Фактическая реализация W2 — приоритет при работе с текущей БД
+## Что сейчас реализовано в W2
 
-По договорённости за основу принят revision участника №3 `202609250001`.
-[Reference SQL](../ddl/001_foundation.sql) воспроизводит его, а предложения W1 выше
-не являются описанием всех реализованных ограничений. Создаются meta/core; analytics/ml
-отложены. ID — BIGSERIAL; FK DELETE RESTRICT, UPDATE NO ACTION. Текст проверяется btrim,
-optional description без CHECK. Commodities.code должен быть lowercase.
+За основу взята миграция участника №3 `202609250001`.
+[SQL для проверки](../ddl/001_foundation.sql) повторяет эту миграцию.
+Часть предложений W1 выше пока не реализована.
 
-У dataset_releases фактически UNIQUE(source_id,provenance_kind,upstream_version,synthetic_key),
-без двух partial indexes и отдельного source_id индекса. При synthetic_key=NULL он
-не предотвращает внешние дубли. Это известное ограничение для согласования с №3.
-Seed road(id=1) также требует синхронизации sequence перед автоматическими вставками.
-Точные проверки и отличия: [README SQL](../ddl/README.md).
+Создаются meta/core, а analytics/ml оставлены на потом. ID выдаются через BIGSERIAL.
+Удаление связанных родителей запрещено (RESTRICT), при изменении ID действует
+NO ACTION. Текст проверяется через btrim. Для description отдельного CHECK нет.
+Коды commodities должны быть в нижнем регистре.
+
+У dataset_releases сейчас UNIQUE(source_id,provenance_kind,upstream_version,synthetic_key).
+Двух частичных индексов из первого предложения нет. Отдельный индекс source_id
+тоже не добавлен. При synthetic_key=NULL внешние релизы могут дублироваться — это
+нужно обсудить с №3. После добавления road с ID 1 также нужно проверить счётчик ID.
+
+Подробнее о проверках и оставшихся вопросах: [описание SQL](../ddl/README.md).
