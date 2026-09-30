@@ -3,16 +3,35 @@
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 
 from etl.manifest import load_manifest
+from etl.providers.faf import FafJsonStore, FafProvider, build_eda_summary, build_freight_summary
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="etl", description="Freight ETL bootstrap CLI")
     subparsers = parser.add_subparsers(dest="command")
     subparsers.add_parser("doctor", help="Run ETL bootstrap checks")
-    validate_manifest = subparsers.add_parser("validate-manifest", help="Validate a data-pack manifest")
+    validate_manifest = subparsers.add_parser(
+        "validate-manifest",
+        help="Validate a data-pack manifest",
+    )
     validate_manifest.add_argument("path", help="Path to a manifest YAML file")
+
+    ingest = subparsers.add_parser("ingest", help="Run an ETL provider")
+    ingest_subparsers = ingest.add_subparsers(dest="provider")
+    faf = ingest_subparsers.add_parser("faf", help="Ingest FAF freight-flow CSV data")
+    faf.add_argument("--manifest", required=True, help="Path to the data-pack manifest YAML")
+    faf.add_argument("--flows", help="Path to freight_flows.csv; defaults beside the manifest")
+    faf.add_argument(
+        "--state-path",
+        default="data/processed/faf-state.json",
+        help="Idempotent local staging store path",
+    )
+    faf.add_argument("--summary-json", help="Optional path for a freight summary JSON export")
+    faf.add_argument("--eda-json", help="Optional path for a compact EDA JSON export")
     return parser
 
 
@@ -25,7 +44,39 @@ def main(argv: list[str] | None = None) -> int:
         manifest = load_manifest(args.path)
         print(f"manifest ok: {manifest.name} v{manifest.version}")
         return 0
+    if args.command == "ingest" and args.provider == "faf":
+        provider = FafProvider(
+            manifest_path=args.manifest,
+            flows_path=args.flows,
+            store=FafJsonStore(args.state_path),
+        )
+        result = provider.run()
+        if not result.validation.ok:
+            for issue in result.validation.issues:
+                print(f"{issue.severity}: {issue.code}: {issue.message}")
+            return 1
+
+        summary = build_freight_summary(provider.normalized_records)
+        eda = build_eda_summary(provider.normalized_records)
+        _write_json(args.summary_json, summary)
+        _write_json(args.eda_json, eda)
+        print(
+            "faf ingest ok: "
+            f"inserted={result.load.inserted_count} "
+            f"updated={result.load.updated_count} "
+            f"skipped={result.load.skipped_count} "
+            f"total_tonnage={summary['total_tonnage']}"
+        )
+        return 0
     return 0
+
+
+def _write_json(path: str | None, payload: dict) -> None:
+    if path is None:
+        return
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

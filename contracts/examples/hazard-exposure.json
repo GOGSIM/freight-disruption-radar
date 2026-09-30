@@ -1,16 +1,21 @@
 {
   "hazard_id": "haz-1",
   "affected_edge_ids": [
+    101,
     103,
-    104
+    105
   ],
-  "affected_edge_count": 2,
-  "exposed_tonnage": 90000.0,
-  "exposed_value_usd": 140000000.0,
+  "affected_edge_count": 3,
+  "exposed_tonnage": 150000.0,
+  "exposed_value_usd": 240000000.0,
   "commodities": [
     {
       "code": "FOOD",
       "tonnage": 90000.0
+    },
+    {
+      "code": "CHEM",
+      "tonnage": 60000.0
     }
   ]
 }
