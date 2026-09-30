@@ -1,10 +1,13 @@
 #include <array>
 #include <cstdint>
+#include <string>
 #include <type_traits>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include "freight_router/graph.hpp"
+#include "freight_router/graph_loader.hpp"
 #include "freight_router/graph_snapshot.hpp"
 
 TEST_CASE("the C++ routing skeleton links and stores an edge", "[smoke]") {
@@ -50,4 +53,25 @@ TEST_CASE("GraphSnapshot exposes the agreed typed batch boundary", "[smoke][cont
     REQUIRE(snapshot.edge_count() == 1);
     REQUIRE(snapshot.edge_ids.front() == 101);
     REQUIRE(snapshot.network_release_id == 1);
+}
+
+TEST_CASE("GraphLoader exposes the agreed public signature", "[smoke][contract]") {
+    STATIC_REQUIRE(std::is_same_v<
+        decltype(freight_router::build_graph(
+            std::declval<const freight_router::GraphSnapshot&>()
+        )),
+        freight_router::Graph
+    >);
+}
+
+TEST_CASE("GraphLoadError preserves its code and index", "[smoke][contract]") {
+    const freight_router::GraphLoadError error{
+        freight_router::GraphLoadErrorCode::duplicate_edge_id,
+        7,
+        "duplicate edge id",
+    };
+
+    REQUIRE(error.code() == freight_router::GraphLoadErrorCode::duplicate_edge_id);
+    REQUIRE(error.index() == 7);
+    REQUIRE(std::string{error.what()} == "duplicate edge id");
 }
