@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freight Analytics · Freight Disruption Radar</title>
+  <style>
+    :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#111820;color:#eef4f8}
+    *{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:32px 24px}
+    a{color:#89d7c6}h1{font-size:32px;margin-bottom:8px}h2{font-size:16px;font-weight:500;color:#aebec8}
+    p{color:#aebec8;line-height:1.6}.badge{display:inline-block;border:1px solid #557568;padding:6px 12px;border-radius:20px;color:#a1e0ce}
+    fieldset{border:1px solid #344550;padding:20px;display:flex;flex-wrap:wrap;gap:16px;margin:24px 0}
+    label{display:grid;gap:8px;flex:1;min-width:170px}select,button{font:inherit;border:1px solid #4d6471;border-radius:6px;padding:10px;background:#1c2b35;color:inherit}
+    button{cursor:pointer}button:hover{background:#305648}select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #89d7c6;outline-offset:3px}
+    .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.metric{padding:20px;background:#1a2730;border:1px solid #344550;border-radius:8px}.metric strong{font-size:30px}
+    .table-wrap{overflow:auto;margin-top:20px}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:16px 12px;border-bottom:1px solid #344550}th{color:#aebec8}td:nth-last-child(-n+2),th:nth-last-child(-n+2){text-align:right}
+    #freight-status{min-height:26px;color:#b8e1d4}.actions{display:flex;gap:12px}caption{text-align:left;padding:12px;font-weight:600}
+    @media(max-width:640px){.metrics{grid-template-columns:1fr}main{padding:20px 16px}h1{font-size:26px}}
+  </style>
+</head>
+<body><main id="analytics">
+  <a href="./index.html">← Dashboard</a>
+  <header><p class="badge">Week 3 · Data preview</p><h1>Freight Analytics</h1><p>Explore freight by commodity and origin–destination pair. This preview uses synthetic dev-mini data.</p></header>
+  <form><fieldset disabled><legend>Freight filters</legend>
+    <label>Data pack<select name="pack"><option value="dev-mini">dev-mini · synthetic</option></select></label>
+    <label>Commodity<select name="commodity"><option value="">All</option></select></label>
+    <label>Origin<select name="origin"><option value="">All</option></select></label>
+    <label>Destination<select name="destination"><option value="">All</option></select></label>
+  </fieldset></form>
+  <div class="actions"><button id="reset" type="button">Reset filters</button><button id="retry" type="button">Reload data</button></div>
+  <p id="freight-status" role="status" aria-live="polite">Loading freight data…</p>
+  <section class="metrics" aria-label="Freight totals">
+    <article class="metric"><h2>Total tonnage · metric tonnes</h2><strong id="tonnage">—</strong></article>
+    <article class="metric"><h2>Total value · USD</h2><strong id="value">—</strong></article>
+    <article class="metric"><h2>Flow records</h2><strong id="count">—</strong></article>
+  </section>
+  <p id="period"></p>
+  <div class="table-wrap"><table><caption>Freight flows</caption><thead><tr><th scope="col">Origin</th><th scope="col">Destination</th><th scope="col">Commodity</th><th scope="col">Tonnes</th><th scope="col">Value (USD)</th></tr></thead><tbody></tbody></table></div>
+</main><script type="module">import {mountAnalytics} from './analytics.js'; mountAnalytics(document.querySelector('#analytics'));</script></body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "fixture_version": "w3-preview-1",
+  "data_pack": "dev-mini",
+  "period_label": "Period not specified in dev-mini",
+  "price_basis_label": "Price basis not specified in dev-mini",
+  "flows": [
+    {"id":"1", "origin":"zone-west", "destination":"zone-east", "commodity":"FOOD", "commodity_name":"Food", "tonnage":90000, "value_usd":140000000},
+    {"id":"2", "origin":"zone-west", "destination":"zone-east", "commodity":"CHEM", "commodity_name":"Chemicals", "tonnage":60000, "value_usd":100000000}
+  ]
+}
