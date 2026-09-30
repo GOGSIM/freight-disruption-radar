@@ -69,7 +69,7 @@ SELECT pg_temp.expect_failure($case$INSERT INTO core.regions(country_id,coding_s
 
 SELECT pg_temp.expect_failure($case$INSERT INTO core.regions(country_id,coding_scheme,code,name) VALUES (-999,'test','01','Orphan')$case$, '23503', 'fk_regions_country_id_countries');
 
-SELECT pg_temp.expect_failure($case$DELETE FROM core.countries WHERE code='ZZ'$case$, '23503', 'fk_regions_country_id_countries');
+SELECT pg_temp.expect_failure($case$DELETE FROM core.countries WHERE code='ZZ'$case$, '23001', 'fk_regions_country_id_countries');
 
 
 SELECT pg_temp.expect_failure($case$INSERT INTO core.commodities(code,name) VALUES ('w2-test','Duplicate')$case$, '23505', 'uq_commodities_code');
@@ -82,7 +82,7 @@ SELECT pg_temp.expect_failure($case$INSERT INTO core.transport_modes(id,code,nam
 
 SELECT pg_temp.expect_failure($case$UPDATE meta.dataset_releases SET source_id=-999 WHERE provenance_kind='synthetic'$case$, '23503', 'fk_dataset_releases_source_id_data_sources');
 
-SELECT pg_temp.expect_failure($case$DELETE FROM meta.data_sources WHERE code='w2-test-source'$case$, '23503', 'fk_dataset_releases_source_id_data_sources');
+SELECT pg_temp.expect_failure($case$DELETE FROM meta.data_sources WHERE code='w2-test-source'$case$, '23001', 'fk_dataset_releases_source_id_data_sources');
 
 SELECT pg_temp.expect_failure($case$UPDATE meta.dataset_releases SET retrieved_at=NULL WHERE provenance_kind='external'$case$, '23514', 'ck_dataset_releases_external_provenance');
 
