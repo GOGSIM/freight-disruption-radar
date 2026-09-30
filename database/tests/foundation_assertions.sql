@@ -90,8 +90,6 @@ SELECT pg_temp.expect_failure($case$UPDATE meta.dataset_releases SET source_url=
 
 SELECT pg_temp.expect_failure($case$UPDATE meta.dataset_releases SET sha256=NULL,file_size=NULL WHERE provenance_kind='external'$case$, '23514', 'ck_dataset_releases_external_provenance');
 
-SELECT pg_temp.expect_failure($case$UPDATE meta.dataset_releases SET sha256=NULL,file_size=NULL WHERE provenance_kind='external'$case$, '23514', 'ck_dataset_releases_external_provenance');
-
 SELECT pg_temp.expect_failure($case$UPDATE meta.dataset_releases SET synthetic_key=NULL WHERE provenance_kind='synthetic'$case$, '23514', 'ck_dataset_releases_synthetic_key');
 
 SELECT pg_temp.expect_failure($case$UPDATE meta.dataset_releases SET synthetic_key='  ' WHERE provenance_kind='synthetic'$case$, '23514', 'ck_dataset_releases_synthetic_key');
@@ -108,4 +106,4 @@ SELECT pg_temp.expect_failure($case$UPDATE meta.dataset_releases SET sha256='bad
 SELECT pg_temp.expect_failure($case$INSERT INTO meta.dataset_releases(source_id,provenance_kind,upstream_version,synthetic_key,retrieved_at,source_url,sha256,file_size,spatial_scope,temporal_scope,schema_version) SELECT source_id,provenance_kind,upstream_version,synthetic_key,retrieved_at,source_url,sha256,file_size,spatial_scope,temporal_scope,schema_version FROM meta.dataset_releases WHERE provenance_kind='synthetic'$case$, '23505', 'uq_dataset_releases_identity');
 
 
-SELECT 'PASS: positive cases and 24 rejection cases' AS result;
+SELECT 'PASS: positive cases and 23 unique rejection scenarios' AS result;
