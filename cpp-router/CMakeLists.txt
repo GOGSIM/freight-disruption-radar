@@ -62,3 +62,34 @@ if(BUILD_TESTING)
     include(Catch)
     catch_discover_tests(freight_router_tests)
 endif()
+
+option(FREIGHT_ROUTER_BUILD_PYTHON_MODULE "Build the pybind11 Python routing module" OFF)
+
+if(FREIGHT_ROUTER_BUILD_PYTHON_MODULE)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    find_package(pybind11 CONFIG REQUIRED)
+
+    pybind11_add_module(freight_router_py
+        bindings/pybind_module.cpp
+    )
+
+    target_link_libraries(freight_router_py
+        PRIVATE
+            freight_router::core
+    )
+    enable_router_warnings(freight_router_py)
+
+    if(BUILD_TESTING)
+        add_test(
+            NAME freight_router_py_import
+            COMMAND
+                ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/pybind_import_check.py
+        )
+        set_tests_properties(
+            freight_router_py_import
+            PROPERTIES
+                ENVIRONMENT "PYTHONPATH=$<TARGET_FILE_DIR:freight_router_py>"
+        )
+    endif()
+endif()

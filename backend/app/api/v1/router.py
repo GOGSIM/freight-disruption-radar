@@ -12,6 +12,7 @@ from fastapi import APIRouter, Header, HTTPException, status
 
 from backend.app import db
 from backend.app.fixtures import load_example
+from backend.app.routing import RouterBindingUnavailable, compare_shortest_route
 from backend.app.schemas import (
     DataPackResponse,
     DemoStateRequest,
@@ -133,8 +134,21 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
 
 
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
-def compare_routes(_: RouteCompareRequest) -> RouteComparisonResponse:
-    row = try_database(lambda: db.route_comparison(_.data_pack))
+def compare_routes(payload: RouteCompareRequest) -> RouteComparisonResponse:
+    try:
+        return compare_shortest_route(payload)
+    except RouterBindingUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        if payload.data_pack == "dev-mini":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+    row = try_database(lambda: db.route_comparison(payload.data_pack))
     if row is not None:
         return RouteComparisonResponse.model_validate(row)
     return RouteComparisonResponse.model_validate(load_example("route-comparison.json"))

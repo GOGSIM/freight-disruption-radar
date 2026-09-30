@@ -6,7 +6,7 @@
       105
     ],
     "distance_m": 3000.0,
-    "weighted_risk": 0.72,
+    "weighted_risk": 0.343333,
     "max_edge_risk": 0.81,
     "geometry": {
       "type": "LineString",
@@ -31,35 +31,13 @@
     }
   },
   "safest": {
-    "edge_ids": [
-      107,
-      109,
-      111
-    ],
-    "distance_m": 3600.0,
-    "weighted_risk": 0.18,
-    "max_edge_risk": 0.2,
-    "geometry": {
-      "type": "LineString",
-      "coordinates": [
-        [
-          -95.4,
-          29.75
-        ],
-        [
-          -95.38,
-          29.77
-        ],
-        [
-          -95.36,
-          29.77
-        ],
-        [
-          -95.34,
-          29.75
-        ]
-      ]
-    }
+    "status": "unavailable",
+    "edge_ids": [],
+    "distance_m": null,
+    "weighted_risk": null,
+    "max_edge_risk": null,
+    "geometry": null,
+    "reason": "risk-aware routing starts in Week 6/7"
   },
   "graph_version": "dev-mini-v1",
   "risk_version": "fixture-risk-v1"

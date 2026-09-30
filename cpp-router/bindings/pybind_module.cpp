@@ -1,2 +1,128 @@
-// pybind11 bindings are introduced after the C++ core contract is reviewed in Week 1.
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+
+#include <pybind11/numpy.h>
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+
+#include "freight_router/graph_loader.hpp"
+#include "freight_router/routing.hpp"
+
+namespace py = pybind11;
+using namespace pybind11::literals;
+
+namespace {
+
+template <typename T>
+std::span<const T> as_span(const py::array_t<T, py::array::c_style | py::array::forcecast>& array) {
+    const py::buffer_info info = array.request();
+    if (info.ndim != 1) {
+        throw py::value_error("GraphSnapshot arrays must be one-dimensional");
+    }
+    return {static_cast<const T*>(info.ptr), static_cast<std::size_t>(info.shape[0])};
+}
+
+const char* route_status_name(freight_router::RouteStatus status) {
+    switch (status) {
+        case freight_router::RouteStatus::ok:
+            return "ok";
+        case freight_router::RouteStatus::invalid_source:
+            return "invalid_source";
+        case freight_router::RouteStatus::invalid_target:
+            return "invalid_target";
+        case freight_router::RouteStatus::unreachable:
+            return "unreachable";
+    }
+    return "unreachable";
+}
+
+py::dict shortest_path_from_snapshot(
+    const std::string& data_pack_id,
+    const std::string& graph_version,
+    std::int64_t network_release_id,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& node_ids,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lat,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lon,
+    const py::array_t<freight_router::EdgeId, py::array::c_style | py::array::forcecast>& edge_ids,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_from,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_to,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& edge_distance,
+    const py::array_t<float, py::array::c_style | py::array::forcecast>& edge_base_risk,
+    freight_router::NodeId source,
+    freight_router::NodeId target
+) {
+    const freight_router::GraphSnapshot snapshot{
+        data_pack_id,
+        graph_version,
+        network_release_id,
+        as_span(node_ids),
+        as_span(node_lat),
+        as_span(node_lon),
+        as_span(edge_ids),
+        as_span(edge_from),
+        as_span(edge_to),
+        as_span(edge_distance),
+        as_span(edge_base_risk),
+    };
+    const freight_router::Graph graph = freight_router::build_graph(snapshot);
+    const freight_router::RouteResult route =
+        freight_router::dijkstra_shortest_path(graph, source, target);
+    const char* status = route_status_name(route.status);
+    if (!route.found()) {
+        return py::dict(
+            "status"_a = status,
+            "nodes"_a = std::vector<freight_router::NodeId>{},
+            "edges"_a = std::vector<freight_router::EdgeId>{},
+            "distance_m"_a = py::none()
+        );
+    }
+    return py::dict(
+        "status"_a = status,
+        "nodes"_a = route.nodes,
+        "edges"_a = route.edges,
+        "distance_m"_a = *route.distance_m
+    );
+}
+
+}
+
+PYBIND11_MODULE(freight_router_py, module) {
+    module.doc() = "Week 4 Python bindings for the freight router core";
+    py::register_exception<freight_router::GraphLoadError>(module, "GraphLoadError");
+    py::enum_<freight_router::GraphLoadErrorCode>(module, "GraphLoadErrorCode")
+        .value("invalid_metadata", freight_router::GraphLoadErrorCode::invalid_metadata)
+        .value(
+            "node_array_size_mismatch",
+            freight_router::GraphLoadErrorCode::node_array_size_mismatch
+        )
+        .value(
+            "edge_array_size_mismatch",
+            freight_router::GraphLoadErrorCode::edge_array_size_mismatch
+        )
+        .value("duplicate_node_id", freight_router::GraphLoadErrorCode::duplicate_node_id)
+        .value("duplicate_edge_id", freight_router::GraphLoadErrorCode::duplicate_edge_id)
+        .value("missing_edge_endpoint", freight_router::GraphLoadErrorCode::missing_edge_endpoint)
+        .value("invalid_coordinate", freight_router::GraphLoadErrorCode::invalid_coordinate)
+        .value("invalid_edge_distance", freight_router::GraphLoadErrorCode::invalid_edge_distance)
+        .value("invalid_edge_risk", freight_router::GraphLoadErrorCode::invalid_edge_risk);
+    module.def(
+        "shortest_path_from_snapshot",
+        &shortest_path_from_snapshot,
+        "data_pack_id"_a,
+        "graph_version"_a,
+        "network_release_id"_a,
+        "node_ids"_a,
+        "node_lat"_a,
+        "node_lon"_a,
+        "edge_ids"_a,
+        "edge_from"_a,
+        "edge_to"_a,
+        "edge_distance"_a,
+        "edge_base_risk"_a,
+        "source"_a,
+        "target"_a
+    );
+}
 

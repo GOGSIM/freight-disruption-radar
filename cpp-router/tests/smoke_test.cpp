@@ -53,6 +53,11 @@ TEST_CASE("GraphSnapshot exposes the agreed typed batch boundary", "[smoke][cont
     REQUIRE(snapshot.edge_count() == 1);
     REQUIRE(snapshot.edge_ids.front() == 101);
     REQUIRE(snapshot.network_release_id == 1);
+
+    const freight_router::Graph graph = freight_router::build_graph(snapshot);
+    REQUIRE(graph.node_count() == 2);
+    REQUIRE(graph.edge_count() == 1);
+    REQUIRE(graph.outgoing_edges(1).front().id == 101);
 }
 
 TEST_CASE("GraphLoader exposes the agreed public signature", "[smoke][contract]") {

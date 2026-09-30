@@ -379,7 +379,11 @@ await writeFile(
           getJson("/routes/compare", {
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
-            body: JSON.stringify({ data_pack: "dev-mini" }),
+            body: JSON.stringify({
+              data_pack: "dev-mini",
+              origin_node_id: 1,
+              destination_node_id: 6,
+            }),
           }),
         ]);
 
@@ -404,8 +408,9 @@ await writeFile(
 
         document.querySelector("#shortest").textContent =
           formatNumber.format(routes.shortest.distance_m) + " m, risk " + Math.round(routes.shortest.weighted_risk * 100) + "%";
-        document.querySelector("#safest").textContent =
-          formatNumber.format(routes.safest.distance_m) + " m, risk " + Math.round(routes.safest.weighted_risk * 100) + "%";
+        document.querySelector("#safest").textContent = routes.safest.status === "unavailable"
+          ? routes.safest.reason
+          : formatNumber.format(routes.safest.distance_m) + " m, risk " + Math.round(routes.safest.weighted_risk * 100) + "%";
 
         statusEl.textContent = "API online";
       }

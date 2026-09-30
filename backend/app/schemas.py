@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class HealthLiveResponse(BaseModel):
@@ -99,11 +99,13 @@ class RiskPredictionResponse(BaseModel):
 
 
 class RouteVariant(BaseModel):
-    edge_ids: list[int]
-    distance_m: float
-    weighted_risk: float = Field(ge=0.0, le=1.0)
-    max_edge_risk: float = Field(ge=0.0, le=1.0)
-    geometry: dict[str, Any]
+    status: Literal["ok", "unavailable"] = "ok"
+    edge_ids: list[int] = Field(default_factory=list)
+    distance_m: float | None = None
+    weighted_risk: float | None = Field(default=None, ge=0.0, le=1.0)
+    max_edge_risk: float | None = Field(default=None, ge=0.0, le=1.0)
+    geometry: dict[str, Any] | None = None
+    reason: str | None = None
 
 
 class RouteComparisonResponse(BaseModel):
@@ -113,12 +115,39 @@ class RouteComparisonResponse(BaseModel):
     risk_version: str
 
 
+class Coordinate(BaseModel):
+    lat: float = Field(ge=-90.0, le=90.0)
+    lon: float = Field(ge=-180.0, le=180.0)
+
+
 class RouteCompareRequest(BaseModel):
-    """Minimal request shell for the Week 1 mock route comparison endpoint."""
+    """Week 4 route comparison request.
+
+    Endpoints may be explicit road node IDs or coordinates resolved to the
+    nearest road node in the selected graph snapshot.
+    """
 
     model_config = ConfigDict(extra="allow")
 
     data_pack: str = "dev-mini"
+    origin_node_id: int | None = None
+    destination_node_id: int | None = None
+    origin: Coordinate | None = None
+    destination: Coordinate | None = None
+
+    @model_validator(mode="after")
+    def require_one_endpoint_mode_per_side(self) -> "RouteCompareRequest":
+        origin_modes = int(self.origin_node_id is not None) + int(self.origin is not None)
+        destination_modes = int(self.destination_node_id is not None) + int(
+            self.destination is not None
+        )
+        if origin_modes != 1:
+            raise ValueError("origin must be provided as exactly one of origin_node_id or origin")
+        if destination_modes != 1:
+            raise ValueError(
+                "destination must be provided as exactly one of destination_node_id or destination"
+            )
+        return self
 
 
 class DemoHazardInput(BaseModel):

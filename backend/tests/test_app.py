@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend.app import settings
@@ -51,6 +52,28 @@ class AppTests(unittest.TestCase):
         }
 
         self.assertTrue(expected_paths.issubset(paths))
+
+    def test_route_compare_uses_week_4_local_graph_adapter(self) -> None:
+        router = SimpleNamespace(
+            shortest_path_from_snapshot=lambda *args: {
+                "status": "ok",
+                "nodes": [1, 2, 3, 6],
+                "edges": [101, 103, 105],
+                "distance_m": 3000.0,
+            }
+        )
+        with patch("importlib.import_module", return_value=router):
+            response = self.client.post(
+                "/api/v1/routes/compare",
+                json={"data_pack": "dev-mini", "origin_node_id": 1, "destination_node_id": 6},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["graph_version"], "dev-mini-v1")
+        self.assertEqual(payload["shortest"]["edge_ids"], [101, 103, 105])
+        self.assertEqual(payload["shortest"]["distance_m"], 3000.0)
+        self.assertEqual(payload["safest"]["status"], "unavailable")
 
 
 if __name__ == "__main__":
