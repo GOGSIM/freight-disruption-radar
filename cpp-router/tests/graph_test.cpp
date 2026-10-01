@@ -17,6 +17,18 @@ TEST_CASE("Graph stores directed outgoing edges", "[graph]") {
     REQUIRE(graph.outgoing_edges(2).empty());
 }
 
+TEST_CASE("Graph stores outgoing edges in deterministic EdgeId order", "[graph]") {
+    freight_router::Graph graph;
+    graph.add_node({1});
+    graph.add_node({2});
+    graph.add_node({3});
+    graph.add_edge({103, 1, 3, 125.0, 0.25F});
+    graph.add_edge({101, 1, 2, 100.0, 0.1F});
+
+    REQUIRE(graph.outgoing_edges(1).at(0).id == 101);
+    REQUIRE(graph.outgoing_edges(1).at(1).id == 103);
+}
+
 TEST_CASE("Graph rejects non-positive edge distance", "[graph][validation]") {
     freight_router::Graph graph;
     graph.add_node({1});
