@@ -43,3 +43,18 @@ psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/reference_frei
 - Нет утверждения о производительности на реальном объёме данных.
 
 После тестов временный сервер остановлен, скачанный образ отключён.
+
+## Повторная проверка 2026-10-01: synthetic release key
+
+Формат fixture W2, поиск релиза W3 и domain-model приведены к
+`etl.providers.faf.synthetic_release_key` из `origin/main` (4219d56):
+`["dev-mini","1","synthetic",[["synthetic","local-v1"]]]`.
+Список пар источников сохраняет порядок manifest; JSON без пробелов.
+
+- PASS: результат функции из main совпадает с ключами обоих SQL-файлов и документации.
+- PASS: reference_freight.sql на PostgreSQL 18.6 / PostGIS 3.6.3 — 23 сценария W2,
+  20 сценариев W3 и позитивные проверки сводки.
+- PASS: при намеренной подстановке старого плоского ключа новый guard останавливает
+  тест до вставки зон с явной ошибкой; соединение откатывает транзакцию.
+
+Это сверка контракта и reference SQL, не подтверждение реального FAF ingest в БД.

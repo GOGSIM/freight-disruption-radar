@@ -1,7 +1,18 @@
 -- W2 assertions provide pg_temp.expect_failure and synthetic reference records.
+-- Fail immediately if the W2 fixture no longer matches the ETL release-key contract.
+DO $$ BEGIN
+    IF (SELECT count(*) FROM meta.dataset_releases r
+        JOIN meta.data_sources s ON s.id = r.source_id
+        WHERE s.code = 'w2-test-source' AND r.provenance_kind = 'synthetic'
+          AND r.synthetic_key = '["dev-mini","1","synthetic",[["synthetic","local-v1"]]]') <> 1 THEN
+        RAISE EXCEPTION 'Expected exactly one W2 synthetic release using the FAF release-key format';
+    END IF;
+END $$;
+
 INSERT INTO core.freight_zones(source_release_id,source_record_id,name,geom)
 SELECT r.id, 'w3-west', 'West', ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 1,0 0)))',4326)
-FROM meta.dataset_releases r WHERE r.synthetic_key='["dev-mini","1","synthetic","local-v1"]';
+FROM meta.dataset_releases r JOIN meta.data_sources s ON s.id = r.source_id
+WHERE s.code = 'w2-test-source' AND r.provenance_kind = 'synthetic' AND r.synthetic_key='["dev-mini","1","synthetic",[["synthetic","local-v1"]]]';
 INSERT INTO core.freight_zones(source_release_id,source_record_id,name,geom)
 SELECT source_release_id, 'w3-east', 'East', ST_Translate(geom,2,0)
 FROM core.freight_zones WHERE source_record_id='w3-west';
