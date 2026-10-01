@@ -1,4 +1,4 @@
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -6,6 +6,10 @@ import { routePlannerStops } from "../src/features/routing/route-planner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
+const routePlannerMockResponse = JSON.parse(await readFile(
+  resolve(root, "../contracts/examples/route-comparison.json"),
+  "utf8",
+));
 const routePlannerOptions = routePlannerStops
   .map((stop) => `<option value="${stop.id}">${stop.label}</option>`)
   .join("");
@@ -300,7 +304,7 @@ await writeFile(
             </label>
             <button type="submit">Preview route</button>
           </form>
-          <p id="route-preview">Mock mode is ready.</p>
+          <p id="route-preview">Week 3 contract mock is ready.</p>
         </article>
 
         <article class="panel wide">
@@ -323,9 +327,10 @@ await writeFile(
     </main>
 
     <script type="module">
-      import { previewRoute } from "./route-planner.js";
+      import { buildRouteRequest, previewRoute } from "./route-planner.js";
 
       const API_URL = ${jsonForHtml(apiUrl)};
+      const ROUTE_MOCK_RESPONSE = ${jsonForHtml(routePlannerMockResponse)};
       const statusEl = document.querySelector("#status");
       const apiUrlEl = document.querySelector("#api-url");
       apiUrlEl.textContent = API_URL;
@@ -339,18 +344,24 @@ await writeFile(
 
       const originSelect = document.querySelector("#route-origin");
       const destinationSelect = document.querySelector("#route-destination");
-      destinationSelect.value = "new-orleans";
+      destinationSelect.value = "zone-east";
 
       document.querySelector("#route-planner").addEventListener("submit", (event) => {
         event.preventDefault();
-        const route = previewRoute(originSelect.value, destinationSelect.value);
+        const route = previewRoute(
+          originSelect.value,
+          destinationSelect.value,
+          ROUTE_MOCK_RESPONSE,
+        );
         const preview = document.querySelector("#route-preview");
         if (route.status !== "ready") {
           preview.textContent = route.message;
           return;
         }
         preview.textContent =
-          formatNumber.format(route.distanceM) + " m across " + route.edgeCount + " mock edges";
+          formatNumber.format(route.shortest.distanceM)
+          + " m across " + route.shortest.edgeCount
+          + " ordered mock edges · graph " + route.graphVersion;
       });
 
       async function getJson(path, options) {
@@ -379,7 +390,7 @@ await writeFile(
           getJson("/routes/compare", {
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
-            body: JSON.stringify({ data_pack: "dev-mini" }),
+            body: JSON.stringify(buildRouteRequest("zone-west", "zone-east")),
           }),
         ]);
 
