@@ -13,28 +13,34 @@ Branch: `feat/router-graph-loader`.
 - Добавлены проверки duplicate IDs, missing endpoints, NaN, Infinity, отрицательных расстояний и некорректного риска.
 - Добавлены проверки неизвестных endpoint и направленности Dijkstra.
 - Зафиксирован публичный интерфейс `build_graph(const GraphSnapshot&)`.
+- Реализован `build_graph` с полной валидацией в порядке, закреплённом контрактом.
 - Зафиксированы типизированные категории ошибок `GraphLoadErrorCode`.
 - Зафиксированы ownership памяти, атомарность загрузки и NumPy/C++ dtype.
+- Добавлен реальный runtime/link-time вызов loader и негативные тесты каждой категории ошибок.
 
-Полная реализация `build_graph` не входит в Week 2. На этой неделе фиксируется интерфейс; реализация загрузки реального графа относится к Week 4.
+Week 2 теперь отдаёт участнику №3 линковаемый loader, а не только декларацию.
+Week 4 остаётся владельцем подготовки реального road snapshot и pybind11/FastAPI
+интеграции, но binding уже может безопасно вызывать `build_graph`.
 
 ## Коммиты
 
 1. `build(router): finalize CMake test structure`
 2. `test(router): cover graph validation and routing edge cases`
 3. `feat(router): define graph loader interface contract`
+4. Review correction: реализовать и связать `build_graph`, синхронизировать README.
 
 ## Проверка
 
-Выполнены две независимые сборки:
+После review-коррекции выполнена чистая компиляция всех production/test translation
+units через MinGW GCC 15.2 и запуск нового test executable:
 
 ```text
-BUILD_TESTING=OFF → freight_router_core собран успешно
-BUILD_TESTING=ON  → freight_router_core + freight_router_tests собраны успешно
-CTest             → 16/16 тестов пройдено
+production sources → собраны с -std=c++20 -Wall -Wextra -Wpedantic
+Catch2             → 20/20 test cases, 71 assertions passed
+build_graph         → вызван как реальный linked symbol
 ```
 
-Использованные команды:
+В CI и на машине с Ninja остаются воспроизводимые CMake-команды:
 
 ```bash
 cmake -S cpp-router -B build/week2-cmake -G Ninja -DBUILD_TESTING=ON
@@ -59,48 +65,18 @@ cmake --build build/week2-core-only --parallel
 | 7 | Начинает объявление статической production-библиотеки `freight_router_core`. |
 | 8 | Добавляет реализацию Dijkstra в библиотеку. |
 | 9 | Добавляет реализацию структуры графа в библиотеку. |
-| 10 | Завершает список исходников библиотеки. |
-| 11 | Создаёт namespaced alias, которым смогут пользоваться bindings и другие targets. |
-| 13 | Требует поддержку C++20 от всех потребителей public API. |
-| 14 | Запрещает нестандартные GNU/MSVC language extensions. |
-| 16 | Начинает настройку include-директорий библиотеки. |
-| 17 | Делает заголовки доступными самой библиотеке и её потребителям. |
-| 18 | Добавляет `cpp-router/include` только для build tree. |
-| 19 | Завершает настройку include-директорий. |
-| 21 | Объявляет функцию единообразного включения предупреждений для target. |
-| 22 | Выбирает отдельный набор параметров для MSVC. |
-| 23 | Включает `/W4` и строгий стандартный режим MSVC. |
-| 24 | Открывает ветку для GCC и Clang. |
-| 25 | Включает `-Wall`, `-Wextra` и `-Wpedantic`. |
-| 26 | Завершает выбор компилятора. |
-| 27 | Завершает функцию настройки предупреждений. |
-| 29 | Применяет предупреждения к production-библиотеке. |
-| 31 | Ограничивает весь тестовый блок опцией `BUILD_TESTING`. |
-| 32 | Пытается найти уже установленный Catch2 3.7.1 без обязательной ошибки. |
-| 34 | Проверяет, был ли Catch2 найден локально. |
-| 35 | Подключает FetchContent только при отсутствии Catch2. |
-| 37 | Начинает декларацию внешней зависимости Catch2. |
-| 38 | Задаёт имя зависимости. |
-| 39 | Задаёт официальный Git repository Catch2. |
-| 40 | Закрепляет точную версию v3.7.1. |
-| 41 | Ограничивает загрузку shallow clone. |
-| 42 | Завершает декларацию зависимости. |
-| 44 | Загружает и добавляет Catch2 в текущую CMake-сборку. |
-| 45 | Завершает fallback-блок загрузки. |
-| 47 | Создаёт общий executable для C++-тестов. |
-| 48 | Добавляет тесты Dijkstra. |
-| 49 | Добавляет тесты Graph и его validation rules. |
-| 50 | Добавляет smoke и contract tests. |
-| 51 | Завершает список тестовых исходников. |
-| 53 | Начинает список библиотек тестового executable. |
-| 54 | Делает зависимости приватными для test target. |
-| 55 | Подключает production core через namespaced alias. |
-| 56 | Подключает Catch2 вместе с готовой функцией `main`. |
-| 57 | Завершает список зависимостей. |
-| 58 | Включает строгие предупреждения для собственного тестового кода. |
-| 60 | Подключает CMake-функции интеграции Catch2. |
-| 61 | Регистрирует каждый `TEST_CASE` как отдельный тест CTest. |
-| 62 | Завершает блок `BUILD_TESTING`. |
+| 10 | Добавляет реализацию GraphLoader в production library. |
+| 11 | Завершает список исходников библиотеки. |
+| 12 | Создаёт namespaced alias, которым смогут пользоваться bindings и другие targets. |
+| 14 | Требует поддержку C++20 от всех потребителей public API. |
+| 15 | Запрещает нестандартные GNU/MSVC language extensions. |
+| 17–20 | Публикует `cpp-router/include` для библиотеки и её потребителей. |
+| 22–28 | Объявляет единые строгие предупреждения для MSVC/GCC/Clang. |
+| 30 | Применяет предупреждения к production-библиотеке. |
+| 32–46 | Находит Catch2 3.7.1 локально либо загружает закреплённую версию. |
+| 48–53 | Создаёт общий executable и включает GraphLoader tests. |
+| 55–60 | Линкует production core и Catch2, включает warnings. |
+| 62–64 | Регистрирует каждый `TEST_CASE` в CTest. |
 
 ### `cpp-router/tests/graph_test.cpp`
 
@@ -204,6 +180,21 @@ cmake --build build/week2-core-only --parallel
 | 48 | Фиксирует публичную сигнатуру преобразования snapshot в Graph. |
 | 50 | Закрывает пространство имён. |
 
+### `cpp-router/src/graph_loader.cpp`
+
+Реализация сначала полностью валидирует snapshot и только после этого создаёт
+`Graph`, поэтому вызывающая сторона никогда не получает частично загруженный
+граф. Порядок проверок совпадает с `contracts/graph-loader-v0.md`: metadata,
+размеры массивов, координаты, уникальность IDs, endpoints, distance и risk.
+Каждый отказ использует `GraphLoadErrorCode` и индекс проблемного элемента.
+
+### `cpp-router/tests/graph_loader_test.cpp`
+
+Тесты проверяют metadata, несовпадение размеров массивов, координаты, duplicate
+node/edge IDs, missing endpoint, distance и risk. Для каждого случая проверяются
+машинный код ошибки и optional index; отдельный regression test фиксирует порядок
+валидации при нескольких одновременных ошибках.
+
 ### `cpp-router/tests/smoke_test.cpp`
 
 | Строки | Назначение |
@@ -211,24 +202,17 @@ cmake --build build/week2-core-only --parallel
 | 3 | Подключает `std::string` для проверки текста исключения. |
 | 5 | Подключает `std::declval` для compile-time проверки сигнатуры. |
 | 10 | Подключает публичный GraphLoader API. |
-| 58 | Объявляет compile-time contract test GraphLoader. |
+| 58 | Объявляет compile-time и runtime contract test GraphLoader. |
 | 59 | Начинает проверку точного возвращаемого типа. |
 | 60 | Формирует выражение вызова `build_graph`. |
 | 61 | Подставляет ссылку на `const GraphSnapshot` без создания объекта. |
 | 62 | Завершает выражение вызова. |
 | 63 | Требует возвращаемый тип `Graph`. |
-| 64 | Завершает `STATIC_REQUIRE`. |
-| 65 | Завершает signature test. |
-| 67 | Объявляет runtime test типизированной ошибки loader. |
-| 68 | Начинает создание GraphLoadError. |
-| 69 | Задаёт код `duplicate_edge_id`. |
-| 70 | Задаёт индекс проблемного edge `7`. |
-| 71 | Задаёт диагностическое сообщение. |
-| 72 | Завершает создание исключения. |
-| 74 | Проверяет сохранность машинного error code. |
-| 75 | Проверяет сохранность optional index. |
-| 76 | Проверяет сообщение, доступное через стандартный `what()`. |
-| 77 | Завершает error-contract test. |
+| 66–86 | Создаёт валидный snapshot, передаваемый в реальный loader. |
+| 88–91 | Вызывает linked `build_graph` и проверяет owning Graph. |
+| 94 | Объявляет runtime test типизированной ошибки loader. |
+| 95–99 | Создаёт GraphLoadError с кодом, индексом и сообщением. |
+| 101–103 | Проверяет сохранность code/index/what. |
 
 ## Итоговый DoD участника №2
 
@@ -241,8 +225,10 @@ cmake --build build/week2-core-only --parallel
 [x] one-way и unknown endpoints покрыты
 [x] duplicate IDs и invalid numeric values покрыты
 [x] GraphLoader public signature зафиксирована
+[x] GraphLoader реализован и вызывается link-time/runtime тестом
+[x] validation order совпадает с graph-loader-v0 contract
 [x] ошибки loader типизированы
 [x] ownership памяти зафиксирован
 [x] Python/C++ dtype зафиксированы
-[x] 16/16 CTest tests green
+[x] 20/20 Catch2 test cases, 71 assertions green
 ```

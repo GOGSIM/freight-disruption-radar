@@ -7,6 +7,7 @@ include(CTest)
 add_library(freight_router_core STATIC
     src/dijkstra.cpp
     src/graph.cpp
+    src/graph_loader.cpp
 )
 add_library(freight_router::core ALIAS freight_router_core)
 
@@ -46,6 +47,7 @@ if(BUILD_TESTING)
 
     add_executable(freight_router_tests
         tests/dijkstra_test.cpp
+        tests/graph_loader_test.cpp
         tests/graph_test.cpp
         tests/smoke_test.cpp
     )

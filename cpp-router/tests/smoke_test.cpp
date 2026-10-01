@@ -62,6 +62,33 @@ TEST_CASE("GraphLoader exposes the agreed public signature", "[smoke][contract]"
         )),
         freight_router::Graph
     >);
+
+    const std::array<freight_router::NodeId, 2> node_ids{1, 2};
+    const std::array<double, 2> node_lat{55.75, 59.93};
+    const std::array<double, 2> node_lon{37.62, 30.31};
+    const std::array<freight_router::EdgeId, 1> edge_ids{101};
+    const std::array<freight_router::NodeId, 1> edge_from{1};
+    const std::array<freight_router::NodeId, 1> edge_to{2};
+    const std::array<double, 1> edge_distance{635000.0};
+    const std::array<float, 1> edge_base_risk{0.1F};
+    const freight_router::GraphSnapshot snapshot{
+        "dev-mini",
+        "v0",
+        1,
+        node_ids,
+        node_lat,
+        node_lon,
+        edge_ids,
+        edge_from,
+        edge_to,
+        edge_distance,
+        edge_base_risk,
+    };
+
+    const freight_router::Graph graph = freight_router::build_graph(snapshot);
+    REQUIRE(graph.node_count() == 2);
+    REQUIRE(graph.edge_count() == 1);
+    REQUIRE(graph.outgoing_edges(1).front().id == 101);
 }
 
 TEST_CASE("GraphLoadError preserves its code and index", "[smoke][contract]") {

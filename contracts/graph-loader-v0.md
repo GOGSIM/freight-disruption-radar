@@ -1,6 +1,6 @@
 # GraphLoader interface contract v0
 
-Status: Week 2 contract for participants №2 and №3.
+Status: implemented and tested in Week 2 for participants №2 and №3.
 
 ## Public C++ API
 
