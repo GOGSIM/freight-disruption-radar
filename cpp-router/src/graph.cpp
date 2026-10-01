@@ -1,5 +1,6 @@
 #include "freight_router/graph.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -28,7 +29,16 @@ void Graph::add_edge(Edge edge) {
     }
 
     edge_ids_.insert(edge.id);
-    adjacency_.at(edge.from).push_back(std::move(edge));
+    auto& outgoing = adjacency_.at(edge.from);
+    const auto position = std::lower_bound(
+        outgoing.begin(),
+        outgoing.end(),
+        edge.id,
+        [](const Edge& existing, EdgeId new_id) {
+            return existing.id < new_id;
+        }
+    );
+    outgoing.insert(position, std::move(edge));
     ++edge_count_;
 }
 
