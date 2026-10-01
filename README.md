@@ -2285,6 +2285,9 @@ TIMESTAMPTZ + UTC
 
 ### Zone connector MVP algorithm
 
+Нормативные требования, version identity, unresolved statuses и ownership
+зафиксированы в `contracts/zone-connector-v0.md`.
+
 FAF/Eurostat zone не соединяется с OSM по `JOIN`.
 
 MVP algorithm:
@@ -2628,25 +2631,35 @@ risk_lambda = 0
 
 ### Публичный C++ contract
 
+Нормативный shortest-only v0 contract находится в
+`contracts/route-result-v0.md`. Week 3 API:
+
 ```cpp
-struct RouteResult {
-    bool found;
-    std::vector<NodeId> nodes;
-    std::vector<EdgeId> edges;
-    double distance_m;
-    double total_cost;
-    double weighted_risk;
-    double max_edge_risk;
+enum class RouteStatus {
+    ok,
+    invalid_source,
+    invalid_target,
+    unreachable,
 };
 
-RouteResult route(
+struct RouteResult {
+    RouteStatus status;
+    std::vector<NodeId> nodes;
+    std::vector<EdgeId> edges;
+    std::optional<double> distance_m;
+
+    bool found() const noexcept;
+};
+
+RouteResult dijkstra_shortest_path(
+    const Graph& graph,
     NodeId source,
-    NodeId target,
-    Strategy strategy,
-    double risk_lambda,
-    const ScenarioOverlay& overlay
-) const;
+    NodeId target
+);
 ```
+
+Risk-aware metrics, `Strategy` и `ScenarioOverlay` добавляются следующей
+версией контракта на соответствующих неделях; значения v0 не меняют смысл.
 
 ### pybind11
 

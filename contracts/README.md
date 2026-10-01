@@ -10,3 +10,9 @@ Python ↔ C++ batch-граница для дорожного графа заф�
 Публичный GraphLoader API, ошибки, ownership памяти и правила атомарности
 зафиксированы в [`graph-loader-v0.md`](graph-loader-v0.md) и реализованы в
 `cpp-router/src/graph_loader.cpp`.
+
+Публичный shortest-path result и стабильные статусы определены в
+[`route-result-v0.md`](route-result-v0.md).
+
+Граница между freight zones, PostGIS/ETL и C++ `NodeId` определена в
+[`zone-connector-v0.md`](zone-connector-v0.md).
