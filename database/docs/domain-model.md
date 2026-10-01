@@ -121,7 +121,7 @@
 - Любое заполненное текстовое поле непустое после trim.
 - Все timestamps timezone-aware. started_at загрузки не заменяет retrieved_at релиза.
 
-Повторный ingest — два частичных уникальных индекса:
+Предложение W1 (не реализовано текущей миграцией №3): два частичных уникальных индекса:
 
 - UNIQUE(source_id, upstream_version, sha256) WHERE provenance_kind='external'.
 - UNIQUE(source_id, synthetic_key) WHERE provenance_kind='synthetic'.
@@ -647,3 +647,21 @@ network_release_id и graph_version.
 regions, commodities, transport_modes. Все шесть должны участвовать в review первой
 миграции. Расширенные сущности W1 задают последующий дизайн; это не требование
 включить все 19 таблиц в один migration revision.
+
+## Что сейчас реализовано в W2
+
+За основу взята миграция участника №3 `202609250001`.
+[SQL для проверки](../ddl/001_foundation.sql) повторяет эту миграцию.
+Часть предложений W1 выше пока не реализована.
+
+Создаются meta/core, а analytics/ml оставлены на потом. ID выдаются через BIGSERIAL.
+Удаление связанных родителей запрещено (RESTRICT), при изменении ID действует
+NO ACTION. Текст проверяется через btrim. Для description отдельного CHECK нет.
+Коды commodities должны быть в нижнем регистре.
+
+У dataset_releases сейчас UNIQUE(source_id,provenance_kind,upstream_version,synthetic_key).
+Двух частичных индексов из первого предложения нет. Отдельный индекс source_id
+тоже не добавлен. При synthetic_key=NULL внешние релизы могут дублироваться — это
+нужно обсудить с №3. После добавления road с ID 1 также нужно проверить счётчик ID.
+
+Подробнее о проверках и оставшихся вопросах: [описание SQL](../ddl/README.md).
