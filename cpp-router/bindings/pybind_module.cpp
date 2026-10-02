@@ -125,4 +125,3 @@ PYBIND11_MODULE(freight_router_py, module) {
         "target"_a
     );
 }
-
