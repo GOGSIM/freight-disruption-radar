@@ -46,3 +46,20 @@ TEST_CASE("Dijkstra reports an unreachable target", "[dijkstra]") {
 
     REQUIRE_FALSE(route.has_value());
 }
+
+TEST_CASE("Dijkstra rejects unknown endpoints", "[dijkstra]") {
+    const freight_router::Graph graph = make_toy_graph();
+
+    REQUIRE_FALSE(freight_router::dijkstra_shortest_path(graph, 99, 3).has_value());
+    REQUIRE_FALSE(freight_router::dijkstra_shortest_path(graph, 1, 99).has_value());
+}
+
+TEST_CASE("Dijkstra respects directed edges", "[dijkstra]") {
+    freight_router::Graph graph;
+    graph.add_node({1});
+    graph.add_node({2});
+    graph.add_edge({101, 1, 2, 10.0, 0.0F});
+
+    REQUIRE(freight_router::dijkstra_shortest_path(graph, 1, 2).has_value());
+    REQUIRE_FALSE(freight_router::dijkstra_shortest_path(graph, 2, 1).has_value());
+}

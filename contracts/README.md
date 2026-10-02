@@ -6,3 +6,7 @@
 
 Python ↔ C++ batch-граница для дорожного графа зафиксирована в
 [`graph-snapshot-v0.md`](graph-snapshot-v0.md).
+
+Публичный GraphLoader API, ошибки, ownership памяти и правила атомарности
+зафиксированы в [`graph-loader-v0.md`](graph-loader-v0.md) и реализованы в
+`cpp-router/src/graph_loader.cpp`.

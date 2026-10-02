@@ -58,3 +58,13 @@ psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/reference_frei
   тест до вставки зон с явной ошибкой; соединение откатывает транзакцию.
 
 Это сверка контракта и reference SQL, не подтверждение реального FAF ingest в БД.
+
+## Проверка после объединения с main, 2026-10-02
+
+В week-3 включён main `cc37e8f`. Конфликт add/add в foundation_assertions.sql
+разрешён с сохранением вложенного FAF-compatible synthetic key.
+
+- PASS: 8 ETL unittest, включая стабильность ключа и повторный ingest.
+- PASS: 8 frontend-тестов.
+- PASS: reference_freight.sql — 23 негативных сценария W2, 20 сценариев W3,
+  позитивные проверки и сводка; PostgreSQL 18.6 / PostGIS 3.6.3, ROLLBACK.

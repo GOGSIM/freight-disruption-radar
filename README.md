@@ -2548,11 +2548,16 @@ core.road_edges.id == C++ EdgeId
 
 Иначе scenario/risk overlays становятся недетерминированными.
 
-Conceptual pybind API:
+Public graph-loader API used by pybind11:
 
 ```cpp
-Router build_router(const GraphSnapshot& snapshot);
+Graph build_graph(const GraphSnapshot& snapshot);
 ```
+
+`build_graph` validates the complete snapshot and returns an owning adjacency-list
+`Graph`. Routing remains a separate operation: the binding calls
+`dijkstra_shortest_path(graph, source, target)` after the graph has been built.
+There is no second `build_router` API.
 
 ### Route geometry ownership
 
@@ -3685,7 +3690,7 @@ contracts written before implementation
 - Catch2 integration.
 - Adjacency-list graph.
 - Tests: connected/disconnected/source=target.
-- Graph loader interface contract для №3.
+- Реализованный Graph loader contract и link/runtime test для №3.
 
 ### №3
 
