@@ -1,7 +1,6 @@
 # Week 4 — участник №1
 
-Работа начата 2026-10-03 в ветке `codex/week-4-road-schema` на основе локальной W3.
-Название рабочей папки `week-3` сохранено: это существующий Git worktree.
+Ветка: `week-4`. Основа — изменения W3. Дата проверки: 2026-10-03.
 
 ## Подготовлено
 
@@ -24,10 +23,9 @@
 - [ ] Реальный API consumer и GraphSnapshot export с неизменными edge IDs.
 - [ ] Командный browser → FastAPI → pybind11 → C++ → OSM → карта checkpoint.
 
-Пять пунктов реализации №1 из README W4 подготовлены: schema design, GiST,
-from/to indexes, geometry checks, road/route map layers. Полный DB DoD и командный
-W4 checkpoint ещё не закрыты: toy/synthetic fixture не заменяет реальные OSM,
-Alembic и API consumer. Не выдавать локальную готовность к review за production integration.
+Подготовлены схема дорожного графа, индексы, проверки геометрии и слои карты.
+Для закрытия DB DoD и командной W4 остаются миграции Alembic, загрузка реальных
+OSM-данных и подключение API. Сейчас карта проверена на synthetic fixture.
 
 ## Проверено 2026-10-03
 
