@@ -212,6 +212,34 @@ await writeFile(
         padding-top: 10px;
       }
 
+      .route-geometry {
+        margin: 14px 0 0;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 6px;
+        padding: 10px;
+        background: #0d151b;
+      }
+
+      .route-geometry svg {
+        display: block;
+        width: 100%;
+        height: 180px;
+      }
+
+      .route-geometry path {
+        fill: none;
+        stroke: #64c8ad;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .route-geometry figcaption {
+        margin-top: 6px;
+        color: #9fb0bc;
+        font-size: 13px;
+      }
+
       code {
         color: #bcd2f4;
         overflow-wrap: anywhere;
@@ -304,7 +332,15 @@ await writeFile(
             </label>
             <button type="submit">Preview route</button>
           </form>
-          <p id="route-preview">Week 3 contract mock is ready.</p>
+          <p id="route-preview">Week 4 shortest-route geometry preview is ready.</p>
+          <figure class="route-geometry">
+            <svg viewBox="0 0 640 220" role="img" aria-labelledby="route-geometry-caption">
+              <path id="route-geometry-path" d=""></path>
+            </svg>
+            <figcaption id="route-geometry-caption">
+              Ordered API GeoJSON geometry; no road shape is invented in the browser.
+            </figcaption>
+          </figure>
         </article>
 
         <article class="panel wide">
@@ -327,7 +363,12 @@ await writeFile(
     </main>
 
     <script type="module">
-      import { buildRouteRequest, previewRoute } from "./route-planner.js";
+      import {
+        buildRouteRequest,
+        previewRoute,
+        routeGeometryToSvgPath,
+        validateRouteComparisonResponse,
+      } from "./route-planner.js";
 
       const API_URL = ${jsonForHtml(apiUrl)};
       const ROUTE_MOCK_RESPONSE = ${jsonForHtml(routePlannerMockResponse)};
@@ -344,7 +385,22 @@ await writeFile(
 
       const originSelect = document.querySelector("#route-origin");
       const destinationSelect = document.querySelector("#route-destination");
+      const routeGeometryPath = document.querySelector("#route-geometry-path");
       destinationSelect.value = "zone-east";
+
+      function renderRouteGeometry(geometry) {
+        const path = routeGeometryToSvgPath(geometry);
+        routeGeometryPath.setAttribute("d", path);
+        routeGeometryPath.hidden = !path;
+      }
+
+      function formatRouteVariant(variant) {
+        if (variant.status === "unavailable") {
+          return variant.reason;
+        }
+        return formatNumber.format(variant.distance_m)
+          + " m, risk " + Math.round(variant.weighted_risk * 100) + "%";
+      }
 
       document.querySelector("#route-planner").addEventListener("submit", (event) => {
         event.preventDefault();
@@ -356,12 +412,14 @@ await writeFile(
         const preview = document.querySelector("#route-preview");
         if (route.status !== "ready") {
           preview.textContent = route.message;
+          renderRouteGeometry(null);
           return;
         }
         preview.textContent =
           formatNumber.format(route.shortest.distanceM)
           + " m across " + route.shortest.edgeCount
-          + " ordered mock edges · graph " + route.graphVersion;
+          + " ordered edges · graph " + route.graphVersion;
+        renderRouteGeometry(route.shortest.geometry);
       });
 
       async function getJson(path, options) {
@@ -413,10 +471,10 @@ await writeFile(
           '<span>' + hazard.type + '</span><span class="tag">' + Math.round(hazard.severity * 100) + '% severity</span>'
         ));
 
-        document.querySelector("#shortest").textContent =
-          formatNumber.format(routes.shortest.distance_m) + " m, risk " + Math.round(routes.shortest.weighted_risk * 100) + "%";
-        document.querySelector("#safest").textContent =
-          formatNumber.format(routes.safest.distance_m) + " m, risk " + Math.round(routes.safest.weighted_risk * 100) + "%";
+        validateRouteComparisonResponse(routes);
+        document.querySelector("#shortest").textContent = formatRouteVariant(routes.shortest);
+        document.querySelector("#safest").textContent = formatRouteVariant(routes.safest);
+        renderRouteGeometry(routes.shortest.geometry);
 
         statusEl.textContent = "API online";
       }

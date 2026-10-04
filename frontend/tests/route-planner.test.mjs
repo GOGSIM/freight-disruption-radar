@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import {
   buildRouteRequest,
   previewRoute,
+  routeGeometryToSvgPath,
   routePlannerStops,
   validateRouteComparisonResponse,
 } from "../src/features/routing/route-planner.js";
@@ -37,6 +38,57 @@ test("route planner consumes the versioned mock response", () => {
   assert.deepEqual(route.shortest.edgeIds, [101, 103, 105]);
   assert.equal(route.shortest.distanceM, 3000);
   assert.equal(route.shortest.edgeCount, 3);
+  assert.equal(route.shortest.status, "ok");
+});
+
+test("route planner projects API GeoJSON into the geometry preview", () => {
+  assert.equal(
+    routeGeometryToSvgPath(fixture.shortest.geometry, {
+      width: 400,
+      height: 160,
+      padding: 20,
+    }),
+    "M 20 80 L 140 80 L 260 80 L 380 80",
+  );
+});
+
+test("route planner accepts a shortest-only Week 4 response", () => {
+  const shortestOnly = {
+    ...fixture,
+    safest: {
+      status: "unavailable",
+      edge_ids: [],
+      distance_m: null,
+      weighted_risk: null,
+      max_edge_risk: null,
+      geometry: null,
+      reason: "risk-aware routing starts in Week 6/7",
+    },
+  };
+
+  const route = previewRoute("zone-west", "zone-east", shortestOnly);
+
+  assert.equal(route.status, "ready");
+  assert.equal(route.shortest.distanceM, 3000);
+  assert.equal(route.safest.status, "unavailable");
+  assert.match(route.safest.reason, /risk-aware/);
+});
+
+test("route planner accepts a zero route without invented geometry", () => {
+  const zeroRoute = {
+    ...fixture,
+    shortest: {
+      status: "ok",
+      edge_ids: [],
+      distance_m: 0,
+      weighted_risk: 0,
+      max_edge_risk: 0,
+      geometry: null,
+    },
+  };
+
+  assert.equal(validateRouteComparisonResponse(zeroRoute), zeroRoute);
+  assert.equal(routeGeometryToSvgPath(zeroRoute.shortest.geometry), "");
 });
 
 test("route planner treats matching endpoints as a valid zero route", () => {
@@ -50,7 +102,7 @@ test("route planner treats matching endpoints as a valid zero route", () => {
 test("route planner does not reuse the forward fixture for a reverse request", () => {
   assert.deepEqual(previewRoute("zone-east", "zone-west", fixture), {
     status: "unavailable",
-    message: "The Week 3 mock fixture covers Dev West to Dev East only",
+    message: "The versioned preview fixture covers Dev West to Dev East only",
   });
 });
 
@@ -69,5 +121,12 @@ test("route planner rejects malformed mock responses", () => {
   assert.equal(
     previewRoute("zone-west", "zone-east", { ...fixture, shortest: null }).status,
     "unavailable",
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...fixture,
+      safest: { status: "unavailable", edge_ids: [] },
+    }),
+    /unavailable/,
   );
 });
