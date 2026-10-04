@@ -23,6 +23,7 @@ struct Edge {
 
 class Graph {
 public:
+    void reserve(std::size_t node_count, std::size_t edge_count);
     void add_node(Node node);
     void add_edge(Edge edge);
     [[nodiscard]] bool contains_node(NodeId id) const;

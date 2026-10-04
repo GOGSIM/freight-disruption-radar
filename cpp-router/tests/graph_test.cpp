@@ -7,6 +7,7 @@
 
 TEST_CASE("Graph stores directed outgoing edges", "[graph]") {
     freight_router::Graph graph;
+    graph.reserve(2, 1);
     graph.add_node({1});
     graph.add_node({2});
     graph.add_edge({101, 1, 2, 125.0, 0.25F});
@@ -15,6 +16,20 @@ TEST_CASE("Graph stores directed outgoing edges", "[graph]") {
     REQUIRE(graph.edge_count() == 1);
     REQUIRE(graph.outgoing_edges(1).front().id == 101);
     REQUIRE(graph.outgoing_edges(2).empty());
+}
+
+TEST_CASE("Graph reserve keeps the graph contract unchanged", "[graph][road-graph]") {
+    freight_router::Graph graph;
+    graph.reserve(3, 2);
+    graph.add_node({8'000'000'001});
+    graph.add_node({8'000'000'002});
+    graph.add_node({8'000'000'003});
+    graph.add_edge({9'000'000'002, 8'000'000'002, 8'000'000'003, 125.0, 0.0F});
+    graph.add_edge({9'000'000'001, 8'000'000'001, 8'000'000'002, 100.0, 0.0F});
+
+    REQUIRE(graph.node_count() == 3);
+    REQUIRE(graph.edge_count() == 2);
+    REQUIRE(graph.outgoing_edges(8'000'000'001).front().id == 9'000'000'001);
 }
 
 TEST_CASE("Graph stores outgoing edges in deterministic EdgeId order", "[graph]") {

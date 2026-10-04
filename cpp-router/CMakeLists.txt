@@ -49,6 +49,7 @@ if(BUILD_TESTING)
         tests/dijkstra_test.cpp
         tests/graph_loader_test.cpp
         tests/graph_test.cpp
+        tests/road_graph_test.cpp
         tests/smoke_test.cpp
     )
 

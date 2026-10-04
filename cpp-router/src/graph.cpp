@@ -7,6 +7,12 @@
 
 namespace freight_router {
 
+void Graph::reserve(std::size_t node_count, std::size_t edge_count) {
+    node_ids_.reserve(node_count);
+    edge_ids_.reserve(edge_count);
+    adjacency_.reserve(node_count);
+}
+
 void Graph::add_node(Node node) {
     if (!node_ids_.insert(node.id).second) {
         throw std::invalid_argument("duplicate node id");

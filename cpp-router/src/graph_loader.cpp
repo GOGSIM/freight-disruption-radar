@@ -112,6 +112,7 @@ Graph build_graph(const GraphSnapshot& snapshot) {
     }
 
     Graph graph;
+    graph.reserve(snapshot.node_ids.size(), snapshot.edge_ids.size());
     for (const NodeId node_id : snapshot.node_ids) {
         graph.add_node({node_id});
     }
