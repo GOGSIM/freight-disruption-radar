@@ -95,6 +95,9 @@ jobs:
 
   db-bootstrap:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: postgresql+psycopg://freight:change_me@127.0.0.1:5432/freight
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -106,28 +109,49 @@ jobs:
         run: docker compose up -d db
       - name: Check PostGIS status
         run: docker compose ps
-      - name: Wait for PostGIS
+      - name: Wait for PostGIS over the migration connection
         run: |
-          for i in {1..30}; do
-            if docker compose exec -T db pg_isready -U freight -d freight; then
-              exit 0
-            fi
-            sleep 2
-          done
-          docker compose logs db
-          exit 1
+          python - <<'PYTHON'
+          import time
+          from sqlalchemy import create_engine, text
+          from sqlalchemy.exc import OperationalError
+          from sqlalchemy.pool import NullPool
+          from backend.app.settings import sqlalchemy_database_url
+
+          engine = create_engine(
+              sqlalchemy_database_url(),
+              poolclass=NullPool,
+              connect_args={"connect_timeout": 3},
+          )
+          try:
+              for attempt in range(1, 61):
+                  try:
+                      with engine.connect() as connection:
+                          assert connection.execute(text("SELECT 1")).scalar_one() == 1
+                      print("PostGIS accepts SQL through the migration connection", flush=True)
+                      break
+                  except OperationalError:
+                      if attempt == 60:
+                          raise
+                      print(f"PostGIS not ready ({attempt}/60); retrying", flush=True)
+                      time.sleep(2)
+          finally:
+              engine.dispose()
+          PYTHON
       - name: Apply Alembic migrations
-        env:
-          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: alembic upgrade head
       - name: Run DB foundation tests
-        env:
-          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: python -m pytest backend/tests/test_db_foundation.py -q
       - name: Check downgrade and repeat upgrade
-        env:
-          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: |
           alembic downgrade 202609250001:base --sql | docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1
           docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1 -c "drop table if exists public.alembic_version"
           alembic upgrade head
+      - name: PostGIS diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --timestamps db
+      - name: Stop CI database
+        if: always()
+        run: docker compose down --volumes
