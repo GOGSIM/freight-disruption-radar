@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Road network · Freight Disruption Radar</title>
+  <title>Hazards & freight · Freight Disruption Radar</title>
   <link rel="stylesheet" href="./maplibre-gl.css">
   <style>
     * { box-sizing: border-box; }
@@ -19,6 +19,11 @@
     input { width: 18px; height: 18px; accent-color: #53e1b9; }
     .swatch { display: inline-block; width: 25px; border-top: 3px solid #7896ac; }
     .route { border-color: #53e1b9; border-top-width: 5px; }
+    .hazard { border-color: #f4ac61; } .freight { border-color: #64a8f1; }
+    select { width: 100%; padding: 10px; background: #224656; color: white; border: 1px solid #477486; border-radius: 6px; font: inherit; }
+    .event-card { margin-top: 20px; padding: 20px; border: 1px solid #34505f; border-radius: 12px; }
+    dl { display: grid; grid-template-columns: minmax(130px,1fr) 3fr; gap: 8px 16px; margin: 0; }
+    dt { color: #a6bdcb; } dd { margin: 0; overflow-wrap: anywhere; }
     button { width: 100%; padding: 11px; margin-top: 12px; border: 1px solid #477486; border-radius: 6px; background: #224656; color: white; cursor: pointer; font: inherit; }
     button:hover { background: #2b5d6c; } button:disabled { opacity: .5; cursor: wait; }
     :focus-visible { outline: 3px solid #f4ce81; outline-offset: 3px; }
@@ -31,14 +36,18 @@
 <body>
 <main>
   <header>
-    <div><a href="./index.html">← Dashboard</a><h1>Road network & route</h1><p id="data-mode">Loading data configuration…</p></div>
-    <span class="badge">Freight Disruption Radar / W4</span>
+    <div><a href="./index.html">← Dashboard</a><h1>Freight, roads & hazards</h1><p id="data-mode">Loading data configuration…</p></div>
+    <span class="badge">Freight Disruption Radar / W5</span>
   </header>
   <section class="workspace" aria-label="Road map workspace">
     <aside>
       <h2>Map layers</h2>
       <label><input id="roads-toggle" type="checkbox" checked disabled><span class="swatch"></span>Road network</label>
       <label><input id="route-toggle" type="checkbox" checked disabled><span class="swatch route"></span>Shortest route</label>
+      <label><input id="freight-toggle" type="checkbox" checked disabled><span class="swatch freight"></span>Freight zones</label>
+      <label><input id="hazards-toggle" type="checkbox" checked disabled><span class="swatch hazard"></span>Hazards</label>
+      <label for="hazard-select">Hazard event</label>
+      <select id="hazard-select" disabled><option value="">Loading events…</option></select>
       <button id="fit" disabled>Fit to data</button>
       <button id="retry" disabled>Reload data</button>
       <div class="detail"><p>Graph version</p><strong id="graph-version">—</strong><p>Distances are supplied by the routing result. Reverse edges may overlap on the map.</p></div>
@@ -46,6 +55,13 @@
     <div id="map" role="region" aria-label="Interactive road and route map" aria-busy="true"></div>
   </section>
   <p id="map-status" role="status" aria-live="polite">Initializing map…</p>
+  <p id="hazard-status" role="status" aria-live="polite">Initializing hazards…</p>
+  <p id="freight-status" role="status" aria-live="polite">Initializing freight zones…</p>
+  <section class="event-card" aria-labelledby="event-heading">
+    <h2 id="event-heading">Event details</h2>
+    <div id="hazard-detail" aria-live="polite">Choose a hazard to see its source and geometry quality.</div>
+    <button id="hazard-detail-retry" disabled>Reload selected event</button>
+  </section>
   <footer><p>Drag to pan · scroll or use +/− to zoom. Local background without basemap tiles.</p><a href="./analytics.html">Freight analytics →</a></footer>
 </main>
 <script type="module" src="./map-page.js"></script>

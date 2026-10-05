@@ -55,3 +55,16 @@ psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/migrated_found
   Модели нужно сверить перед автоматическим созданием следующей миграции.
 
 Эти вопросы пока не исправлены. SQL здесь повторяет текущую миграцию №3.
+
+## Неделя 5: hazards
+
+`004_hazards.sql` — reference design участника №1 для review с №3.
+Описание: [week-5-hazards.md](../docs/week-5-hazards.md).
+Проверка только в пустой disposable БД:
+
+```sh
+psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/reference_hazards.sql
+```
+
+Runner применяет W2/W5 внутри транзакции, проверяет constraints и пространственную
+выдачу, выполняет ROLLBACK. Перенос в production выполняется через Alembic №3.

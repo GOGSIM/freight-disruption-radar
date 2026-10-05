@@ -10,3 +10,9 @@ Python ↔ C++ batch-граница для дорожного графа заф�
 Публичный GraphLoader API, ошибки, ownership памяти и правила атомарности
 зафиксированы в [`graph-loader-v0.md`](graph-loader-v0.md) и реализованы в
 `cpp-router/src/graph_loader.cpp`.
+
+W5 HazardLayer использует существующие list/detail fixtures без изменения REST
+моделей. Адаптер и ограничения текущего single-geometry контракта описаны в
+[`week-5-hazards-map.md`](../docs/planning/week-5-hazards-map.md).
+`database/queries/hazard_features.sql` — reference GeoJSON export для review;
+он не заменяет действующий Pydantic/OpenAPI контракт.
