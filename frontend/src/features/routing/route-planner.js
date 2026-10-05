@@ -12,6 +12,8 @@ export const routePlannerStops = Object.freeze([
 ]);
 
 const stopsById = new Map(routePlannerStops.map((stop) => [stop.id, stop]));
+const INT64_MIN = -(2n ** 63n);
+const INT64_MAX = (2n ** 63n) - 1n;
 
 function getStop(stopId) {
   const stop = stopsById.get(stopId);
@@ -56,6 +58,14 @@ function validateGeometry(geometry, allowEmpty) {
   }
 }
 
+function isInt64String(value) {
+  if (typeof value !== "string" || !/^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/.test(value)) {
+    return false;
+  }
+  const parsed = BigInt(value);
+  return parsed >= INT64_MIN && parsed <= INT64_MAX;
+}
+
 function validateVariant(variant, allowUnavailable = false) {
   const status = variant?.status ?? "ok";
   if (status === "unavailable") {
@@ -75,7 +85,7 @@ function validateVariant(variant, allowUnavailable = false) {
     throw new TypeError("Invalid route variant status");
   }
   if (!variant || !Array.isArray(variant.edge_ids)
-      || variant.edge_ids.some((edgeId) => !Number.isSafeInteger(edgeId))
+      || variant.edge_ids.some((edgeId) => !isInt64String(edgeId))
       || !Number.isFinite(variant.distance_m) || variant.distance_m < 0
       || !Number.isFinite(variant.weighted_risk)
       || variant.weighted_risk < 0 || variant.weighted_risk > 1
@@ -141,12 +151,16 @@ export function routeGeometryToSvgPath(
     throw new RangeError("Invalid route geometry viewport");
   }
 
-  const longitudes = geometry.coordinates.map(([longitude]) => longitude);
-  const latitudes = geometry.coordinates.map(([, latitude]) => latitude);
-  const minLongitude = Math.min(...longitudes);
-  const maxLongitude = Math.max(...longitudes);
-  const minLatitude = Math.min(...latitudes);
-  const maxLatitude = Math.max(...latitudes);
+  let minLongitude = Number.POSITIVE_INFINITY;
+  let maxLongitude = Number.NEGATIVE_INFINITY;
+  let minLatitude = Number.POSITIVE_INFINITY;
+  let maxLatitude = Number.NEGATIVE_INFINITY;
+  for (const [longitude, latitude] of geometry.coordinates) {
+    minLongitude = Math.min(minLongitude, longitude);
+    maxLongitude = Math.max(maxLongitude, longitude);
+    minLatitude = Math.min(minLatitude, latitude);
+    maxLatitude = Math.max(maxLatitude, latitude);
+  }
   const longitudeSpan = maxLongitude - minLongitude;
   const latitudeSpan = maxLatitude - minLatitude;
   const contentWidth = width - padding * 2;

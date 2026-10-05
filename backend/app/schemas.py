@@ -5,7 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+INT64_MIN = -(2**63)
+INT64_MAX = (2**63) - 1
 
 
 class HealthLiveResponse(BaseModel):
@@ -99,11 +103,23 @@ class RiskPredictionResponse(BaseModel):
 
 
 class RouteVariant(BaseModel):
-    edge_ids: list[int]
+    edge_ids: list[str]
     distance_m: float
     weighted_risk: float = Field(ge=0.0, le=1.0)
     max_edge_risk: float = Field(ge=0.0, le=1.0)
     geometry: dict[str, Any]
+
+    @field_validator("edge_ids")
+    @classmethod
+    def validate_edge_ids(cls, values: list[str]) -> list[str]:
+        for value in values:
+            try:
+                parsed = int(value)
+            except ValueError as exc:
+                raise ValueError("edge IDs must be canonical signed int64 strings") from exc
+            if str(parsed) != value or parsed < INT64_MIN or parsed > INT64_MAX:
+                raise ValueError("edge IDs must be canonical signed int64 strings")
+        return values
 
 
 class RouteComparisonResponse(BaseModel):

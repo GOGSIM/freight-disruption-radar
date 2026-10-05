@@ -35,7 +35,7 @@ test("route planner consumes the versioned mock response", () => {
 
   assert.equal(route.status, "ready");
   assert.equal(route.graphVersion, "dev-mini-v1");
-  assert.deepEqual(route.shortest.edgeIds, [101, 103, 105]);
+  assert.deepEqual(route.shortest.edgeIds, ["101", "103", "105"]);
   assert.equal(route.shortest.distanceM, 3000);
   assert.equal(route.shortest.edgeCount, 3);
   assert.equal(route.shortest.status, "ok");
@@ -50,6 +50,65 @@ test("route planner projects API GeoJSON into the geometry preview", () => {
     }),
     "M 20 80 L 140 80 L 260 80 L 380 80",
   );
+});
+
+test("route planner preserves int64 edge IDs as strings", () => {
+  const largeEdgeId = "9223372036854775807";
+  const response = {
+    ...fixture,
+    shortest: {
+      ...fixture.shortest,
+      edge_ids: [largeEdgeId],
+    },
+  };
+
+  assert.equal(validateRouteComparisonResponse(response), response);
+  assert.deepEqual(
+    previewRoute("zone-west", "zone-east", response).shortest.edgeIds,
+    [largeEdgeId],
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...response,
+      shortest: { ...response.shortest, edge_ids: [9223372036854775807] },
+    }),
+    /route variant/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...response,
+      shortest: { ...response.shortest, edge_ids: ["9223372036854775808"] },
+    }),
+    /route variant/,
+  );
+});
+
+test("route geometry projection handles a 150k-point LineString", () => {
+  const coordinates = Array.from({ length: 150_000 }, (_, index) => [
+    -95.4 + index / 10_000_000,
+    29.75 + (index % 2) / 10_000,
+  ]);
+
+  const path = routeGeometryToSvgPath({ type: "LineString", coordinates });
+
+  assert.match(path, /^M /);
+  assert.equal(path.split(" L ").length, coordinates.length);
+});
+
+test("data refresh does not replace the explicit route preview", async () => {
+  const buildScript = await readFile(
+    new URL("../scripts/build.mjs", import.meta.url),
+    "utf8",
+  );
+  const loadStart = buildScript.indexOf("async function load()");
+  const loadEnd = buildScript.indexOf(
+    'document.querySelector("#reload").addEventListener',
+    loadStart,
+  );
+  const loadFunction = buildScript.slice(loadStart, loadEnd);
+
+  assert.ok(loadStart >= 0 && loadEnd > loadStart);
+  assert.doesNotMatch(loadFunction, /renderRouteGeometry/);
 });
 
 test("route planner accepts a shortest-only Week 4 response", () => {

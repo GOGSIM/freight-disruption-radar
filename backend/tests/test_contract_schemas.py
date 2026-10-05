@@ -48,7 +48,21 @@ class ContractSchemaTests(unittest.TestCase):
                 else:
                     contract.model_validate(payload)
 
+    def test_route_edge_ids_preserve_the_full_int64_range(self) -> None:
+        payload = self.load("route-comparison.json")
+        payload["shortest"]["edge_ids"] = ["9223372036854775807"]
+
+        response = RouteComparisonResponse.model_validate(payload)
+
+        self.assertEqual(response.shortest.edge_ids, ["9223372036854775807"])
+
+    def test_route_edge_ids_reject_json_numbers(self) -> None:
+        payload = self.load("route-comparison.json")
+        payload["shortest"]["edge_ids"] = [9223372036854775807]
+
+        with self.assertRaises(ValueError):
+            RouteComparisonResponse.model_validate(payload)
+
 
 if __name__ == "__main__":
     unittest.main()
-

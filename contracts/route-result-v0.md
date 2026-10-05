@@ -65,26 +65,34 @@ This rule is deterministic for one immutable graph snapshot. Changing node or
 edge IDs creates a different graph version and may change the chosen equal-cost
 path.
 
-## Python/pybind11 mapping
+## Python/pybind11 and REST mapping
 
-| C++ | Python/API boundary |
-|---|---|
-| `RouteStatus::ok` | `"ok"` |
-| `RouteStatus::invalid_source` | `"invalid_source"` |
-| `RouteStatus::invalid_target` | `"invalid_target"` |
-| `RouteStatus::unreachable` | `"unreachable"` |
-| `nodes` | `list[int]` using int64-compatible values |
-| `edges` | `edge_ids: list[int]` using int64-compatible values |
-| `distance_m` | finite JSON number for `ok`, otherwise `null` |
+| C++ | Python binding | REST response |
+|---|---|---|
+| `RouteStatus::ok` | `"ok"` | `"ok"` |
+| `RouteStatus::invalid_source` | `"invalid_source"` | error mapping owned by Python |
+| `RouteStatus::invalid_target` | `"invalid_target"` | error mapping owned by Python |
+| `RouteStatus::unreachable` | `"unreachable"` | error mapping owned by Python |
+| `nodes` | `list[int]` with signed int64 values | not exposed by route comparison v0 |
+| `edges` | `list[int]` with signed int64 values | `edge_ids: list[string]` |
+| `distance_m` | finite `float` for `ok`, otherwise `None` | finite JSON number for `ok`, otherwise `null` |
 
-Python obtains edge geometry by an order-preserving lookup of `edge_ids` and
-adds `graph_version` to the REST response. The binding must not invent geometry
-or silently turn invalid endpoints into `unreachable`.
+Every REST `edge_ids` item is the canonical base-10 string representation of a
+signed int64 value. JSON numbers are deliberately not accepted for edge IDs:
+JavaScript cannot represent every database `BIGINT`/C++ `EdgeId` without losing
+precision. Python performs the order-preserving geometry lookup with integers
+and converts IDs to strings only when constructing the REST response.
 
-The versioned happy-path boundary example is
-`contracts/examples/route-result.json`. The frontend request example is
-`contracts/examples/route-request.json`; the final REST comparison response
-remains `contracts/examples/route-comparison.json`.
+Python obtains edge geometry by an order-preserving lookup of integer edge IDs,
+then serializes them as decimal strings and adds `graph_version` to the REST
+response. The binding must not invent geometry or silently turn invalid
+endpoints into `unreachable`.
+
+The versioned pybind happy-path boundary example is
+`contracts/examples/route-result.json` and therefore retains Python integer
+semantics. The frontend request example is `contracts/examples/route-request.json`;
+the final REST comparison response with string edge IDs remains
+`contracts/examples/route-comparison.json`.
 
 ## Forward compatibility
 

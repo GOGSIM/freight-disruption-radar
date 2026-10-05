@@ -18,6 +18,12 @@ Owner: participant №2, C++ Routing & Frontend.
 - Added an SVG geometry preview generated only from the ordered API GeoJSON
   `LineString`; the browser does not invent or reorder road geometry.
 - Added response validation before the live dashboard renders route metrics.
+- Serialized REST `edge_ids` as canonical int64 decimal strings so browser code
+  preserves database/C++ identifiers outside JavaScript's safe integer range.
+- Kept the mock route preview independent from API data refreshes, preventing a
+  stale caption and selection from being paired with a different geometry.
+- Replaced variadic `Math.min`/`Math.max` geometry bounds with an iterative scan
+  that handles regional LineStrings with hundreds of thousands of coordinates.
 
 ## Verification
 
@@ -25,8 +31,9 @@ Owner: participant №2, C++ Routing & Frontend.
 C++20 strict compile       passed (-Wall -Wextra -Wpedantic)
 Catch2                     26/26 test cases, 105 assertions passed
 Frontend syntax checks     passed
-Frontend unit tests        11/11 passed
+Frontend unit tests        14/14 passed
 Frontend production build  passed
+Backend contract tests     3/3 passed
 Whitespace check           passed
 ```
 
@@ -44,6 +51,9 @@ artifacts, using the same sources and strict warning flags as the CMake target.
 [x] ordered edge sequence and total distance are verified
 [x] frontend accepts the shortest-only Week 4 response
 [x] frontend renders returned route geometry without recomputing it
+[x] REST edge IDs preserve the full signed int64 range as decimal strings
+[x] refresh and mock preview geometry remain independent and consistent
+[x] large route geometry bounds are computed without variadic argument limits
 [x] graph loader reserves capacity once for regional snapshots
 ```
 

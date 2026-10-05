@@ -714,6 +714,10 @@ C++ возвращает ordered `edge_ids`.
 
 Python получает geometry из `core.road_edges` **с сохранением порядка** и собирает API `LineString`.
 
+Внутри C++ и Python идентификаторы остаются `int64`/`BIGINT`, а REST API
+сериализует `edge_ids` как canonical decimal strings. Это сохраняет полный
+диапазон `int64` в JavaScript без потери точности.
+
 Conceptual SQL pattern:
 
 ```sql
@@ -2573,6 +2577,10 @@ edge_ids
 → REST GeoJSON
 ```
 
+В REST response каждый `edge_id` сериализуется как decimal string; JSON number
+для int64 ID не используется из-за ограничения `Number.MAX_SAFE_INTEGER` в
+JavaScript.
+
 C++ не зависит от GeoJSON.
 
 ### ML risk overlay contract
@@ -3242,14 +3250,14 @@ frontend generated types
 ```json
 {
   "shortest": {
-    "edge_ids": [10, 11, 12],
+    "edge_ids": ["10", "11", "12"],
     "distance_m": 12000,
     "weighted_risk": 0.72,
     "max_edge_risk": 0.81,
     "geometry": {"type": "LineString", "coordinates": []}
   },
   "safest": {
-    "edge_ids": [10, 20, 21, 12],
+    "edge_ids": ["10", "20", "21", "12"],
     "distance_m": 14800,
     "weighted_risk": 0.24,
     "max_edge_risk": 0.31,

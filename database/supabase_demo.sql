@@ -164,14 +164,14 @@ values (
   'dev-mini',
   '{
     "shortest": {
-      "edge_ids": [101, 103, 105],
+      "edge_ids": ["101", "103", "105"],
       "distance_m": 3000.0,
       "weighted_risk": 0.72,
       "max_edge_risk": 0.81,
       "geometry": {"type":"LineString","coordinates":[[-95.4,29.75],[-95.38,29.75],[-95.36,29.75],[-95.34,29.75]]}
     },
     "safest": {
-      "edge_ids": [107, 109, 111],
+      "edge_ids": ["107", "109", "111"],
       "distance_m": 3600.0,
       "weighted_risk": 0.18,
       "max_edge_risk": 0.2,

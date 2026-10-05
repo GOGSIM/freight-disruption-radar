@@ -332,7 +332,7 @@ await writeFile(
             </label>
             <button type="submit">Preview route</button>
           </form>
-          <p id="route-preview">Week 4 shortest-route geometry preview is ready.</p>
+          <p id="route-preview">Choose endpoints and press Preview route.</p>
           <figure class="route-geometry">
             <svg viewBox="0 0 640 220" role="img" aria-labelledby="route-geometry-caption">
               <path id="route-geometry-path" d=""></path>
@@ -474,7 +474,6 @@ await writeFile(
         validateRouteComparisonResponse(routes);
         document.querySelector("#shortest").textContent = formatRouteVariant(routes.shortest);
         document.querySelector("#safest").textContent = formatRouteVariant(routes.safest);
-        renderRouteGeometry(routes.shortest.geometry);
 
         statusEl.textContent = "API online";
       }
