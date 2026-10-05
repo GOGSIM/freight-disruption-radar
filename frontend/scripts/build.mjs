@@ -241,6 +241,7 @@ await writeFile(
       <header>
         <div>
           <h1>Freight Disruption Radar</h1>
+          <p><a href="./analytics.html" style="color:#89d7c6">Open Freight Analytics preview →</a></p>
           <p>Live demo connected to the Yandex Serverless Containers API.</p>
         </div>
         <div class="status" id="status">Connecting...</div>
@@ -434,3 +435,11 @@ await copyFile(
 );
 
 console.log("frontend demo build ok");
+
+for (const [source, target] of [
+  ["src/features/freight/analytics.html", "analytics.html"],
+  ["src/features/freight/analytics.js", "analytics.js"],
+  ["../contracts/examples/freight-flows-preview.json", "freight-flows-preview.json"],
+]) {
+  await copyFile(resolve(root, source), resolve(root, "dist", target));
+}

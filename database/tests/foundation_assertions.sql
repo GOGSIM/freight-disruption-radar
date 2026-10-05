@@ -30,7 +30,7 @@ INSERT INTO core.transport_modes(id,code,name) VALUES (900001,'w2-test-road','Te
 -- Для dev-mini сведения об источнике могут быть NULL. Ключ и версию формата задаёт загрузчик.
 INSERT INTO meta.dataset_releases(source_id,provenance_kind,upstream_version,synthetic_key,
     spatial_scope,temporal_scope,schema_version)
-SELECT id,'synthetic','local-v1','["dev-mini","1","synthetic","local-v1"]',
+SELECT id,'synthetic','local-v1','["dev-mini","1","synthetic",[["synthetic","local-v1"]]]',
     'bootstrap-only','bootstrap-only','dev-mini-loader-v1'
 FROM meta.data_sources WHERE code='w2-test-source';
 
