@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Road network · Freight Disruption Radar</title>
+  <link rel="stylesheet" href="./maplibre-gl.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0d1b24; color: #e7f1f6; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 1280px; margin: auto; padding: 24px; }
+    a { color: #78dec7; } h1 { font-size: clamp(25px, 4vw, 38px); margin: 12px 0 6px; }
+    p { margin: 6px 0; color: #a6bdcb; }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 18px; margin-bottom: 22px; }
+    .badge { border: 1px solid #41606d; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+    .workspace { display: grid; grid-template-columns: 260px minmax(0,1fr); border: 1px solid #34505f; border-radius: 12px; overflow: hidden; }
+    aside { background: #12232f; padding: 22px; } h2 { font-size: 16px; margin: 0 0 16px; }
+    label { display: flex; align-items: center; gap: 10px; margin: 18px 0; }
+    input { width: 18px; height: 18px; accent-color: #53e1b9; }
+    .swatch { display: inline-block; width: 25px; border-top: 3px solid #7896ac; }
+    .route { border-color: #53e1b9; border-top-width: 5px; }
+    button { width: 100%; padding: 11px; margin-top: 12px; border: 1px solid #477486; border-radius: 6px; background: #224656; color: white; cursor: pointer; font: inherit; }
+    button:hover { background: #2b5d6c; } button:disabled { opacity: .5; cursor: wait; }
+    :focus-visible { outline: 3px solid #f4ce81; outline-offset: 3px; }
+    #map { height: 560px; width: 100%; } .detail { font-size: 13px; margin-top: 24px; overflow-wrap: anywhere; }
+    #map-status { min-height: 50px; padding: 14px 0; } [data-state="error"] { color: #ffaf9f; }
+    footer { border-top: 1px solid #34505f; padding-top: 12px; font-size: 13px; }
+    @media(max-width:700px) { main { padding: 16px; } header { display: block; } .badge { display: inline-block; margin-top: 12px; } .workspace { grid-template-columns: 1fr; } aside { padding: 16px; } #map { height: 410px; } .detail { margin-top: 12px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><a href="./index.html">← Dashboard</a><h1>Road network & route</h1><p id="data-mode">Loading data configuration…</p></div>
+    <span class="badge">Freight Disruption Radar / W4</span>
+  </header>
+  <section class="workspace" aria-label="Road map workspace">
+    <aside>
+      <h2>Map layers</h2>
+      <label><input id="roads-toggle" type="checkbox" checked disabled><span class="swatch"></span>Road network</label>
+      <label><input id="route-toggle" type="checkbox" checked disabled><span class="swatch route"></span>Shortest route</label>
+      <button id="fit" disabled>Fit to data</button>
+      <button id="retry" disabled>Reload data</button>
+      <div class="detail"><p>Graph version</p><strong id="graph-version">—</strong><p>Distances are supplied by the routing result. Reverse edges may overlap on the map.</p></div>
+    </aside>
+    <div id="map" role="region" aria-label="Interactive road and route map" aria-busy="true"></div>
+  </section>
+  <p id="map-status" role="status" aria-live="polite">Initializing map…</p>
+  <footer><p>Drag to pan · scroll or use +/− to zoom. Local background without basemap tiles.</p><a href="./analytics.html">Freight analytics →</a></footer>
+</main>
+<script type="module" src="./map-page.js"></script>
+</body>
+</html>
