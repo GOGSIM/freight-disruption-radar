@@ -69,8 +69,9 @@ endif()
 option(FREIGHT_ROUTER_BUILD_PYTHON_MODULE "Build the pybind11 Python routing module" OFF)
 
 if(FREIGHT_ROUTER_BUILD_PYTHON_MODULE)
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    find_package(Python3 COMPONENTS Interpreter Development.Module REQUIRED)
     find_package(pybind11 CONFIG REQUIRED)
+    find_package(Threads REQUIRED)
 
     pybind11_add_module(freight_router_py
         bindings/pybind_module.cpp
@@ -79,6 +80,7 @@ if(FREIGHT_ROUTER_BUILD_PYTHON_MODULE)
     target_link_libraries(freight_router_py
         PRIVATE
             freight_router::core
+            Threads::Threads
     )
     enable_router_warnings(freight_router_py)
 
