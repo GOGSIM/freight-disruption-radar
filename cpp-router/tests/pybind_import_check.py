@@ -4,7 +4,7 @@ import freight_router_py
 
 
 def main() -> int:
-    result = freight_router_py.shortest_path_from_snapshot(
+    snapshot_args = (
         "dev-mini",
         "dev-mini-v1",
         1,
@@ -29,13 +29,16 @@ def main() -> int:
             1200.0,
         ],
         [0.1, 0.1, 0.81, 0.81, 0.12, 0.12, 0.15, 0.15, 0.18, 0.18, 0.2, 0.2],
-        1,
-        6,
     )
+
+    router = freight_router_py.RouterGraph(*snapshot_args)
+    result = router.shortest_path(1, 6)
 
     assert result["status"] == "ok"
     assert result["edges"] == [101, 103, 105]
     assert result["distance_m"] == 3000.0
+    compatible_result = freight_router_py.shortest_path_from_snapshot(*snapshot_args, 1, 6)
+    assert compatible_result == result
     same_node = freight_router_py.shortest_path_from_snapshot(
         "dev-mini",
         "dev-mini-v1",

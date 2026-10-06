@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -31,8 +32,62 @@ class RouterBindingUnavailable(RuntimeError):
     """Raised when the pybind11 C++ router module is not importable."""
 
 
-def compare_shortest_route(request: RouteCompareRequest) -> RouteComparisonResponse:
-    snapshot = _load_snapshot(request.data_pack)
+@dataclass
+class RouterRegistryEntry:
+    snapshot: RoadGraphSnapshot
+    graph: Any | None = None
+
+
+class RouterRegistry:
+    def __init__(self, entries: dict[str, RouterRegistryEntry]) -> None:
+        self._entries = entries
+
+    @classmethod
+    def from_data_packs(
+        cls,
+        data_packs: dict[str, Path] | None = None,
+        *,
+        preload_graphs: bool = True,
+        strict: bool = False,
+    ) -> "RouterRegistry":
+        entries: dict[str, RouterRegistryEntry] = {}
+        for data_pack, manifest_path in (data_packs or DATA_PACKS).items():
+            snapshot = load_road_graph_snapshot(manifest_path)
+            entry = RouterRegistryEntry(snapshot=snapshot)
+            if preload_graphs:
+                try:
+                    entry.graph = _build_router_graph(snapshot)
+                except RouterBindingUnavailable:
+                    if strict:
+                        raise
+            entries[data_pack] = entry
+        return cls(entries)
+
+    def entry_for(self, data_pack: str) -> RouterRegistryEntry:
+        try:
+            return self._entries[data_pack]
+        except KeyError as exc:
+            raise ValueError(f"Unsupported data pack for local routing: {data_pack}") from exc
+
+    def shortest_path(self, data_pack: str, source: int, target: int) -> dict[str, Any]:
+        entry = self.entry_for(data_pack)
+        if entry.graph is None:
+            entry.graph = _build_router_graph(entry.snapshot)
+        return dict(entry.graph.shortest_path(source, target))
+
+
+def build_router_registry() -> RouterRegistry:
+    return RouterRegistry.from_data_packs()
+
+
+def compare_shortest_route(
+    request: RouteCompareRequest,
+    *,
+    registry: RouterRegistry | None = None,
+) -> RouteComparisonResponse:
+    registry = registry or build_router_registry()
+    entry = registry.entry_for(request.data_pack)
+    snapshot = entry.snapshot
     origin_node_id = _resolve_node(
         snapshot,
         explicit_node_id=request.origin_node_id,
@@ -43,7 +98,7 @@ def compare_shortest_route(request: RouteCompareRequest) -> RouteComparisonRespo
         explicit_node_id=request.destination_node_id,
         coordinate=request.destination,
     )
-    route = _shortest_path_via_cpp(snapshot, origin_node_id, destination_node_id)
+    route = registry.shortest_path(request.data_pack, origin_node_id, destination_node_id)
     if route["status"] in {"invalid_source", "invalid_target", "unreachable"}:
         raise ValueError(
             f"Route status {route['status']}: {origin_node_id} -> {destination_node_id}"
@@ -70,13 +125,6 @@ def nearest_node(snapshot: RoadGraphSnapshot, coordinate: Coordinate) -> RoadNod
     )
 
 
-def _load_snapshot(data_pack: str) -> RoadGraphSnapshot:
-    manifest_path = DATA_PACKS.get(data_pack)
-    if manifest_path is None:
-        raise ValueError(f"Unsupported data pack for local routing: {data_pack}")
-    return load_road_graph_snapshot(manifest_path)
-
-
 def _resolve_node(
     snapshot: RoadGraphSnapshot,
     *,
@@ -93,34 +141,33 @@ def _resolve_node(
     raise ValueError("Route endpoint must provide a node ID or coordinate")
 
 
-def _shortest_path_via_cpp(
-    snapshot: RoadGraphSnapshot,
-    source: int,
-    target: int,
-) -> dict[str, Any]:
+def _build_router_graph(snapshot: RoadGraphSnapshot) -> Any:
     try:
         router = importlib.import_module("freight_router_py")
-    except ModuleNotFoundError as exc:
+    except ImportError as exc:
         raise RouterBindingUnavailable(
             "freight_router_py is not installed; build the pybind11 router module"
         ) from exc
 
-    return dict(
-        router.shortest_path_from_snapshot(
-            snapshot.data_pack_id,
-            snapshot.graph_version,
-            snapshot.network_release_id,
-            snapshot.node_ids,
-            snapshot.node_lat,
-            snapshot.node_lon,
-            snapshot.edge_ids,
-            snapshot.edge_from,
-            snapshot.edge_to,
-            snapshot.edge_distance,
-            snapshot.edge_base_risk,
-            source,
-            target,
-        )
+    try:
+        graph_type = router.RouterGraph
+    except AttributeError as exc:
+        raise RouterBindingUnavailable(
+            "freight_router_py.RouterGraph is not available; rebuild the pybind11 router module"
+        ) from exc
+
+    return graph_type(
+        snapshot.data_pack_id,
+        snapshot.graph_version,
+        snapshot.network_release_id,
+        snapshot.node_ids,
+        snapshot.node_lat,
+        snapshot.node_lon,
+        snapshot.edge_ids,
+        snapshot.edge_from,
+        snapshot.edge_to,
+        snapshot.edge_distance,
+        snapshot.edge_base_risk,
     )
 
 
@@ -132,14 +179,19 @@ def _variant_from_route(snapshot: RoadGraphSnapshot, route: dict[str, Any]) -> R
     route_edges = [edges[edge_id] for edge_id in edge_ids]
     route_risk = _distance_weighted_risk(route_edges)
     max_risk = max((edge.fixture_risk for edge in route_edges), default=0.0)
-    coordinates = [[nodes[node_id].lon, nodes[node_id].lat] for node_id in node_ids]
+    geometry = None
+    if len(node_ids) >= 2:
+        geometry = {
+            "type": "LineString",
+            "coordinates": [[nodes[node_id].lon, nodes[node_id].lat] for node_id in node_ids],
+        }
     return RouteVariant(
         status="ok",
         edge_ids=edge_ids,
         distance_m=float(route["distance_m"]),
         weighted_risk=route_risk,
         max_edge_risk=max_risk,
-        geometry={"type": "LineString", "coordinates": coordinates},
+        geometry=geometry,
     )
 
 

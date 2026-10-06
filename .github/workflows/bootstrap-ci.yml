@@ -74,6 +74,25 @@ jobs:
       - name: Run C++ smoke tests
         run: ctest --test-dir build/cpp-router --output-on-failure
 
+  cpp-pybind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pybind dependencies
+        run: python -m pip install "pybind11>=3.0" "numpy>=2.0"
+      - name: Configure pybind module
+        run: >
+          cmake -S cpp-router -B build/cpp-router-pybind
+          -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON
+          -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+      - name: Build pybind module
+        run: cmake --build build/cpp-router-pybind --parallel
+      - name: Run pybind import check
+        run: ctest --test-dir build/cpp-router-pybind --output-on-failure -R freight_router_py_import
+
   frontend-bootstrap:
     runs-on: ubuntu-latest
     steps:

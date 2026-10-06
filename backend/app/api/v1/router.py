@@ -8,7 +8,7 @@ import secrets
 from collections.abc import Callable
 from typing import TypeVar
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Header, HTTPException, Request, status
 
 from backend.app import db
 from backend.app.fixtures import load_example
@@ -134,9 +134,9 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
 
 
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
-def compare_routes(payload: RouteCompareRequest) -> RouteComparisonResponse:
+def compare_routes(payload: RouteCompareRequest, request: Request) -> RouteComparisonResponse:
     try:
-        return compare_shortest_route(payload)
+        return compare_shortest_route(payload, registry=request.app.state.router_registry)
     except RouterBindingUnavailable as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

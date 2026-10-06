@@ -12,7 +12,10 @@ add_library(freight_router_core STATIC
 add_library(freight_router::core ALIAS freight_router_core)
 
 target_compile_features(freight_router_core PUBLIC cxx_std_20)
-set_target_properties(freight_router_core PROPERTIES CXX_EXTENSIONS OFF)
+set_target_properties(freight_router_core PROPERTIES
+    CXX_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
 
 target_include_directories(freight_router_core
     PUBLIC

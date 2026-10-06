@@ -54,13 +54,20 @@ class AppTests(unittest.TestCase):
         self.assertTrue(expected_paths.issubset(paths))
 
     def test_route_compare_uses_week_4_local_graph_adapter(self) -> None:
+        class FakeRouterGraph:
+            def __init__(self, *args):
+                pass
+
+            def shortest_path(self, source: int, target: int) -> dict[str, object]:
+                return {
+                    "status": "ok",
+                    "nodes": [source, 2, 3, target],
+                    "edges": [101, 103, 105],
+                    "distance_m": 3000.0,
+                }
+
         router = SimpleNamespace(
-            shortest_path_from_snapshot=lambda *args: {
-                "status": "ok",
-                "nodes": [1, 2, 3, 6],
-                "edges": [101, 103, 105],
-                "distance_m": 3000.0,
-            }
+            RouterGraph=FakeRouterGraph,
         )
         with patch("importlib.import_module", return_value=router):
             response = self.client.post(
