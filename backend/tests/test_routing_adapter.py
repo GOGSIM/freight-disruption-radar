@@ -48,7 +48,7 @@ class RoutingAdapterTests(unittest.TestCase):
         )
 
         self.assertEqual(response.graph_version, "dev-mini-v1")
-        self.assertEqual(response.shortest.edge_ids, [101, 103, 105])
+        self.assertEqual(response.shortest.edge_ids, ["101", "103", "105"])
         self.assertEqual(response.shortest.distance_m, 3000.0)
         self.assertEqual(response.safest.status, "unavailable")
         self.assertEqual(fake_router_module.last_args[0], "dev-mini")
@@ -96,7 +96,7 @@ class RoutingAdapterTests(unittest.TestCase):
             registry=registry,
         )
 
-        self.assertEqual(response.shortest.edge_ids, [101, 103, 105])
+        self.assertEqual(response.shortest.edge_ids, ["101", "103", "105"])
         self.assertEqual(fake_router_module.last_route_args, (1, 6))
 
     def test_unreachable_route_is_reported_from_cpp_status(self) -> None:

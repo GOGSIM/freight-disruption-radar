@@ -103,7 +103,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["graph_version"], "dev-mini-v1")
-        self.assertEqual(payload["shortest"]["edge_ids"], [101, 103, 105])
+        self.assertEqual(payload["shortest"]["edge_ids"], ["101", "103", "105"])
         self.assertEqual(payload["shortest"]["distance_m"], 3000.0)
         self.assertEqual(payload["safest"]["status"], "unavailable")
 

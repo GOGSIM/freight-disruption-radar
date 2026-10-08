@@ -8,6 +8,7 @@ import { collectionBounds } from "../src/features/map/road-map.js";
 const fixture = async (name) => JSON.parse(await readFile(new URL(`../../${name}`, import.meta.url)));
 const events = await fixture("contracts/examples/hazards.json");
 const detail = await fixture("contracts/examples/hazard-detail.json");
+const detailEvent = events.find((event) => event.id === detail.id);
 const zones = await fixture("data/sample/dev-mini/freight_zones.geojson");
 const flows = await fixture("contracts/examples/freight-flows-preview.json");
 const copy = structuredClone;
@@ -29,8 +30,9 @@ function setup(overrides = {}) {
 
 test("hazards agree with dev-mini and preserve IDs, geometry and unknown values", async () => {
   const expected = await fixture("data/sample/dev-mini/hazards.geojson");
-  assert.deepEqual(hazardCollection(events).features[0].geometry, expected.features[0].geometry);
-  assert.equal(validateDetail(detail, events[0].id), detail);
+  assert.ok(detailEvent);
+  assert.deepEqual(detailEvent.geometry, expected.features[0].geometry);
+  assert.equal(validateDetail(detail, detailEvent.id), detail);
   const nullable = { ...events[0], end_at: null, severity: null, id: "9223372036854775807" };
   assert.equal(hazardCollection([nullable]).features[0].id, nullable.id);
   for (const geometry of [{ type: "Point", coordinates: [0, 0] },
@@ -100,7 +102,7 @@ test("late list and detail responses cannot replace newer selection or reload", 
     detail: () => new Promise((resolve) => { finishDetail = resolve; }),
   });
   const old = controller.reload(); await controller.reload(); finishList([]); await old;
-  assert.equal(map.sources.hazards.data.features.length, 1);
+  assert.equal(map.sources.hazards.data.features.length, events.length);
   const pending = controller.select(detail.id); await controller.select(""); finishDetail(detail); await pending;
   assert.equal(details.at(-1), null);
   const next = controller.select(detail.id); await controller.reload(); finishDetail(detail); await next;
@@ -114,7 +116,7 @@ test("detail failure can be retried without losing hazard geometry", async () =>
   const { map, details, controller } = setup({ detail: async () => { if (fail) throw new Error("503"); return detail; } });
   await controller.reload(); await controller.select(detail.id);
   assert.equal(details.at(-1).state, "error");
-  assert.equal(map.sources.hazards.data.features.length, 1);
+  assert.equal(map.sources.hazards.data.features.length, events.length);
   fail = false; await controller.select(detail.id); assert.equal(details.at(-1).state, "ready");
 });
 
@@ -149,7 +151,7 @@ test("card renders external source as text, with explicit confidence and unknown
   const values = nodes["hazard-detail"].children[0].children.map((e) => e.textContent);
   assert.ok(values.includes(source));
   assert.ok(values.includes("Unknown"));
-  assert.ok(values.includes("100.0% (geometry quality)"));
+  assert.ok(values.includes(`${(detail.confidence * 100).toFixed(1)}% (geometry quality)`));
   assert.ok(values.includes("Point marker; impact area is unknown"));
   assert.equal(nodes["hazard-detail-retry"].disabled, false);
 });
