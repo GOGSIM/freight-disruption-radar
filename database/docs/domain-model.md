@@ -556,13 +556,18 @@ name=Автомобильные перевозки. Пустое имя и по�
 | id | bigint | PK |
 | hazard_id | bigint | FK core.hazard_events.id |
 | geometry_key | text | стабильный ключ части/метода |
+| source_release_id | bigint | FK meta.dataset_releases.id; provenance геометрии |
 | geom | geometry(Geometry,4326) | валидная непустая Point/LineString/MultiPolygon |
 | geometry_method | text | source/fixture/buffer и параметры по контракту |
+| geometry_parameters | jsonb | object; для buffer обязательный radius_m >0 |
 | confidence | double precision | конечное [0,1] |
 
 Ограничения и качество: UNIQUE(hazard_id,geometry_key). Геометрии одного события объединяются при поиске impacted edges; один edge нельзя учитывать несколько раз. Точка без явного буфера не изображается как площадь воздействия.
 
-Потребитель и индексы: BBox карта и spatial impact; GiST(geom), индекс hazard_id.
+Потребитель и индексы: BBox карта и spatial impact; GiST(geom), UNIQUE покрывает
+hazard_id; отдельный индекс source_release_id. Детальный W5 reference design и
+границы SQL/ETL: [week-5-hazards.md](week-5-hazards.md). Уточнения provenance/parameters
+подготовлены для review №3; фактическая схема появится через Alembic.
 
 ### analytics.od_route_assignments
 

@@ -1,4 +1,6 @@
 import { createMapController, installLayers, makeLoaders, setLayerVisible } from "./road-map.js";
+import { installHazardLayers, hazardLayers, makeHazardLoaders, createHazardController,
+  setOverlayVisible, mountHazardView } from "./hazard-map.js";
 
 const status = document.querySelector("#map-status");
 const controls = [...document.querySelectorAll("button, input")];
@@ -28,17 +30,30 @@ try {
   map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
   map.on("error", () => report({ state: "error", message: "Map rendering failed. Reload this page to retry." }));
   map.on("load", () => {
+    installHazardLayers(map);
     installLayers(map);
-    const controller = createMapController(map, loaders, report);
+    const hazards = createHazardController(map, makeHazardLoaders(config), mountHazardView(document));
+    const controller = createMapController(map, loaders, report, hazards.features);
     controls.forEach((control) => { control.disabled = false; });
     document.querySelector("#roads-toggle").addEventListener("change", (event) =>
       setLayerVisible(map, "roads", event.target.checked));
     document.querySelector("#route-toggle").addEventListener("change", (event) =>
       setLayerVisible(map, "route", event.target.checked));
-    document.querySelector("#retry").addEventListener("click", controller.reload);
+    for (const name of ["hazards", "freight"]) document.querySelector(`#${name}-toggle`).addEventListener("change", (event) => {
+      setOverlayVisible(map, name, event.target.checked);
+      if (name === "hazards" && !event.target.checked) hazards.select("");
+    });
+    document.querySelector("#hazard-select").addEventListener("change", (event) => hazards.select(event.target.value));
+    document.querySelector("#hazard-detail-retry").addEventListener("click", () => hazards.select(document.querySelector("#hazard-select").value));
+    map.on("click", (event) => {
+      const feature = map.queryRenderedFeatures(event.point, { layers: hazardLayers })[0];
+      if (feature) hazards.select(feature.properties.id);
+    });
+    function reload() { controller.reload(); hazards.reload().then(controller.fit); }
+    document.querySelector("#retry").addEventListener("click", reload);
     document.querySelector("#fit").addEventListener("click", controller.fit);
-    window.addEventListener("pagehide", () => { controller.dispose(); map.remove(); }, { once: true });
-    controller.reload();
+    window.addEventListener("pagehide", () => { controller.dispose(); hazards.dispose(); map.remove(); }, { once: true });
+    reload();
   });
 } catch (error) {
   report({ state: "error", message: `${error.message}. Reload this page to retry.` });

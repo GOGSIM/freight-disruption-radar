@@ -512,6 +512,10 @@ for (const [source, target] of [
   ["src/features/map/map.html", "map.html"],
   ["src/features/map/map-page.js", "map-page.js"],
   ["src/features/map/road-map.js", "road-map.js"],
+  ["src/features/hazards/hazard-map.js", "hazard-map.js"],
+  ["../contracts/examples/hazards.json", "hazards.json"],
+  ["../contracts/examples/hazard-detail.json", "hazard-detail.json"],
+  ["../data/sample/dev-mini/freight_zones.geojson", "freight-zones.geojson"],
   ["../contracts/examples/roads-preview.json", "roads-preview.json"],
   ["../contracts/examples/route-comparison.json", "route-comparison.json"],
   ["node_modules/maplibre-gl/dist/maplibre-gl.mjs", "maplibre-gl.mjs"],
@@ -531,6 +535,8 @@ if (mapMode === "api") {
     throw new Error("API map requires VITE_MAP_ROADS_URL, VITE_MAP_ROUTE_URL and VITE_MAP_ROUTE_REQUEST");
   }
   Object.assign(mapConfig, { roadsUrl: process.env.VITE_MAP_ROADS_URL,
-    routeUrl: process.env.VITE_MAP_ROUTE_URL, request: JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST) });
+    routeUrl: process.env.VITE_MAP_ROUTE_URL, request: JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST),
+    hazardsUrl: process.env.VITE_MAP_HAZARDS_URL,
+    hazardDetailUrl: process.env.VITE_MAP_HAZARD_DETAIL_URL });
 }
 await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");

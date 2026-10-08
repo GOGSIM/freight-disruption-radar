@@ -150,12 +150,15 @@ erDiagram
     core_hazard_geometries {
         bigint id PK
         bigint hazard_id FK
+        bigint source_release_id FK
         text geometry_key
         geometry geom
         text geometry_method
+        jsonb geometry_parameters
         double_precision confidence
     }
     core_hazard_events ||--o{ core_hazard_geometries : hazard_id
+    meta_dataset_releases ||--o{ core_hazard_geometries : source_release_id
     analytics_od_route_assignments {
         bigint id PK
         bigint origin_zone_id FK
