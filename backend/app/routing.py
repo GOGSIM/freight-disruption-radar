@@ -177,8 +177,12 @@ def _variant_from_route(snapshot: RoadGraphSnapshot, route: dict[str, Any]) -> R
     edge_ids = [int(edge_id) for edge_id in route["edges"]]
     node_ids = [int(node_id) for node_id in route["nodes"]]
     route_edges = [edges[edge_id] for edge_id in edge_ids]
-    route_risk = _distance_weighted_risk(route_edges)
-    max_risk = max((edge.fixture_risk for edge in route_edges), default=0.0)
+    route_risk = route.get("weighted_risk")
+    if route_risk is None:
+        route_risk = _distance_weighted_risk(route_edges)
+    max_risk = route.get("max_edge_risk")
+    if max_risk is None:
+        max_risk = max((edge.fixture_risk for edge in route_edges), default=0.0)
     geometry = None
     if len(node_ids) >= 2:
         geometry = {
@@ -189,8 +193,8 @@ def _variant_from_route(snapshot: RoadGraphSnapshot, route: dict[str, Any]) -> R
         status="ok",
         edge_ids=[str(edge_id) for edge_id in edge_ids],
         distance_m=float(route["distance_m"]),
-        weighted_risk=route_risk,
-        max_edge_risk=max_risk,
+        weighted_risk=round(float(route_risk), 6),
+        max_edge_risk=round(float(max_risk), 6),
         geometry=geometry,
     )
 

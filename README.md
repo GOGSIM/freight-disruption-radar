@@ -2669,6 +2669,11 @@ RouteResult dijkstra_shortest_path(
 Risk-aware metrics, `Strategy` и `ScenarioOverlay` добавляются следующей
 версией контракта на соответствующих неделях; значения v0 не меняют смысл.
 
+Week 5–6 extension зафиксирован в `contracts/route-result-v1.md`: активный
+`RiskField`, distance-weighted/max risk metrics, `expanded_nodes` и публичный
+`astar_shortest_path`. A* использует admissible scaled Haversine heuristic и
+обязан возвращать тот же оптимум по distance, что и Dijkstra.
+
 ### pybind11
 
 Python не вызывает C++ для каждого edge.

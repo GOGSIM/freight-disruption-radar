@@ -123,6 +123,21 @@ class RouteVariant(BaseModel):
                 raise ValueError("edge IDs must be canonical signed int64 strings")
         return values
 
+    @model_validator(mode="after")
+    def validate_status_payload(self) -> "RouteVariant":
+        metrics = (self.distance_m, self.weighted_risk, self.max_edge_risk)
+        if self.status == "unavailable":
+            if self.edge_ids or any(value is not None for value in metrics) or self.geometry is not None:
+                raise ValueError("unavailable route variants must not contain route data")
+            if self.reason is None or not self.reason.strip():
+                raise ValueError("unavailable route variants require a reason")
+            return self
+        if any(value is None for value in metrics):
+            raise ValueError("available route variants require distance and risk metrics")
+        if self.reason is not None:
+            raise ValueError("available route variants must not contain an unavailable reason")
+        return self
+
 
 class RouteComparisonResponse(BaseModel):
     shortest: RouteVariant

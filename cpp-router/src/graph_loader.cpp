@@ -113,8 +113,13 @@ Graph build_graph(const GraphSnapshot& snapshot) {
 
     Graph graph;
     graph.reserve(snapshot.node_ids.size(), snapshot.edge_ids.size());
-    for (const NodeId node_id : snapshot.node_ids) {
-        graph.add_node({node_id});
+    for (std::size_t index = 0; index < snapshot.node_ids.size(); ++index) {
+        graph.add_node({
+            snapshot.node_ids[index],
+            snapshot.node_lat[index],
+            snapshot.node_lon[index],
+            true,
+        });
     }
     for (std::size_t index = 0; index < snapshot.edge_ids.size(); ++index) {
         graph.add_edge({

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 import {
   buildRouteRequest,
+  compareRouteVariants,
   previewRoute,
   routeGeometryToSvgPath,
   routePlannerStops,
@@ -39,6 +40,17 @@ test("route planner consumes the versioned mock response", () => {
   assert.equal(route.shortest.distanceM, 3000);
   assert.equal(route.shortest.edgeCount, 3);
   assert.equal(route.shortest.status, "ok");
+});
+
+test("route comparison quantifies the safer mock trade-off", () => {
+  const route = previewRoute("zone-west", "zone-east", fixture);
+  const comparison = compareRouteVariants(route.shortest, route.safest);
+
+  assert.equal(comparison.available, true);
+  assert.equal(comparison.distanceDeltaM, 600);
+  assert.equal(comparison.distanceDeltaPercent, 20);
+  assert.ok(comparison.weightedRiskReduction > 0);
+  assert.ok(comparison.maxRiskReduction > 0);
 });
 
 test("route planner projects API GeoJSON into the geometry preview", () => {
@@ -131,6 +143,10 @@ test("route planner accepts a shortest-only Week 4 response", () => {
   assert.equal(route.shortest.distanceM, 3000);
   assert.equal(route.safest.status, "unavailable");
   assert.match(route.safest.reason, /risk-aware/);
+  assert.deepEqual(compareRouteVariants(route.shortest, route.safest), {
+    available: false,
+    reason: "risk-aware routing starts in Week 6/7",
+  });
 });
 
 test("route planner accepts a zero route without invented geometry", () => {

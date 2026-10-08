@@ -234,6 +234,12 @@ await writeFile(
         stroke-linejoin: round;
       }
 
+      .route-geometry path.safest-route {
+        stroke: #e5ad55;
+        stroke-width: 3;
+        stroke-dasharray: 9 7;
+      }
+
       .route-geometry figcaption {
         margin-top: 6px;
         color: #9fb0bc;
@@ -335,9 +341,14 @@ await writeFile(
             <button type="submit">Preview route</button>
           </form>
           <p id="route-preview">Choose endpoints and press Preview route.</p>
+          <div class="route" aria-live="polite">
+            <p id="route-preview-shortest">Shortest metrics appear here.</p>
+            <p id="route-preview-safest">Safer-route trade-off appears here.</p>
+          </div>
           <figure class="route-geometry">
             <svg viewBox="0 0 640 220" role="img" aria-labelledby="route-geometry-caption">
               <path id="route-geometry-path" d=""></path>
+              <path id="route-safest-geometry-path" class="safest-route" d=""></path>
             </svg>
             <figcaption id="route-geometry-caption">
               Ordered API GeoJSON geometry; no road shape is invented in the browser.
@@ -367,6 +378,7 @@ await writeFile(
     <script type="module">
       import {
         buildRouteRequest,
+        compareRouteVariants,
         previewRoute,
         routeGeometryToSvgPath,
         validateRouteComparisonResponse,
@@ -388,12 +400,16 @@ await writeFile(
       const originSelect = document.querySelector("#route-origin");
       const destinationSelect = document.querySelector("#route-destination");
       const routeGeometryPath = document.querySelector("#route-geometry-path");
+      const safestGeometryPath = document.querySelector("#route-safest-geometry-path");
       destinationSelect.value = "zone-east";
 
-      function renderRouteGeometry(geometry) {
-        const path = routeGeometryToSvgPath(geometry);
-        routeGeometryPath.setAttribute("d", path);
-        routeGeometryPath.hidden = !path;
+      function renderRouteGeometry(shortestGeometry, safestGeometry = null) {
+        const shortestPath = routeGeometryToSvgPath(shortestGeometry);
+        const safestPath = routeGeometryToSvgPath(safestGeometry);
+        routeGeometryPath.setAttribute("d", shortestPath);
+        routeGeometryPath.hidden = !shortestPath;
+        safestGeometryPath.setAttribute("d", safestPath);
+        safestGeometryPath.hidden = !safestPath;
       }
 
       function formatRouteVariant(variant) {
@@ -417,11 +433,20 @@ await writeFile(
           renderRouteGeometry(null);
           return;
         }
+        const comparison = compareRouteVariants(route.shortest, route.safest);
         preview.textContent =
           formatNumber.format(route.shortest.distanceM)
           + " m across " + route.shortest.edgeCount
           + " ordered edges · graph " + route.graphVersion;
-        renderRouteGeometry(route.shortest.geometry);
+        document.querySelector("#route-preview-shortest").textContent =
+          "Shortest · " + formatNumber.format(route.shortest.distanceM)
+          + " m · weighted risk " + Math.round(route.shortest.weightedRisk * 100) + "%";
+        document.querySelector("#route-preview-safest").textContent = comparison.available
+          ? "Safer · +" + formatNumber.format(comparison.distanceDeltaM)
+            + " m · risk reduction "
+            + Math.round(comparison.weightedRiskReductionPercent) + "%"
+          : comparison.reason;
+        renderRouteGeometry(route.shortest.geometry, route.safest.geometry);
       });
 
       async function getJson(path, options) {

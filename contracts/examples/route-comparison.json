@@ -37,7 +37,7 @@
       "111"
     ],
     "distance_m": 3600.0,
-    "weighted_risk": 0.18,
+    "weighted_risk": 0.176667,
     "max_edge_risk": 0.2,
     "geometry": {
       "type": "LineString",

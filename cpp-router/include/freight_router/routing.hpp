@@ -1,9 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <vector>
 
 #include "freight_router/graph.hpp"
+#include "freight_router/risk_field.hpp"
 
 namespace freight_router {
 
@@ -19,6 +21,9 @@ struct RouteResult {
     std::vector<NodeId> nodes;
     std::vector<EdgeId> edges;
     std::optional<double> distance_m;
+    std::optional<double> weighted_risk;
+    std::optional<double> max_edge_risk;
+    std::size_t expanded_nodes = 0;
 
     [[nodiscard]] bool found() const noexcept {
         return status == RouteStatus::ok;
@@ -29,6 +34,26 @@ struct RouteResult {
     const Graph& graph,
     NodeId source,
     NodeId target
+);
+
+[[nodiscard]] RouteResult dijkstra_shortest_path(
+    const Graph& graph,
+    NodeId source,
+    NodeId target,
+    const RiskField& risk_field
+);
+
+[[nodiscard]] RouteResult astar_shortest_path(
+    const Graph& graph,
+    NodeId source,
+    NodeId target
+);
+
+[[nodiscard]] RouteResult astar_shortest_path(
+    const Graph& graph,
+    NodeId source,
+    NodeId target,
+    const RiskField& risk_field
 );
 
 }

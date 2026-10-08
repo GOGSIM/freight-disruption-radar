@@ -37,6 +37,13 @@ def main() -> int:
     assert result["status"] == "ok"
     assert result["edges"] == [101, 103, 105]
     assert result["distance_m"] == 3000.0
+    assert result["weighted_risk"] > 0.0
+    assert abs(result["max_edge_risk"] - 0.81) < 1e-6
+    assert result["expanded_nodes"] > 0
+    astar_result = router.astar_path(1, 6)
+    assert astar_result["distance_m"] == result["distance_m"]
+    assert astar_result["edges"] == result["edges"]
+    assert freight_router_py.astar_path_from_snapshot(*snapshot_args, 1, 6) == astar_result
     compatible_result = freight_router_py.shortest_path_from_snapshot(*snapshot_args, 1, 6)
     assert compatible_result == result
     same_node = freight_router_py.shortest_path_from_snapshot(
@@ -57,6 +64,8 @@ def main() -> int:
     assert same_node["status"] == "ok"
     assert same_node["edges"] == []
     assert same_node["distance_m"] == 0.0
+    assert same_node["weighted_risk"] == 0.0
+    assert same_node["max_edge_risk"] == 0.0
     return 0
 
 

@@ -131,6 +131,29 @@ function toPreviewVariant(variant) {
   };
 }
 
+export function compareRouteVariants(shortest, safest) {
+  if (safest.status === "unavailable") {
+    return {
+      available: false,
+      reason: safest.reason,
+    };
+  }
+  const distanceDeltaM = safest.distanceM - shortest.distanceM;
+  const riskReduction = shortest.weightedRisk - safest.weightedRisk;
+  return {
+    available: true,
+    distanceDeltaM,
+    distanceDeltaPercent: shortest.distanceM === 0
+      ? 0
+      : (distanceDeltaM / shortest.distanceM) * 100,
+    weightedRiskReduction: riskReduction,
+    weightedRiskReductionPercent: shortest.weightedRisk === 0
+      ? 0
+      : (riskReduction / shortest.weightedRisk) * 100,
+    maxRiskReduction: shortest.maxEdgeRisk - safest.maxEdgeRisk,
+  };
+}
+
 function formatSvgNumber(value) {
   return Number(value.toFixed(3)).toString();
 }
