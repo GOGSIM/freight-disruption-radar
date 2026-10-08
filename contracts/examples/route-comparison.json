@@ -6,7 +6,7 @@
       "105"
     ],
     "distance_m": 3000.0,
-    "weighted_risk": 0.72,
+    "weighted_risk": 0.343333,
     "max_edge_risk": 0.81,
     "geometry": {
       "type": "LineString",

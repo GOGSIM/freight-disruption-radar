@@ -273,6 +273,8 @@ await writeFile(
       <header>
         <div>
           <h1>Freight Disruption Radar</h1>
+          <p><a href="./analytics.html" style="color:#89d7c6">Open Freight Analytics preview →</a></p>
+          <p><a href="./map.html" style="color:#89d7c6">Open road network & route map →</a></p>
           <p>Live demo connected to the Yandex Serverless Containers API.</p>
         </div>
         <div class="status" id="status">Connecting...</div>
@@ -502,3 +504,33 @@ await copyFile(
 );
 
 console.log("frontend demo build ok");
+
+for (const [source, target] of [
+  ["src/features/freight/analytics.html", "analytics.html"],
+  ["src/features/freight/analytics.js", "analytics.js"],
+  ["../contracts/examples/freight-flows-preview.json", "freight-flows-preview.json"],
+  ["src/features/map/map.html", "map.html"],
+  ["src/features/map/map-page.js", "map-page.js"],
+  ["src/features/map/road-map.js", "road-map.js"],
+  ["../contracts/examples/roads-preview.json", "roads-preview.json"],
+  ["../contracts/examples/route-comparison.json", "route-comparison.json"],
+  ["node_modules/maplibre-gl/dist/maplibre-gl.mjs", "maplibre-gl.mjs"],
+  ["node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs", "maplibre-gl-shared.mjs"],
+  ["node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", "maplibre-gl-worker.mjs"],
+  ["node_modules/maplibre-gl/dist/maplibre-gl.css", "maplibre-gl.css"],
+  ["node_modules/maplibre-gl/LICENSE.txt", "maplibre-LICENSE.txt"],
+]) {
+  await copyFile(resolve(root, source), resolve(root, "dist", target));
+}
+
+const mapMode = process.env.VITE_MAP_MODE ?? "preview";
+if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
+const mapConfig = { mode: mapMode };
+if (mapMode === "api") {
+  if (!process.env.VITE_MAP_ROADS_URL || !process.env.VITE_MAP_ROUTE_URL || !process.env.VITE_MAP_ROUTE_REQUEST) {
+    throw new Error("API map requires VITE_MAP_ROADS_URL, VITE_MAP_ROUTE_URL and VITE_MAP_ROUTE_REQUEST");
+  }
+  Object.assign(mapConfig, { roadsUrl: process.env.VITE_MAP_ROADS_URL,
+    routeUrl: process.env.VITE_MAP_ROUTE_URL, request: JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST) });
+}
+await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");

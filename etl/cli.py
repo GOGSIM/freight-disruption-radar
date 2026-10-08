@@ -8,6 +8,7 @@ from pathlib import Path
 
 from etl.manifest import load_manifest
 from etl.providers.faf import FafJsonStore, FafProvider, build_eda_summary, build_freight_summary
+from etl.providers.road_graph import RoadGraphProvider
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,6 +33,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     faf.add_argument("--summary-json", help="Optional path for a freight summary JSON export")
     faf.add_argument("--eda-json", help="Optional path for a compact EDA JSON export")
+    road_graph = ingest_subparsers.add_parser(
+        "road-graph",
+        help="Validate and normalize a road graph snapshot",
+    )
+    road_graph.add_argument("--manifest", required=True, help="Path to the data-pack manifest YAML")
+    road_graph.add_argument("--nodes", help="Path to road_nodes.csv; defaults beside the manifest")
+    road_graph.add_argument("--edges", help="Path to road_edges.csv; defaults beside the manifest")
+    road_graph.add_argument("--snapshot-json", help="Optional path for a GraphSnapshot JSON export")
     return parser
 
 
@@ -66,6 +75,29 @@ def main(argv: list[str] | None = None) -> int:
             f"updated={result.load.updated_count} "
             f"skipped={result.load.skipped_count} "
             f"total_tonnage={summary['total_tonnage']}"
+        )
+        return 0
+    if args.command == "ingest" and args.provider == "road-graph":
+        provider = RoadGraphProvider(
+            manifest_path=args.manifest,
+            nodes_path=args.nodes,
+            edges_path=args.edges,
+        )
+        result = provider.run()
+        if not result.validation.ok:
+            for issue in result.validation.issues:
+                print(f"{issue.severity}: {issue.code}: {issue.message}")
+            return 1
+        if provider.snapshot is None:
+            print("error: ROAD_GRAPH_EMPTY_SNAPSHOT: provider did not produce a snapshot")
+            return 1
+
+        _write_json(args.snapshot_json, provider.snapshot.as_graph_snapshot_payload())
+        print(
+            "road graph ingest ok: "
+            f"nodes={provider.snapshot.node_count} "
+            f"edges={provider.snapshot.edge_count} "
+            f"graph_version={provider.snapshot.graph_version}"
         )
         return 0
     return 0

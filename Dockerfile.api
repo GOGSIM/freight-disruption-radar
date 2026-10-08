@@ -2,21 +2,37 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app/cpp-router/build
 
 WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential cmake \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir \
     "fastapi>=0.140" \
     "alembic>=1.16" \
     "psycopg[binary]>=3.2" \
     "pydantic>=2.13" \
+    "pybind11>=3.0" \
+    "numpy>=2.0" \
     "sqlalchemy>=2.0" \
     "PyYAML>=6.0" \
     "uvicorn[standard]>=0.35"
 
 COPY backend ./backend
 COPY contracts ./contracts
+COPY cpp-router ./cpp-router
+COPY data/sample/dev-mini ./data/sample/dev-mini
+COPY etl ./etl
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
+
+RUN cmake -S cpp-router -B cpp-router/build \
+        -DBUILD_TESTING=OFF \
+        -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON \
+        -Dpybind11_DIR="$(python -m pybind11 --cmakedir)" \
+    && cmake --build cpp-router/build
 
 CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

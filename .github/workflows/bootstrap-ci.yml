@@ -74,6 +74,28 @@ jobs:
       - name: Run C++ smoke tests
         run: ctest --test-dir build/cpp-router --output-on-failure
 
+  cpp-pybind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pybind dependencies
+        run: python -m pip install "pybind11>=3.0" "numpy>=2.0"
+      - name: Configure pybind module
+        run: >
+          cmake -S cpp-router -B build/cpp-router-pybind
+          -DBUILD_TESTING=OFF
+          -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON
+          -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+      - name: Build pybind module
+        run: cmake --build build/cpp-router-pybind --parallel
+      - name: Run pybind import check
+        env:
+          PYTHONPATH: build/cpp-router-pybind
+        run: python cpp-router/tests/pybind_import_check.py
+
   frontend-bootstrap:
     runs-on: ubuntu-latest
     steps:
@@ -102,19 +124,25 @@ jobs:
           python-version: "3.11"
       - name: Install DB dependencies
         run: python -m pip install "alembic>=1.16" "psycopg[binary]>=3.2" "sqlalchemy>=2.0" pytest
-      - name: Start PostGIS
-        run: docker compose up -d db
-      - name: Check PostGIS status
-        run: docker compose ps
-      - name: Wait for PostGIS
+      - name: Start PostgreSQL
+        run: >
+          docker run -d --name freight-db
+          -e POSTGRES_DB=freight
+          -e POSTGRES_USER=freight
+          -e POSTGRES_PASSWORD=change_me
+          -p 5432:5432
+          postgres:16-alpine
+      - name: Check PostgreSQL status
+        run: docker ps --filter name=freight-db
+      - name: Wait for PostgreSQL
         run: |
           for i in {1..30}; do
-            if docker compose exec -T db pg_isready -U freight -d freight; then
+            if docker exec freight-db pg_isready -U freight -d freight; then
               exit 0
             fi
             sleep 2
           done
-          docker compose logs db
+          docker logs freight-db
           exit 1
       - name: Apply Alembic migrations
         env:
@@ -128,6 +156,6 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: |
-          alembic downgrade 202609250001:base --sql | docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1
-          docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1 -c "drop table if exists public.alembic_version"
+          alembic downgrade 202609250001:base --sql | docker exec -i freight-db psql -U freight -d freight -v ON_ERROR_STOP=1
+          docker exec freight-db psql -U freight -d freight -v ON_ERROR_STOP=1 -c "drop table if exists public.alembic_version"
           alembic upgrade head
