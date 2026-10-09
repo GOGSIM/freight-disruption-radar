@@ -15,19 +15,21 @@ from etl.providers.base import BaseProvider, LoadResult, ValidationIssue, Valida
 
 NODE_COLUMNS = {"node_id", "lat", "lon"}
 EDGE_COLUMNS = {"edge_id", "from_node", "to_node", "distance_m", "fixture_risk"}
+INT64_MIN = -(2**63)
+INT64_MAX = (2**63) - 1
 
 
 class RoadNodeRecord(BaseModel):
-    node_id: int
+    node_id: int = Field(ge=INT64_MIN, le=INT64_MAX)
     lat: float = Field(ge=-90.0, le=90.0)
     lon: float = Field(ge=-180.0, le=180.0)
 
 
 class RoadEdgeRecord(BaseModel):
-    edge_id: int
-    from_node: int
-    to_node: int
-    distance_m: float = Field(gt=0.0)
+    edge_id: int = Field(ge=INT64_MIN, le=INT64_MAX)
+    from_node: int = Field(ge=INT64_MIN, le=INT64_MAX)
+    to_node: int = Field(ge=INT64_MIN, le=INT64_MAX)
+    distance_m: float = Field(gt=0.0, allow_inf_nan=False)
     fixture_risk: float = Field(default=0.0, ge=0.0, le=1.0)
 
 

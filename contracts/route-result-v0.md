@@ -88,8 +88,8 @@ then serializes them as decimal strings and adds `graph_version` to the REST
 response. The binding must not invent geometry or silently turn invalid
 endpoints into `unreachable`.
 
-The versioned pybind happy-path boundary example is
-`contracts/examples/route-result.json` and therefore retains Python integer
+The historical v0 pybind happy-path boundary example is
+`contracts/examples/route-result-v0.json` and therefore retains Python integer
 semantics. The frontend request example is `contracts/examples/route-request.json`;
 the final REST comparison response with string edge IDs remains
 `contracts/examples/route-comparison.json`.

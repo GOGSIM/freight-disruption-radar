@@ -4,6 +4,9 @@ Status: Week 5–6 public contract for participants №2 and №3.
 
 This revision extends, but does not reinterpret, the Week 3
 [`route-result-v0.md`](route-result-v0.md) fields.
+The current pybind happy-path example is
+[`examples/route-result.json`](examples/route-result.json); the preserved v0
+example is [`examples/route-result-v0.json`](examples/route-result-v0.json).
 
 ## C++ result
 

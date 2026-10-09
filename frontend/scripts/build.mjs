@@ -380,7 +380,7 @@ await writeFile(
         buildRouteRequest,
         compareRouteVariants,
         previewRoute,
-        routeGeometryToSvgPath,
+        routeGeometriesToSvgPaths,
         validateRouteComparisonResponse,
       } from "./route-planner.js";
 
@@ -401,11 +401,15 @@ await writeFile(
       const destinationSelect = document.querySelector("#route-destination");
       const routeGeometryPath = document.querySelector("#route-geometry-path");
       const safestGeometryPath = document.querySelector("#route-safest-geometry-path");
+      const routePreviewShortest = document.querySelector("#route-preview-shortest");
+      const routePreviewSafest = document.querySelector("#route-preview-safest");
       destinationSelect.value = "zone-east";
 
       function renderRouteGeometry(shortestGeometry, safestGeometry = null) {
-        const shortestPath = routeGeometryToSvgPath(shortestGeometry);
-        const safestPath = routeGeometryToSvgPath(safestGeometry);
+        const [shortestPath, safestPath] = routeGeometriesToSvgPaths([
+          shortestGeometry,
+          safestGeometry,
+        ]);
         routeGeometryPath.setAttribute("d", shortestPath);
         routeGeometryPath.hidden = !shortestPath;
         safestGeometryPath.setAttribute("d", safestPath);
@@ -430,6 +434,8 @@ await writeFile(
         const preview = document.querySelector("#route-preview");
         if (route.status !== "ready") {
           preview.textContent = route.message;
+          routePreviewShortest.textContent = "Shortest route unavailable.";
+          routePreviewSafest.textContent = "Safer route unavailable.";
           renderRouteGeometry(null);
           return;
         }
@@ -438,10 +444,10 @@ await writeFile(
           formatNumber.format(route.shortest.distanceM)
           + " m across " + route.shortest.edgeCount
           + " ordered edges · graph " + route.graphVersion;
-        document.querySelector("#route-preview-shortest").textContent =
+        routePreviewShortest.textContent =
           "Shortest · " + formatNumber.format(route.shortest.distanceM)
           + " m · weighted risk " + Math.round(route.shortest.weightedRisk * 100) + "%";
-        document.querySelector("#route-preview-safest").textContent = comparison.available
+        routePreviewSafest.textContent = comparison.available
           ? "Safer · +" + formatNumber.format(comparison.distanceDeltaM)
             + " m · risk reduction "
             + Math.round(comparison.weightedRiskReductionPercent) + "%"

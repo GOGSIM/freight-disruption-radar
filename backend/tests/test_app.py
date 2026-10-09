@@ -107,6 +107,19 @@ class AppTests(unittest.TestCase):
         self.assertEqual(payload["shortest"]["distance_m"], 3000.0)
         self.assertEqual(payload["safest"]["status"], "unavailable")
 
+    def test_route_compare_does_not_substitute_dev_fixture_for_unknown_pack(self) -> None:
+        response = self.client.post(
+            "/api/v1/routes/compare",
+            json={
+                "data_pack": "unknown-pack",
+                "origin_node_id": 1,
+                "destination_node_id": 6,
+            },
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("unknown-pack", response.json()["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

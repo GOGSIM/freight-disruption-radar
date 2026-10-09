@@ -93,8 +93,22 @@ function validateVariant(variant, allowUnavailable = false) {
       || variant.max_edge_risk < 0 || variant.max_edge_risk > 1) {
     throw new TypeError("Invalid route variant response");
   }
-  const isZeroRoute = variant.distance_m === 0 && variant.edge_ids.length === 0;
-  validateGeometry(variant.geometry, isZeroRoute);
+  if (variant.weighted_risk > variant.max_edge_risk) {
+    throw new TypeError("Invalid route risk metrics");
+  }
+  if (variant.distance_m === 0) {
+    if (variant.edge_ids.length !== 0
+        || variant.weighted_risk !== 0
+        || variant.max_edge_risk !== 0) {
+      throw new TypeError("Invalid zero-length route variant response");
+    }
+    validateGeometry(variant.geometry, true);
+    return;
+  }
+  if (variant.edge_ids.length === 0) {
+    throw new TypeError("Invalid positive-length route variant response");
+  }
+  validateGeometry(variant.geometry, false);
 }
 
 export function validateRouteComparisonResponse(response) {
@@ -158,16 +172,24 @@ function formatSvgNumber(value) {
   return Number(value.toFixed(3)).toString();
 }
 
-export function routeGeometryToSvgPath(
-  geometry,
+export function routeGeometriesToSvgPaths(
+  geometries,
   { width = 640, height = 220, padding = 18 } = {},
 ) {
-  if (geometry === null) {
-    return "";
+  if (!Array.isArray(geometries)) {
+    throw new TypeError("Route geometries must be an array");
   }
-  validateGeometry(geometry, true);
-  if (geometry.coordinates.length === 0) {
-    return "";
+
+  const coordinatesByGeometry = geometries.map((geometry) => {
+    if (geometry === null) {
+      return [];
+    }
+    validateGeometry(geometry, true);
+    return geometry.coordinates;
+  });
+  const coordinates = coordinatesByGeometry.flat();
+  if (coordinates.length === 0) {
+    return geometries.map(() => "");
   }
   if (!Number.isFinite(width) || !Number.isFinite(height) || !Number.isFinite(padding)
       || width <= padding * 2 || height <= padding * 2 || padding < 0) {
@@ -178,7 +200,7 @@ export function routeGeometryToSvgPath(
   let maxLongitude = Number.NEGATIVE_INFINITY;
   let minLatitude = Number.POSITIVE_INFINITY;
   let maxLatitude = Number.NEGATIVE_INFINITY;
-  for (const [longitude, latitude] of geometry.coordinates) {
+  for (const [longitude, latitude] of coordinates) {
     minLongitude = Math.min(minLongitude, longitude);
     maxLongitude = Math.max(maxLongitude, longitude);
     minLatitude = Math.min(minLatitude, latitude);
@@ -198,11 +220,17 @@ export function routeGeometryToSvgPath(
   const offsetX = padding + (contentWidth - projectedWidth) / 2;
   const offsetY = padding + (contentHeight - projectedHeight) / 2;
 
-  return geometry.coordinates.map(([longitude, latitude], index) => {
-    const x = offsetX + (longitude - minLongitude) * finiteScale;
-    const y = offsetY + (maxLatitude - latitude) * finiteScale;
-    return `${index === 0 ? "M" : "L"} ${formatSvgNumber(x)} ${formatSvgNumber(y)}`;
-  }).join(" ");
+  return coordinatesByGeometry.map((geometryCoordinates) => (
+    geometryCoordinates.map(([longitude, latitude], index) => {
+      const x = offsetX + (longitude - minLongitude) * finiteScale;
+      const y = offsetY + (maxLatitude - latitude) * finiteScale;
+      return `${index === 0 ? "M" : "L"} ${formatSvgNumber(x)} ${formatSvgNumber(y)}`;
+    }).join(" ")
+  ));
+}
+
+export function routeGeometryToSvgPath(geometry, viewport = {}) {
+  return routeGeometriesToSvgPaths([geometry], viewport)[0];
 }
 
 export function previewRoute(originId, destinationId, mockResponse) {

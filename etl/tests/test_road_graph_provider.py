@@ -4,7 +4,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from etl.providers.road_graph import RoadGraphProvider, load_road_graph_snapshot
+from pydantic import ValidationError
+
+from etl.manifest import DataPackManifest
+from etl.providers.road_graph import (
+    INT64_MAX,
+    RoadEdgeRecord,
+    RoadGraphProvider,
+    RoadNodeRecord,
+    load_road_graph_snapshot,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,6 +57,30 @@ class RoadGraphProviderTests(unittest.TestCase):
 
             self.assertFalse(result.validation.ok)
             self.assertEqual(result.validation.issues[0].code, "ROAD_EDGE_MISSING_TO_NODE")
+
+    def test_snapshot_records_reject_values_pybind_cannot_represent(self) -> None:
+        with self.assertRaises(ValidationError):
+            RoadNodeRecord(node_id=INT64_MAX + 1, lat=0.0, lon=0.0)
+        with self.assertRaises(ValidationError):
+            RoadEdgeRecord(
+                edge_id=1,
+                from_node=1,
+                to_node=2,
+                distance_m=float("inf"),
+                fixture_risk=0.0,
+            )
+
+        with self.assertRaises(ValidationError):
+            DataPackManifest.model_validate(
+                {
+                    "name": "invalid-release",
+                    "version": INT64_MAX + 1,
+                    "type": "synthetic",
+                    "spatial_scope": "test",
+                    "temporal_scope": "test",
+                    "sources": [],
+                }
+            )
 
 
 if __name__ == "__main__":

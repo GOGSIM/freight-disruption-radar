@@ -6,6 +6,7 @@ import {
   buildRouteRequest,
   compareRouteVariants,
   previewRoute,
+  routeGeometriesToSvgPaths,
   routeGeometryToSvgPath,
   routePlannerStops,
   validateRouteComparisonResponse,
@@ -62,6 +63,20 @@ test("route planner projects API GeoJSON into the geometry preview", () => {
     }),
     "M 20 80 L 140 80 L 260 80 L 380 80",
   );
+});
+
+test("route comparison projects both alternatives in one coordinate frame", () => {
+  const [fullRoute, halfRoute] = routeGeometriesToSvgPaths([
+    { type: "LineString", coordinates: [[0, 0], [10, 0]] },
+    { type: "LineString", coordinates: [[0, 0], [5, 0]] },
+  ], {
+    width: 120,
+    height: 60,
+    padding: 10,
+  });
+
+  assert.equal(fullRoute, "M 10 30 L 110 30");
+  assert.equal(halfRoute, "M 10 30 L 60 30");
 });
 
 test("route planner preserves int64 edge IDs as strings", () => {
@@ -121,6 +136,21 @@ test("data refresh does not replace the explicit route preview", async () => {
 
   assert.ok(loadStart >= 0 && loadEnd > loadStart);
   assert.doesNotMatch(loadFunction, /renderRouteGeometry/);
+});
+
+test("an unavailable preview clears metrics from the previous route", async () => {
+  const buildScript = await readFile(
+    new URL("../scripts/build.mjs", import.meta.url),
+    "utf8",
+  );
+  const unavailableStart = buildScript.indexOf('if (route.status !== "ready")');
+  const unavailableEnd = buildScript.indexOf("return;", unavailableStart);
+  const unavailableBranch = buildScript.slice(unavailableStart, unavailableEnd);
+
+  assert.ok(unavailableStart >= 0 && unavailableEnd > unavailableStart);
+  assert.match(unavailableBranch, /routePreviewShortest\.textContent/);
+  assert.match(unavailableBranch, /routePreviewSafest\.textContent/);
+  assert.match(unavailableBranch, /renderRouteGeometry\(null\)/);
 });
 
 test("route planner accepts a shortest-only Week 4 response", () => {
@@ -203,5 +233,19 @@ test("route planner rejects malformed mock responses", () => {
       safest: { status: "unavailable", edge_ids: [] },
     }),
     /unavailable/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...fixture,
+      shortest: { ...fixture.shortest, edge_ids: [] },
+    }),
+    /positive-length/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...fixture,
+      shortest: { ...fixture.shortest, weighted_risk: 0.9 },
+    }),
+    /risk metrics/,
   );
 });

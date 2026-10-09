@@ -192,7 +192,10 @@ def compare_routes(payload: RouteCompareRequest, request: Request) -> RouteCompa
     row = try_database(lambda: db.route_comparison(payload.data_pack))
     if row is not None:
         return RouteComparisonResponse.model_validate(row)
-    return RouteComparisonResponse.model_validate(load_example("route-comparison.json"))
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"No routable graph is available for data pack: {payload.data_pack}",
+    )
 
 
 @router.get("/risk/prediction", response_model=RiskPredictionResponse)

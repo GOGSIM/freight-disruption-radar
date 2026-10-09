@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Any, Literal
 
@@ -103,9 +104,11 @@ class RiskPredictionResponse(BaseModel):
 
 
 class RouteVariant(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
     status: Literal["ok", "unavailable"] = "ok"
     edge_ids: list[str] = Field(default_factory=list)
-    distance_m: float | None = None
+    distance_m: float | None = Field(default=None, ge=0.0)
     weighted_risk: float | None = Field(default=None, ge=0.0, le=1.0)
     max_edge_risk: float | None = Field(default=None, ge=0.0, le=1.0)
     geometry: dict[str, Any] | None = None
@@ -123,6 +126,35 @@ class RouteVariant(BaseModel):
                 raise ValueError("edge IDs must be canonical signed int64 strings")
         return values
 
+    @field_validator("geometry")
+    @classmethod
+    def validate_geometry(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is None:
+            return value
+        if value.get("type") != "LineString":
+            raise ValueError("route geometry must be a GeoJSON LineString")
+        coordinates = value.get("coordinates")
+        if not isinstance(coordinates, list):
+            raise ValueError("route geometry coordinates must be a list")
+        for coordinate in coordinates:
+            if not isinstance(coordinate, (list, tuple)) or len(coordinate) < 2:
+                raise ValueError("route geometry coordinates must contain longitude and latitude")
+            longitude, latitude = coordinate[:2]
+            if (
+                isinstance(longitude, bool)
+                or isinstance(latitude, bool)
+                or not isinstance(longitude, (int, float))
+                or not isinstance(latitude, (int, float))
+                or not math.isfinite(longitude)
+                or not math.isfinite(latitude)
+                or longitude < -180.0
+                or longitude > 180.0
+                or latitude < -90.0
+                or latitude > 90.0
+            ):
+                raise ValueError("route geometry coordinates must be finite and within bounds")
+        return value
+
     @model_validator(mode="after")
     def validate_status_payload(self) -> "RouteVariant":
         metrics = (self.distance_m, self.weighted_risk, self.max_edge_risk)
@@ -136,6 +168,18 @@ class RouteVariant(BaseModel):
             raise ValueError("available route variants require distance and risk metrics")
         if self.reason is not None:
             raise ValueError("available route variants must not contain an unavailable reason")
+        if self.weighted_risk > self.max_edge_risk:
+            raise ValueError("weighted route risk cannot exceed maximum edge risk")
+        if self.distance_m == 0.0:
+            if self.edge_ids:
+                raise ValueError("zero-length routes must not contain edges")
+            if self.weighted_risk != 0.0 or self.max_edge_risk != 0.0:
+                raise ValueError("zero-length routes must have zero risk metrics")
+            return self
+        if not self.edge_ids:
+            raise ValueError("positive-length routes require at least one edge")
+        if self.geometry is None or len(self.geometry["coordinates"]) < 2:
+            raise ValueError("positive-length routes require a LineString with at least two points")
         return self
 
 
@@ -144,6 +188,19 @@ class RouteComparisonResponse(BaseModel):
     safest: RouteVariant
     graph_version: str
     risk_version: str
+
+    @field_validator("graph_version", "risk_version")
+    @classmethod
+    def require_version_content(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("route versions must not be blank")
+        return value
+
+    @model_validator(mode="after")
+    def require_shortest_route(self) -> "RouteComparisonResponse":
+        if self.shortest.status != "ok":
+            raise ValueError("shortest route must be available")
+        return self
 
 
 class Coordinate(BaseModel):

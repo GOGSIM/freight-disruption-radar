@@ -33,6 +33,21 @@ not introduced early.
 - Added `expanded_nodes` diagnostics and a standalone Dijkstra/A* benchmark
   harness.
 
+## Final contract audit
+
+- Project both route alternatives through one shared SVG coordinate frame, so
+  the visual comparison cannot distort their relative geometry.
+- Reject non-finite/negative distances, malformed LineStrings, inconsistent
+  zero routes, blank versions and contradictory risk metrics.
+- Enforce signed-int64 and finite-distance limits before GraphSnapshot values
+  cross the Python/pybind boundary.
+- Version the v0 and v1 pybind examples separately and check the current v1
+  fixture against the compiled native module.
+- Return `404` for an unknown data pack instead of silently substituting the
+  `dev-mini` response.
+- Restore the CI database gate to the required PostGIS service and explicitly
+  verify the extension before migrations run.
+
 ## Commands
 
 ```text
@@ -50,17 +65,18 @@ npm run build
 
 ```text
 CMake/C++ tests          32/32 passed, 130 assertions
-pybind import check      passed (Dijkstra + A*)
-Python tests             32 passed, 5 skipped, 9 subtests passed
-Frontend tests           35/35 passed
+pybind import check      passed (v1 fixture, Dijkstra + A*)
+Python tests             37 passed, 5 skipped, 16 subtests passed
+Frontend tests           37/37 passed
 Frontend typecheck/build passed
+PostGIS CI definition    parsed; live Docker unavailable locally
 ```
 
 Local benchmark fixture (80-node corridor with 1,600 dead-end branch nodes):
 
 ```text
-Dijkstra median 864.8 us, P95 2062.3 us, 1428 expanded nodes
-A*       median  79.0 us, P95  186.0 us,  117 expanded nodes
+Dijkstra median 591.4 us, P95 892.0 us, 1428 expanded nodes
+A*       median  85.7 us, P95 144.7 us, 117 expanded nodes
 ```
 
 Timings are machine-specific and are recorded only as a harness sanity check;

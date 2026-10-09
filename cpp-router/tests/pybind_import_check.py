@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import json
+import math
+from pathlib import Path
+
 import freight_router_py
 
 
@@ -33,13 +37,18 @@ def main() -> int:
 
     router = freight_router_py.RouterGraph(*snapshot_args)
     result = router.shortest_path(1, 6)
+    expected = json.loads(
+        (Path(__file__).resolve().parents[2] / "contracts" / "examples" / "route-result.json")
+        .read_text(encoding="utf-8")
+    )
 
-    assert result["status"] == "ok"
-    assert result["edges"] == [101, 103, 105]
-    assert result["distance_m"] == 3000.0
-    assert result["weighted_risk"] > 0.0
-    assert abs(result["max_edge_risk"] - 0.81) < 1e-6
-    assert result["expanded_nodes"] > 0
+    assert result["status"] == expected["status"]
+    assert result["nodes"] == expected["nodes"]
+    assert result["edges"] == expected["edges"]
+    assert result["distance_m"] == expected["distance_m"]
+    assert math.isclose(result["weighted_risk"], expected["weighted_risk"], rel_tol=1e-6)
+    assert math.isclose(result["max_edge_risk"], expected["max_edge_risk"], rel_tol=1e-6)
+    assert result["expanded_nodes"] == expected["expanded_nodes"]
     astar_result = router.astar_path(1, 6)
     assert astar_result["distance_m"] == result["distance_m"]
     assert astar_result["edges"] == result["edges"]

@@ -8,6 +8,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 
+INT64_MAX = (2**63) - 1
+
+
 class ManifestSource(BaseModel):
     id: str
     upstream_version: str
@@ -24,7 +27,7 @@ class ManifestSource(BaseModel):
 
 class DataPackManifest(BaseModel):
     name: str
-    version: int = Field(ge=1)
+    version: int = Field(ge=1, le=INT64_MAX)
     type: Literal["synthetic", "real"]
     graph_version: str | None = None
     spatial_scope: str
@@ -36,6 +39,13 @@ class DataPackManifest(BaseModel):
     @classmethod
     def require_content(cls, value: str) -> str:
         if not value.strip():
+            raise ValueError("must not be blank")
+        return value
+
+    @field_validator("graph_version")
+    @classmethod
+    def require_graph_version_content(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
             raise ValueError("must not be blank")
         return value
 
@@ -106,4 +116,3 @@ def _parse_scalar(value: str) -> Any:
     if value.isdigit():
         return int(value)
     return value
-
