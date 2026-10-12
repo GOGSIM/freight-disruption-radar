@@ -131,7 +131,8 @@ jobs:
       - name: Wait for PostGIS
         run: |
           for i in {1..30}; do
-            if docker compose exec -T db pg_isready -U freight -d freight; then
+            if docker compose logs db 2>&1 | grep -q "PostgreSQL init process complete" \
+              && docker compose exec -T db pg_isready -U freight -d freight; then
               exit 0
             fi
             sleep 2
