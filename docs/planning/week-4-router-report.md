@@ -1,6 +1,6 @@
 # Week 4 — Road Routing and Geometry Report
 
-Branch: `feat/router-week-4`.
+Branch: `konash/router-weeks-4-6`.
 
 Owner: participant №2, C++ Routing & Frontend.
 
@@ -29,17 +29,17 @@ Owner: participant №2, C++ Routing & Frontend.
 
 ```text
 C++20 strict compile       passed (-Wall -Wextra -Wpedantic)
-Catch2                     26/26 test cases, 105 assertions passed
+Catch2                     32/32 test cases passed
 Frontend syntax checks     passed
-Frontend unit tests        14/14 passed
+Frontend unit tests        28/28 passed
 Frontend production build  passed
-Backend contract tests     3/3 passed
+Python tests               28 passed, 9 skipped, 9 subtests passed
+Native routing e2e         2/2 passed
 Whitespace check           passed
 ```
 
-The local CMake cache still points to the unavailable Ninja executable. The C++
-suite was therefore linked directly with MinGW GCC and the existing Catch2
-artifacts, using the same sources and strict warning flags as the CMake target.
+The suite was rebuilt from a clean CMake directory with MinGW GCC, Ninja and
+the same strict warning flags as CI.
 
 ## Week 4 DoD — participant №2
 
@@ -57,17 +57,10 @@ artifacts, using the same sources and strict warning flags as the CMake target.
 [x] graph loader reserves capacity once for regional snapshots
 ```
 
-## Team integration still required
+## Team integration status
 
-The repository still has no committed real regional OSM snapshot. The road
-acceptance fixture in this branch is intentionally synthetic and is not claimed
-as the critical Week 4 checkpoint. Closing the team DoD still requires:
-
-1. participant №3 to provide a real OSM-preprocessed GraphSnapshot and a working
-   pybind11/FastAPI runtime;
-2. participant №1's MapLibre road/route layer to consume the same graph version;
-3. a browser test proving browser → FastAPI → pybind11 → C++ → OSM → geometry.
-
-Until those inputs are integrated, the participant №2 implementation is ready
-for the vertical slice, but the project-wide Week 4 `real OSM graph` checkpoint
-remains open.
+The real Houston OSM snapshot, PostGIS road migration, FastAPI adapter and map
+layer are now provided by the updated `main`. After merging that base, the
+native integration test proves FastAPI → pybind11 → C++ against the real OSM
+snapshot while this branch keeps only participant №2 routing and comparison
+changes in its final diff.

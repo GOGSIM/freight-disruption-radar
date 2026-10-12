@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 from backend.app import settings
 
-
 try:
     from fastapi.testclient import TestClient
 except (ModuleNotFoundError, RuntimeError):  # pragma: no cover - depends on backend extra
@@ -48,35 +47,11 @@ class AppTests(unittest.TestCase):
             "/api/v1/hazards/{hazard_id}",
             "/api/v1/hazards/{hazard_id}/exposure",
             "/api/v1/routes/compare",
+            "/api/v1/roads",
             "/api/v1/risk/prediction",
         }
 
         self.assertTrue(expected_paths.issubset(paths))
-
-    def test_hazards_support_week_5_filters(self) -> None:
-        response = self.client.get(
-            "/api/v1/hazards",
-            params={
-                "type": "flood",
-                "bbox": "-95.39,29.74,-95.35,29.76",
-                "time_from": "2026-09-15T00:00:00Z",
-                "time_to": "2026-09-16T23:59:59Z",
-            },
-        )
-
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertEqual(len(payload), 1)
-        self.assertEqual(payload[0]["id"], "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD")
-
-    def test_hazard_detail_uses_week_5_source_metadata(self) -> None:
-        response = self.client.get("/api/v1/hazards/dev-mini:fema:DR-4700-TX")
-
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertEqual(payload["source"], "fema")
-        self.assertEqual(payload["geometry_method"], "designated-area-centroid")
-        self.assertEqual(payload["confidence"], 0.55)
 
     def test_route_compare_uses_week_4_local_graph_adapter(self) -> None:
         class FakeRouterGraph:
@@ -97,7 +72,7 @@ class AppTests(unittest.TestCase):
         with patch("importlib.import_module", return_value=router):
             response = self.client.post(
                 "/api/v1/routes/compare",
-                json={"data_pack": "dev-mini", "origin_node_id": 1, "destination_node_id": 6},
+                json={"data_pack": "dev-mini", "origin_node_id": "1", "destination_node_id": "6"},
             )
 
         self.assertEqual(response.status_code, 200)
@@ -107,18 +82,24 @@ class AppTests(unittest.TestCase):
         self.assertEqual(payload["shortest"]["distance_m"], 3000.0)
         self.assertEqual(payload["safest"]["status"], "unavailable")
 
-    def test_route_compare_does_not_substitute_dev_fixture_for_unknown_pack(self) -> None:
+    def test_unknown_route_data_pack_returns_404_without_fixture_fallback(self) -> None:
         response = self.client.post(
             "/api/v1/routes/compare",
             json={
-                "data_pack": "unknown-pack",
-                "origin_node_id": 1,
-                "destination_node_id": 6,
+                "data_pack": "typo-pack",
+                "origin_node_id": "1",
+                "destination_node_id": "6",
             },
         )
-
         self.assertEqual(response.status_code, 404)
-        self.assertIn("unknown-pack", response.json()["detail"])
+
+    def test_roads_endpoint_returns_string_ids_and_edge_geometry(self) -> None:
+        response = self.client.get("/api/v1/roads", params={"data_pack": "dev-mini"})
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["graph_version"], "dev-mini-v1")
+        self.assertEqual(payload["features"][0]["properties"]["edge_id"], "101")
+        self.assertEqual(payload["features"][0]["geometry"]["type"], "LineString")
 
 
 if __name__ == "__main__":

@@ -42,8 +42,7 @@ Routing contract references:
 
 - request example: `contracts/examples/route-request.json`;
 - REST comparison example: `contracts/examples/route-comparison.json`;
-- C++/pybind result: `contracts/route-result-v0.md`;
-- zone endpoint resolution: `contracts/zone-connector-v0.md`.
+- C++/pybind result: `contracts/route-result-v0.md`.
 
 `GET /api/v1/demo-state` exports the current shared state as one JSON document. The same shape
 can be edited and uploaded back through `PUT /api/v1/demo-state`.

@@ -2289,9 +2289,6 @@ TIMESTAMPTZ + UTC
 
 ### Zone connector MVP algorithm
 
-Нормативные требования, version identity, unresolved statuses и ownership
-зафиксированы в `contracts/zone-connector-v0.md`.
-
 FAF/Eurostat zone не соединяется с OSM по `JOIN`.
 
 MVP algorithm:
@@ -3828,10 +3825,6 @@ Toy graph больше не считается checkpoint.
 
 <details>
 <summary><strong>Week 5 — Hazards</strong></summary>
-
-Локальная часть №1: [checklist и результаты проверки](docs/planning/week-5-checklist.md),
-[DB design](database/docs/week-5-hazards.md), [карта и API-интеграция](docs/planning/week-5-hazards-map.md).
-Статус командного DoD указан отдельно в checklist.
 
 **Ориентир:** 10ч / 11ч / 11ч.
 

@@ -1,6 +1,6 @@
 # Week 5–6 — Routing and Route Comparison report
 
-Branch: `codex/router-weeks-4-6`.
+Branch: `konash/router-weeks-4-6`.
 
 Owner: participant №2, C++ Routing & Frontend.
 
@@ -45,8 +45,8 @@ not introduced early.
   fixture against the compiled native module.
 - Return `404` for an unknown data pack instead of silently substituting the
   `dev-mini` response.
-- Restore the CI database gate to the required PostGIS service and explicitly
-  verify the extension before migrations run.
+- Preserve the real OSM vertical slice already supplied by `main` without
+  duplicating database, ETL or backend ownership in this branch.
 
 ## Commands
 
@@ -64,12 +64,12 @@ npm run build
 ## Verification
 
 ```text
-CMake/C++ tests          32/32 passed, 130 assertions
+CMake/C++ tests          32/32 passed
 pybind import check      passed (v1 fixture, Dijkstra + A*)
-Python tests             37 passed, 5 skipped, 16 subtests passed
-Frontend tests           37/37 passed
-Frontend typecheck/build passed
-PostGIS CI definition    parsed; live Docker unavailable locally
+Native routing e2e       2/2 passed (real OSM snapshot)
+Python tests             28 passed, 9 skipped, 9 subtests passed
+Frontend tests           28/28 passed
+Frontend production build passed
 ```
 
 Local benchmark fixture (80-node corridor with 1,600 dead-end branch nodes):

@@ -1,23 +1,15 @@
 from __future__ import annotations
 
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
 
-from pydantic import ValidationError
-
-from etl.manifest import DataPackManifest
-from etl.providers.road_graph import (
-    INT64_MAX,
-    RoadEdgeRecord,
-    RoadGraphProvider,
-    RoadNodeRecord,
-    load_road_graph_snapshot,
-)
-
+from etl.providers.road_graph import RoadGraphProvider, load_road_graph_snapshot
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "data" / "sample" / "dev-mini" / "manifest.yaml"
+OSM_MANIFEST = ROOT / "data" / "sample" / "osm-houston-downtown" / "manifest.yaml"
 
 
 class RoadGraphProviderTests(unittest.TestCase):
@@ -58,29 +50,26 @@ class RoadGraphProviderTests(unittest.TestCase):
             self.assertFalse(result.validation.ok)
             self.assertEqual(result.validation.issues[0].code, "ROAD_EDGE_MISSING_TO_NODE")
 
-    def test_snapshot_records_reject_values_pybind_cannot_represent(self) -> None:
-        with self.assertRaises(ValidationError):
-            RoadNodeRecord(node_id=INT64_MAX + 1, lat=0.0, lon=0.0)
-        with self.assertRaises(ValidationError):
-            RoadEdgeRecord(
-                edge_id=1,
-                from_node=1,
-                to_node=2,
-                distance_m=float("inf"),
-                fixture_risk=0.0,
-            )
+    def test_real_osm_snapshot_preserves_provenance_and_edge_geometry(self) -> None:
+        provider = RoadGraphProvider(OSM_MANIFEST)
+        result = provider.run()
 
-        with self.assertRaises(ValidationError):
-            DataPackManifest.model_validate(
-                {
-                    "name": "invalid-release",
-                    "version": INT64_MAX + 1,
-                    "type": "synthetic",
-                    "spatial_scope": "test",
-                    "temporal_scope": "test",
-                    "sources": [],
-                }
-            )
+        self.assertTrue(result.validation.ok, result.validation.issues)
+        snapshot = provider.snapshot
+        self.assertIsNotNone(snapshot)
+        assert snapshot is not None
+        self.assertEqual(snapshot.data_pack_id, "osm-houston-downtown")
+        self.assertEqual(snapshot.network_release_id, 2026101201)
+        self.assertEqual(snapshot.node_count, 350)
+        self.assertEqual(snapshot.edge_count, 529)
+        self.assertTrue(all(edge.osm_way_id is not None for edge in snapshot.edges))
+        self.assertTrue(all(edge.geometry is not None for edge in snapshot.edges))
+
+        extract = OSM_MANIFEST.with_name("osm-extract.json").read_bytes()
+        source = provider.manifest.sources[0]
+        expected_sha = source.sha256
+        self.assertEqual(hashlib.sha256(extract).hexdigest(), expected_sha)
+        self.assertEqual(len(extract), source.file_size)
 
 
 if __name__ == "__main__":

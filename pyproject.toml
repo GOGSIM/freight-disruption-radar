@@ -13,6 +13,8 @@ dependencies = [
 backend = [
     "fastapi>=0.140",
     "httpx2>=2.13.1",
+    "numpy>=2.0",
+    "pybind11>=3.0",
     "uvicorn[standard]>=0.35",
 ]
 db = [

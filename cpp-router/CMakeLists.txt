@@ -80,7 +80,7 @@ if(FREIGHT_ROUTER_BUILD_BENCHMARKS)
     enable_router_warnings(freight_router_benchmark)
 endif()
 
-option(FREIGHT_ROUTER_BUILD_PYTHON_MODULE "Build the pybind11 Python routing module" OFF)
+option(FREIGHT_ROUTER_BUILD_PYTHON_MODULE "Build the pybind11 Python routing module" ON)
 
 if(FREIGHT_ROUTER_BUILD_PYTHON_MODULE)
     find_package(Python3 COMPONENTS Interpreter Development.Module REQUIRED)

@@ -6,6 +6,8 @@ import { routePlannerStops } from "../src/features/routing/route-planner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
+const osmRoute = JSON.parse(await readFile(
+  resolve(root, "../data/sample/osm-houston-downtown/expected-route.json"), "utf8"));
 const routePlannerMockResponse = JSON.parse(await readFile(
   resolve(root, "../contracts/examples/route-comparison.json"),
   "utf8",
@@ -377,7 +379,6 @@ await writeFile(
 
     <script type="module">
       import {
-        buildRouteRequest,
         compareRouteVariants,
         previewRoute,
         routeGeometriesToSvgPaths,
@@ -414,14 +415,6 @@ await writeFile(
         routeGeometryPath.hidden = !shortestPath;
         safestGeometryPath.setAttribute("d", safestPath);
         safestGeometryPath.hidden = !safestPath;
-      }
-
-      function formatRouteVariant(variant) {
-        if (variant.status === "unavailable") {
-          return variant.reason;
-        }
-        return formatNumber.format(variant.distance_m)
-          + " m, risk " + Math.round(variant.weighted_risk * 100) + "%";
       }
 
       document.querySelector("#route-planner").addEventListener("submit", (event) => {
@@ -481,7 +474,11 @@ await writeFile(
           getJson("/routes/compare", {
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
-            body: JSON.stringify(buildRouteRequest("zone-west", "zone-east")),
+            body: JSON.stringify(${jsonForHtml({
+              data_pack: osmRoute.data_pack,
+              origin_node_id: osmRoute.origin_node_id,
+              destination_node_id: osmRoute.destination_node_id,
+            })}),
           }),
         ]);
 
@@ -505,8 +502,11 @@ await writeFile(
         ));
 
         validateRouteComparisonResponse(routes);
-        document.querySelector("#shortest").textContent = formatRouteVariant(routes.shortest);
-        document.querySelector("#safest").textContent = formatRouteVariant(routes.safest);
+        document.querySelector("#shortest").textContent =
+          formatNumber.format(routes.shortest.distance_m) + " m, risk " + Math.round(routes.shortest.weighted_risk * 100) + "%";
+        document.querySelector("#safest").textContent = routes.safest.status === "unavailable"
+          ? routes.safest.reason
+          : formatNumber.format(routes.safest.distance_m) + " m, risk " + Math.round(routes.safest.weighted_risk * 100) + "%";
 
         statusEl.textContent = "API online";
       }
@@ -543,10 +543,6 @@ for (const [source, target] of [
   ["src/features/map/map.html", "map.html"],
   ["src/features/map/map-page.js", "map-page.js"],
   ["src/features/map/road-map.js", "road-map.js"],
-  ["src/features/hazards/hazard-map.js", "hazard-map.js"],
-  ["../contracts/examples/hazards.json", "hazards.json"],
-  ["../contracts/examples/demo-state.json", "demo-state.json"],
-  ["../data/sample/dev-mini/freight_zones.geojson", "freight-zones.geojson"],
   ["../contracts/examples/roads-preview.json", "roads-preview.json"],
   ["../contracts/examples/route-comparison.json", "route-comparison.json"],
   ["node_modules/maplibre-gl/dist/maplibre-gl.mjs", "maplibre-gl.mjs"],
@@ -558,16 +554,18 @@ for (const [source, target] of [
   await copyFile(resolve(root, source), resolve(root, "dist", target));
 }
 
-const mapMode = process.env.VITE_MAP_MODE ?? "preview";
+const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
 const mapConfig = { mode: mapMode };
 if (mapMode === "api") {
-  if (!process.env.VITE_MAP_ROADS_URL || !process.env.VITE_MAP_ROUTE_URL || !process.env.VITE_MAP_ROUTE_REQUEST) {
-    throw new Error("API map requires VITE_MAP_ROADS_URL, VITE_MAP_ROUTE_URL and VITE_MAP_ROUTE_REQUEST");
-  }
-  Object.assign(mapConfig, { roadsUrl: process.env.VITE_MAP_ROADS_URL,
-    routeUrl: process.env.VITE_MAP_ROUTE_URL, request: JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST),
-    hazardsUrl: process.env.VITE_MAP_HAZARDS_URL,
-    hazardDetailUrl: process.env.VITE_MAP_HAZARD_DETAIL_URL });
+  Object.assign(mapConfig, {
+    roadsUrl: process.env.VITE_MAP_ROADS_URL
+      ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(osmRoute.data_pack)}`,
+    routeUrl: process.env.VITE_MAP_ROUTE_URL ?? `${apiUrl}/routes/compare`,
+    request: process.env.VITE_MAP_ROUTE_REQUEST
+      ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
+      : { data_pack: osmRoute.data_pack, origin_node_id: osmRoute.origin_node_id,
+        destination_node_id: osmRoute.destination_node_id },
+  });
 }
 await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");

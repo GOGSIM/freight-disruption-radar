@@ -1,5 +1,6 @@
 {
   "shortest": {
+    "status": "ok",
     "edge_ids": [
       "101",
       "103",
@@ -31,6 +32,7 @@
     }
   },
   "safest": {
+    "status": "ok",
     "edge_ids": [
       "107",
       "109",

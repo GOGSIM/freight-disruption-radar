@@ -75,6 +75,42 @@ def main() -> int:
     assert same_node["distance_m"] == 0.0
     assert same_node["weighted_risk"] == 0.0
     assert same_node["max_edge_risk"] == 0.0
+    assert router.shortest_path(999, 6)["status"] == "invalid_source"
+    assert router.shortest_path(1, 999)["status"] == "invalid_target"
+
+    disconnected = freight_router_py.RouterGraph(
+        "native-check",
+        "native-check-v1",
+        1,
+        [1, 2, 3],
+        [29.75, 29.75, 29.76],
+        [-95.4, -95.39, -95.38],
+        [1],
+        [1],
+        [2],
+        [100.0],
+        [0.0],
+    )
+    assert disconnected.shortest_path(1, 3)["status"] == "unreachable"
+
+    try:
+        freight_router_py.RouterGraph(
+            "invalid",
+            "invalid-v1",
+            1,
+            [1, 1],
+            [29.75, 29.75],
+            [-95.4, -95.4],
+            [],
+            [],
+            [],
+            [],
+            [],
+        )
+    except freight_router_py.GraphLoadError:
+        pass
+    else:
+        raise AssertionError("invalid duplicate node IDs must raise GraphLoadError")
     return 0
 
 

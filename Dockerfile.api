@@ -24,7 +24,7 @@ RUN pip install --no-cache-dir \
 COPY backend ./backend
 COPY contracts ./contracts
 COPY cpp-router ./cpp-router
-COPY data/sample/dev-mini ./data/sample/dev-mini
+COPY data/sample ./data/sample
 COPY etl ./etl
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini
