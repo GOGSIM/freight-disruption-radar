@@ -76,10 +76,12 @@ def _matches_time(
     if time_from is None and time_to is None:
         return True
     start_at = _coerce_datetime(hazard["start_at"])
-    end_at = _coerce_datetime(hazard.get("end_at")) or start_at
+    if start_at is None:
+        raise ValueError("hazard start_at must not be null")
+    end_at = _coerce_datetime(hazard.get("end_at"))
     lower = time_from or datetime.min.replace(tzinfo=UTC)
     upper = time_to or datetime.max.replace(tzinfo=UTC)
-    return start_at <= upper and end_at >= lower
+    return start_at <= upper and (end_at is None or end_at >= lower)
 
 
 def _matches_bbox(hazard: dict[str, Any], bbox: BBox | None) -> bool:
@@ -124,37 +126,94 @@ def _iter_positions(geometry: dict[str, Any]) -> Iterator[tuple[float, float]]:
         coordinates = geometry.get("coordinates")
         if not isinstance(coordinates, list) or len(coordinates) < 2:
             raise ValueError("Point geometry must contain a longitude/latitude position")
-        lon, lat = coordinates[:2]
-        yield float(lon), float(lat)
+        yield _parse_position(coordinates)
         return
-    if geometry_type in {"LineString", "MultiPoint"}:
-        yield from _iter_coordinate_pairs(geometry["coordinates"])
+    if geometry_type == "LineString":
+        yield from _iter_coordinate_pairs(
+            geometry.get("coordinates"), minimum=2, label="LineString"
+        )
+        return
+    if geometry_type == "MultiPoint":
+        yield from _iter_coordinate_pairs(
+            geometry.get("coordinates"), minimum=1, label="MultiPoint"
+        )
         return
     if geometry_type == "Polygon":
-        for ring in geometry["coordinates"]:
-            yield from _iter_coordinate_pairs(ring)
+        rings = _coordinate_groups(geometry.get("coordinates"), "Polygon")
+        if not rings:
+            raise ValueError("Polygon must contain at least one linear ring")
+        for ring in rings:
+            yield from _iter_coordinate_pairs(
+                ring,
+                minimum=4,
+                label="Polygon linear ring",
+                closed=True,
+            )
         return
     if geometry_type == "MultiPolygon":
-        for polygon in geometry["coordinates"]:
-            for ring in polygon:
-                yield from _iter_coordinate_pairs(ring)
+        polygons = _coordinate_groups(geometry.get("coordinates"), "MultiPolygon")
+        if not polygons:
+            raise ValueError("MultiPolygon must contain at least one polygon")
+        for polygon in polygons:
+            rings = _coordinate_groups(polygon, "MultiPolygon polygon")
+            if not rings:
+                raise ValueError("MultiPolygon polygons must contain at least one linear ring")
+            for ring in rings:
+                yield from _iter_coordinate_pairs(
+                    ring,
+                    minimum=4,
+                    label="MultiPolygon linear ring",
+                    closed=True,
+                )
         return
     if geometry_type == "MultiLineString":
-        for line in geometry["coordinates"]:
-            yield from _iter_coordinate_pairs(line)
+        lines = _coordinate_groups(geometry.get("coordinates"), "MultiLineString")
+        if not lines:
+            raise ValueError("MultiLineString must contain at least one line")
+        for line in lines:
+            yield from _iter_coordinate_pairs(line, minimum=2, label="MultiLineString line")
         return
     if geometry_type == "GeometryCollection":
-        for child in geometry.get("geometries", []):
+        children = geometry.get("geometries")
+        if not isinstance(children, list) or not children:
+            raise ValueError("GeometryCollection must contain at least one geometry")
+        for child in children:
+            if not isinstance(child, dict):
+                raise ValueError("GeometryCollection children must be GeoJSON objects")
             yield from _iter_positions(child)
         return
     raise ValueError(f"unsupported hazard geometry type: {geometry_type}")
 
 
-def _iter_coordinate_pairs(coordinates: list[Any]) -> Iterator[tuple[float, float]]:
-    for position in coordinates:
-        if not isinstance(position, list) or len(position) < 2:
-            raise ValueError("hazard geometry contains an invalid position")
-        yield float(position[0]), float(position[1])
+def _coordinate_groups(value: Any, label: str) -> list[Any]:
+    if not isinstance(value, list):
+        raise ValueError(f"{label} coordinates must be a list")
+    return value
+
+
+def _iter_coordinate_pairs(
+    value: Any,
+    *,
+    minimum: int,
+    label: str,
+    closed: bool = False,
+) -> Iterator[tuple[float, float]]:
+    coordinates = _coordinate_groups(value, label)
+    if len(coordinates) < minimum:
+        raise ValueError(f"{label} must contain at least {minimum} positions")
+    parsed = [_parse_position(position) for position in coordinates]
+    if closed and parsed[0] != parsed[-1]:
+        raise ValueError(f"{label} must be closed")
+    yield from parsed
+
+
+def _parse_position(position: Any) -> tuple[float, float]:
+    if not isinstance(position, list) or len(position) < 2:
+        raise ValueError("hazard geometry contains an invalid position")
+    try:
+        return float(position[0]), float(position[1])
+    except (TypeError, ValueError) as exc:
+        raise ValueError("hazard geometry positions must contain numeric coordinates") from exc
 
 
 def _bbox_intersects(left: BBox, right: BBox) -> bool:

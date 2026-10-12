@@ -31,6 +31,16 @@ class HazardFilterTests(unittest.TestCase):
 
         self.assertEqual([hazard["id"] for hazard in result], ["flood-1"])
 
+    def test_open_ended_event_remains_active_for_later_queries(self) -> None:
+        open_ended = [{**HAZARDS[0], "end_at": None}]
+
+        result = filter_hazards(
+            open_ended,
+            time_from=datetime(2026, 9, 20, tzinfo=UTC),
+        )
+
+        self.assertEqual([hazard["id"] for hazard in result], ["flood-1"])
+
     def test_reversed_time_range_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "time_from"):
             filter_hazards(
@@ -47,6 +57,17 @@ class HazardFilterTests(unittest.TestCase):
         invalid = [{**HAZARDS[0], "geometry": {"type": "Point", "coordinates": [181, 0]}}]
 
         with self.assertRaisesRegex(ValueError, "WGS84"):
+            filter_hazards(invalid, bbox="-180,-90,180,90")
+
+    def test_short_polygon_ring_is_rejected_during_bbox_filtering(self) -> None:
+        invalid = [
+            {
+                **HAZARDS[0],
+                "geometry": {"type": "Polygon", "coordinates": [[[-95, 29]]]},
+            }
+        ]
+
+        with self.assertRaisesRegex(ValueError, "at least 4"):
             filter_hazards(invalid, bbox="-180,-90,180,90")
 
 

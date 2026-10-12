@@ -160,7 +160,7 @@ class HazardProvider(BaseProvider):
                         )
                     )
                     continue
-                if record.id in seen_ids:
+                if source != "fema" and record.id in seen_ids:
                     issues.append(
                         ValidationIssue(
                             code="HAZARD_DUPLICATE_ID",
@@ -168,17 +168,29 @@ class HazardProvider(BaseProvider):
                             field="id",
                         )
                     )
-                seen_ids.add(record.id)
+                if source != "fema":
+                    seen_ids.add(record.id)
+
+        if not any(issue.code == "FEMA_HAZARD_INVALID" for issue in issues):
+            try:
+                _normalize_fema_rows(self.manifest, fema_rows)
+            except Exception as exc:
+                issues.append(
+                    ValidationIssue(
+                        code="FEMA_HAZARD_INVALID",
+                        message=f"invalid FEMA disaster aggregation: {exc}",
+                    )
+                )
 
         return ValidationResult(issues=issues)
 
     def normalize(self, raw_data: dict[str, Any]) -> list[NormalizedHazardRecord]:
-        records: list[NormalizedHazardRecord] = []
-        for source in ("noaa", "fema", "gdacs"):
-            records.extend(
-                _normalize_row(self.manifest, source, row)
-                for row in raw_data[source]
-            )
+        records = [
+            _normalize_row(self.manifest, source, row)
+            for source in ("noaa", "gdacs")
+            for row in raw_data[source]
+        ]
+        records.extend(_normalize_fema_rows(self.manifest, raw_data["fema"]))
         self.normalized_records = sorted(records, key=lambda item: (item.start_at, item.id))
         return self.normalized_records
 
@@ -255,6 +267,62 @@ def _normalize_fema(
             },
         },
     )
+
+
+def _normalize_fema_rows(
+    manifest: DataPackManifest,
+    rows: list[dict[str, Any]],
+) -> list[NormalizedHazardRecord]:
+    grouped: dict[str, list[NormalizedHazardRecord]] = {}
+    for row in rows:
+        record = _normalize_fema(manifest, row)
+        grouped.setdefault(record.source_event_id, []).append(record)
+    return [_merge_fema_records(records) for records in grouped.values()]
+
+
+def _merge_fema_records(records: list[NormalizedHazardRecord]) -> NormalizedHazardRecord:
+    first = records[0]
+    hazard_types = {record.type for record in records}
+    if len(hazard_types) != 1:
+        raise ValueError(f"FEMA disaster {first.source_event_id} has inconsistent incident types")
+
+    areas: dict[tuple[str, str, float, float], list[float]] = {}
+    for record in records:
+        properties = record.geometry.get("properties", {})
+        state = str(properties.get("state", "")).strip()
+        designated_area = str(properties.get("designated_area", "")).strip()
+        lon, lat = record.geometry["coordinates"]
+        areas[(state, designated_area, float(lon), float(lat))] = [float(lon), float(lat)]
+
+    ordered_areas = sorted(areas)
+    starts = [record.start_at for record in records]
+    ends = [record.end_at for record in records]
+    merged_end = None if any(end is None for end in ends) else max(end for end in ends if end)
+
+    if len(ordered_areas) == 1:
+        geometry = dict(first.geometry)
+        geometry_method = "designated-area-centroid"
+    else:
+        geometry = {
+            "type": "MultiPoint",
+            "coordinates": [areas[key] for key in ordered_areas],
+            "properties": {
+                "states": sorted({key[0] for key in ordered_areas}),
+                "designated_areas": [key[1] for key in ordered_areas],
+            },
+        }
+        geometry_method = "designated-area-centroids"
+
+    payload = first.model_dump()
+    payload.update(
+        {
+            "start_at": min(starts),
+            "end_at": merged_end,
+            "geometry_method": geometry_method,
+            "geometry": geometry,
+        }
+    )
+    return NormalizedHazardRecord.model_validate(payload)
 
 
 def _normalize_gdacs(
@@ -364,27 +432,57 @@ def _iter_geojson_positions(geometry: dict[str, Any]) -> Iterator[tuple[float, f
         coordinates = geometry.get("coordinates")
         if not isinstance(coordinates, list) or len(coordinates) < 2:
             raise ValueError("Point geometry must contain a longitude/latitude position")
-        yield float(coordinates[0]), float(coordinates[1])
+        yield _parse_position(coordinates)
         return
-    if geometry_type in {"LineString", "MultiPoint"}:
-        yield from _iter_coordinate_pairs(geometry.get("coordinates"))
+    if geometry_type == "LineString":
+        yield from _iter_coordinate_pairs(
+            geometry.get("coordinates"), minimum=2, label="LineString"
+        )
+        return
+    if geometry_type == "MultiPoint":
+        yield from _iter_coordinate_pairs(
+            geometry.get("coordinates"), minimum=1, label="MultiPoint"
+        )
         return
     if geometry_type == "Polygon":
-        for ring in _coordinate_groups(geometry.get("coordinates")):
-            yield from _iter_coordinate_pairs(ring)
+        rings = _coordinate_groups(geometry.get("coordinates"), "Polygon")
+        if not rings:
+            raise ValueError("Polygon must contain at least one linear ring")
+        for ring in rings:
+            yield from _iter_coordinate_pairs(
+                ring,
+                minimum=4,
+                label="Polygon linear ring",
+                closed=True,
+            )
         return
-    if geometry_type in {"MultiLineString", "MultiPolygon"}:
-        for group in _coordinate_groups(geometry.get("coordinates")):
-            if geometry_type == "MultiLineString":
-                yield from _iter_coordinate_pairs(group)
-            else:
-                for ring in _coordinate_groups(group):
-                    yield from _iter_coordinate_pairs(ring)
+    if geometry_type == "MultiLineString":
+        lines = _coordinate_groups(geometry.get("coordinates"), "MultiLineString")
+        if not lines:
+            raise ValueError("MultiLineString must contain at least one line")
+        for line in lines:
+            yield from _iter_coordinate_pairs(line, minimum=2, label="MultiLineString line")
+        return
+    if geometry_type == "MultiPolygon":
+        polygons = _coordinate_groups(geometry.get("coordinates"), "MultiPolygon")
+        if not polygons:
+            raise ValueError("MultiPolygon must contain at least one polygon")
+        for polygon in polygons:
+            rings = _coordinate_groups(polygon, "MultiPolygon polygon")
+            if not rings:
+                raise ValueError("MultiPolygon polygons must contain at least one linear ring")
+            for ring in rings:
+                yield from _iter_coordinate_pairs(
+                    ring,
+                    minimum=4,
+                    label="MultiPolygon linear ring",
+                    closed=True,
+                )
         return
     if geometry_type == "GeometryCollection":
         geometries = geometry.get("geometries")
-        if not isinstance(geometries, list):
-            raise ValueError("GeometryCollection geometries must be a list")
+        if not isinstance(geometries, list) or not geometries:
+            raise ValueError("GeometryCollection must contain at least one geometry")
         for child in geometries:
             if not isinstance(child, dict):
                 raise ValueError("GeometryCollection children must be GeoJSON objects")
@@ -393,17 +491,35 @@ def _iter_geojson_positions(geometry: dict[str, Any]) -> Iterator[tuple[float, f
     raise ValueError(f"unsupported geometry type: {geometry_type}")
 
 
-def _coordinate_groups(value: Any) -> list[Any]:
+def _coordinate_groups(value: Any, label: str) -> list[Any]:
     if not isinstance(value, list):
-        raise ValueError("geometry coordinates must be a list")
+        raise ValueError(f"{label} coordinates must be a list")
     return value
 
 
-def _iter_coordinate_pairs(value: Any) -> Iterator[tuple[float, float]]:
-    for position in _coordinate_groups(value):
-        if not isinstance(position, list) or len(position) < 2:
-            raise ValueError("geometry contains an invalid position")
-        yield float(position[0]), float(position[1])
+def _iter_coordinate_pairs(
+    value: Any,
+    *,
+    minimum: int,
+    label: str,
+    closed: bool = False,
+) -> Iterator[tuple[float, float]]:
+    coordinates = _coordinate_groups(value, label)
+    if len(coordinates) < minimum:
+        raise ValueError(f"{label} must contain at least {minimum} positions")
+    parsed = [_parse_position(position) for position in coordinates]
+    if closed and parsed[0] != parsed[-1]:
+        raise ValueError(f"{label} must be closed")
+    yield from parsed
+
+
+def _parse_position(position: Any) -> tuple[float, float]:
+    if not isinstance(position, list) or len(position) < 2:
+        raise ValueError("geometry contains an invalid position")
+    try:
+        return float(position[0]), float(position[1])
+    except (TypeError, ValueError) as exc:
+        raise ValueError("geometry positions must contain numeric coordinates") from exc
 
 
 def _validate_position(lon: float, lat: float) -> None:

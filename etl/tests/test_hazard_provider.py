@@ -79,11 +79,77 @@ class HazardProviderTests(unittest.TestCase):
         provider = HazardProvider(MANIFEST)
         raw_data = provider.extract()
         raw_data["gdacs"][0]["geometry"]["coordinates"][0][0][0] = 181
+        raw_data["gdacs"][0]["geometry"]["coordinates"][0][-1][0] = 181
 
         result = provider.validate(raw_data)
 
         self.assertFalse(result.ok)
         self.assertIn("WGS84", result.issues[0].message)
+
+    def test_fema_territories_are_aggregated_by_disaster_number(self) -> None:
+        provider = HazardProvider(MANIFEST)
+        raw_data = provider.extract()
+        second_area = dict(raw_data["fema"][0])
+        second_area.update(
+            {
+                "designated_area": "Fort Bend County",
+                "latitude": "29.5274",
+                "longitude": "-95.7700",
+            }
+        )
+        raw_data["fema"].append(second_area)
+
+        validation = provider.validate(raw_data)
+        records = provider.normalize(raw_data)
+        fema = next(record for record in records if record.source == "fema")
+
+        self.assertTrue(validation.ok)
+        self.assertEqual(len(records), 3)
+        self.assertEqual(fema.id, "dev-mini:fema:DR-4700-TX")
+        self.assertEqual(fema.geometry["type"], "MultiPoint")
+        self.assertEqual(
+            fema.geometry["properties"]["designated_areas"],
+            ["Fort Bend County", "Harris County"],
+        )
+
+    def test_short_polygon_ring_is_rejected(self) -> None:
+        provider = HazardProvider(MANIFEST)
+        raw_data = provider.extract()
+        raw_data["gdacs"][0]["geometry"] = {
+            "type": "Polygon",
+            "coordinates": [[[-95, 29]]],
+        }
+
+        result = provider.validate(raw_data)
+
+        self.assertFalse(result.ok)
+        self.assertIn("at least 4", result.issues[0].message)
+
+    def test_open_polygon_ring_is_rejected(self) -> None:
+        provider = HazardProvider(MANIFEST)
+        raw_data = provider.extract()
+        raw_data["gdacs"][0]["geometry"] = {
+            "type": "Polygon",
+            "coordinates": [[[-95, 29], [-94, 29], [-94, 30], [-95, 30]]],
+        }
+
+        result = provider.validate(raw_data)
+
+        self.assertFalse(result.ok)
+        self.assertIn("must be closed", result.issues[0].message)
+
+    def test_short_linestring_is_rejected(self) -> None:
+        provider = HazardProvider(MANIFEST)
+        raw_data = provider.extract()
+        raw_data["gdacs"][0]["geometry"] = {
+            "type": "LineString",
+            "coordinates": [[-95, 29]],
+        }
+
+        result = provider.validate(raw_data)
+
+        self.assertFalse(result.ok)
+        self.assertIn("at least 2", result.issues[0].message)
 
 
 if __name__ == "__main__":
