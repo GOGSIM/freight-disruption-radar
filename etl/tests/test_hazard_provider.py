@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from etl.providers.hazards import HazardProvider, build_hazard_list
-
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "data" / "sample" / "dev-mini" / "manifest.yaml"
@@ -65,6 +64,26 @@ class HazardProviderTests(unittest.TestCase):
 
             self.assertFalse(result.validation.ok)
             self.assertEqual(result.load.skipped_count, 0)
+
+    def test_invalid_event_interval_stops_before_load(self) -> None:
+        provider = HazardProvider(MANIFEST)
+        raw_data = provider.extract()
+        raw_data["noaa"][0]["end_at"] = "2026-09-14T00:00:00Z"
+
+        result = provider.validate(raw_data)
+
+        self.assertFalse(result.ok)
+        self.assertIn("end_at must be later", result.issues[0].message)
+
+    def test_invalid_gdacs_geometry_stops_before_load(self) -> None:
+        provider = HazardProvider(MANIFEST)
+        raw_data = provider.extract()
+        raw_data["gdacs"][0]["geometry"]["coordinates"][0][0][0] = 181
+
+        result = provider.validate(raw_data)
+
+        self.assertFalse(result.ok)
+        self.assertIn("WGS84", result.issues[0].message)
 
 
 if __name__ == "__main__":

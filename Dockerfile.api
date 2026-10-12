@@ -16,6 +16,7 @@ RUN pip install --no-cache-dir \
     "psycopg[binary]>=3.2" \
     "pydantic>=2.13" \
     "pybind11>=3.0" \
+    "numpy>=2.0" \
     "sqlalchemy>=2.0" \
     "PyYAML>=6.0" \
     "uvicorn[standard]>=0.35"
@@ -23,7 +24,7 @@ RUN pip install --no-cache-dir \
 COPY backend ./backend
 COPY contracts ./contracts
 COPY cpp-router ./cpp-router
-COPY data/sample/dev-mini ./data/sample/dev-mini
+COPY data/sample ./data/sample
 COPY etl ./etl
 COPY migrations ./migrations
 COPY alembic.ini ./alembic.ini

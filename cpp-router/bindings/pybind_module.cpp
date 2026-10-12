@@ -38,37 +38,7 @@ const char* route_status_name(freight_router::RouteStatus status) {
     return "unreachable";
 }
 
-py::dict shortest_path_from_snapshot(
-    const std::string& data_pack_id,
-    const std::string& graph_version,
-    std::int64_t network_release_id,
-    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& node_ids,
-    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lat,
-    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lon,
-    const py::array_t<freight_router::EdgeId, py::array::c_style | py::array::forcecast>& edge_ids,
-    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_from,
-    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_to,
-    const py::array_t<double, py::array::c_style | py::array::forcecast>& edge_distance,
-    const py::array_t<float, py::array::c_style | py::array::forcecast>& edge_base_risk,
-    freight_router::NodeId source,
-    freight_router::NodeId target
-) {
-    const freight_router::GraphSnapshot snapshot{
-        data_pack_id,
-        graph_version,
-        network_release_id,
-        as_span(node_ids),
-        as_span(node_lat),
-        as_span(node_lon),
-        as_span(edge_ids),
-        as_span(edge_from),
-        as_span(edge_to),
-        as_span(edge_distance),
-        as_span(edge_base_risk),
-    };
-    const freight_router::Graph graph = freight_router::build_graph(snapshot);
-    const freight_router::RouteResult route =
-        freight_router::dijkstra_shortest_path(graph, source, target);
+py::dict route_to_dict(const freight_router::RouteResult& route) {
     const char* status = route_status_name(route.status);
     if (!route.found()) {
         return py::dict(
@@ -84,6 +54,106 @@ py::dict shortest_path_from_snapshot(
         "edges"_a = route.edges,
         "distance_m"_a = *route.distance_m
     );
+}
+
+freight_router::Graph graph_from_snapshot_arrays(
+    const std::string& data_pack_id,
+    const std::string& graph_version,
+    std::int64_t network_release_id,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& node_ids,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lat,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lon,
+    const py::array_t<freight_router::EdgeId, py::array::c_style | py::array::forcecast>& edge_ids,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_from,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_to,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& edge_distance,
+    const py::array_t<float, py::array::c_style | py::array::forcecast>& edge_base_risk
+) {
+    const freight_router::GraphSnapshot snapshot{
+        data_pack_id,
+        graph_version,
+        network_release_id,
+        as_span(node_ids),
+        as_span(node_lat),
+        as_span(node_lon),
+        as_span(edge_ids),
+        as_span(edge_from),
+        as_span(edge_to),
+        as_span(edge_distance),
+        as_span(edge_base_risk),
+    };
+    return freight_router::build_graph(snapshot);
+}
+
+class RouterGraph {
+public:
+    RouterGraph(
+        const std::string& data_pack_id,
+        const std::string& graph_version,
+        std::int64_t network_release_id,
+        const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& node_ids,
+        const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lat,
+        const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lon,
+        const py::array_t<freight_router::EdgeId, py::array::c_style | py::array::forcecast>& edge_ids,
+        const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_from,
+        const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_to,
+        const py::array_t<double, py::array::c_style | py::array::forcecast>& edge_distance,
+        const py::array_t<float, py::array::c_style | py::array::forcecast>& edge_base_risk
+    )
+        : graph_(graph_from_snapshot_arrays(
+              data_pack_id,
+              graph_version,
+              network_release_id,
+              node_ids,
+              node_lat,
+              node_lon,
+              edge_ids,
+              edge_from,
+              edge_to,
+              edge_distance,
+              edge_base_risk
+          )) {}
+
+    [[nodiscard]] py::dict shortest_path(
+        freight_router::NodeId source,
+        freight_router::NodeId target
+    ) const {
+        return route_to_dict(freight_router::dijkstra_shortest_path(graph_, source, target));
+    }
+
+private:
+    freight_router::Graph graph_;
+};
+
+py::dict shortest_path_from_snapshot(
+    const std::string& data_pack_id,
+    const std::string& graph_version,
+    std::int64_t network_release_id,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& node_ids,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lat,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lon,
+    const py::array_t<freight_router::EdgeId, py::array::c_style | py::array::forcecast>& edge_ids,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_from,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_to,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& edge_distance,
+    const py::array_t<float, py::array::c_style | py::array::forcecast>& edge_base_risk,
+    freight_router::NodeId source,
+    freight_router::NodeId target
+) {
+    const RouterGraph graph{
+        data_pack_id,
+        graph_version,
+        network_release_id,
+        node_ids,
+        node_lat,
+        node_lon,
+        edge_ids,
+        edge_from,
+        edge_to,
+        edge_distance,
+        edge_base_risk,
+    };
+    return graph.shortest_path(source, target);
 }
 
 }
@@ -107,6 +177,34 @@ PYBIND11_MODULE(freight_router_py, module) {
         .value("invalid_coordinate", freight_router::GraphLoadErrorCode::invalid_coordinate)
         .value("invalid_edge_distance", freight_router::GraphLoadErrorCode::invalid_edge_distance)
         .value("invalid_edge_risk", freight_router::GraphLoadErrorCode::invalid_edge_risk);
+    py::class_<RouterGraph>(module, "RouterGraph")
+        .def(
+            py::init<
+                const std::string&,
+                const std::string&,
+                std::int64_t,
+                const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>&,
+                const py::array_t<double, py::array::c_style | py::array::forcecast>&,
+                const py::array_t<double, py::array::c_style | py::array::forcecast>&,
+                const py::array_t<freight_router::EdgeId, py::array::c_style | py::array::forcecast>&,
+                const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>&,
+                const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>&,
+                const py::array_t<double, py::array::c_style | py::array::forcecast>&,
+                const py::array_t<float, py::array::c_style | py::array::forcecast>&
+            >(),
+            "data_pack_id"_a,
+            "graph_version"_a,
+            "network_release_id"_a,
+            "node_ids"_a,
+            "node_lat"_a,
+            "node_lon"_a,
+            "edge_ids"_a,
+            "edge_from"_a,
+            "edge_to"_a,
+            "edge_distance"_a,
+            "edge_base_risk"_a
+        )
+        .def("shortest_path", &RouterGraph::shortest_path, "source"_a, "target"_a);
     module.def(
         "shortest_path_from_snapshot",
         &shortest_path_from_snapshot,

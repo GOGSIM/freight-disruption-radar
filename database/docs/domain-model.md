@@ -128,8 +128,9 @@
 
 Обычный UNIQUE с nullable sha256 не защищает synthetic от повторов, поэтому ключи
 разделены. synthetic_key включает pack name/version и source id/upstream version.
-Его компоненты задаются loader структурно; сериализация JSON-массива строк избегает
-коллизий разделителей. Изменение содержимого fixture требует повышения pack version.
+Формат совпадает с `etl.providers.faf.synthetic_release_key`: `[pack_name, str(pack_version), pack_type, [[source_id, upstream_version], ...]]`.
+Пары источников идут в порядке manifest.sources, без сортировки. Сериализация —
+`json.dumps(..., separators=(",", ":"))` (без пробелов, с default ensure_ascii=True). Изменение содержимого fixture требует повышения pack version.
 Ключ версии не является checksum и не доказывает идентичность произвольных файлов.
 При неизменном ключе, но других metadata loader сообщает version conflict, не
 переписывает существующий релиз. Обнаружение произвольной правки содержимого при
@@ -140,7 +141,7 @@
 - source_id: FK на data_sources.code = synthetic (создать/найти источник явно).
 - provenance_kind: synthetic.
 - upstream_version: local-v1.
-- synthetic_key: ["dev-mini","1","synthetic","local-v1"] (текстовая каноническая JSON-запись).
+- synthetic_key: ["dev-mini","1","synthetic",[["synthetic","local-v1"]]] (текстовая каноническая JSON-запись).
 - retrieved_at, source_url, sha256, file_size: NULL.
 - spatial_scope и temporal_scope: bootstrap-only.
 - schema_version: dev-mini-loader-v1 — предложенная явная константа seed adapter,

@@ -1,0 +1,234 @@
+{
+  "type": "FeatureCollection",
+  "graph_version": "dev-mini-v1",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "101"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.4,
+            29.75
+          ],
+          [
+            -95.38,
+            29.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "102"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.38,
+            29.75
+          ],
+          [
+            -95.4,
+            29.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "103"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.38,
+            29.75
+          ],
+          [
+            -95.36,
+            29.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "104"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.36,
+            29.75
+          ],
+          [
+            -95.38,
+            29.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "105"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.36,
+            29.75
+          ],
+          [
+            -95.34,
+            29.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "106"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.34,
+            29.75
+          ],
+          [
+            -95.36,
+            29.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "107"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.4,
+            29.75
+          ],
+          [
+            -95.38,
+            29.77
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "108"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.38,
+            29.77
+          ],
+          [
+            -95.4,
+            29.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "109"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.38,
+            29.77
+          ],
+          [
+            -95.36,
+            29.77
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "110"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.36,
+            29.77
+          ],
+          [
+            -95.38,
+            29.77
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "111"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.36,
+            29.77
+          ],
+          [
+            -95.34,
+            29.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "112"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -95.34,
+            29.75
+          ],
+          [
+            -95.36,
+            29.77
+          ]
+        ]
+      }
+    }
+  ]
+}

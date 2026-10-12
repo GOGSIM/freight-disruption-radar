@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
 from backend.app.schemas import HazardListItem
-
 
 BBox = tuple[float, float, float, float]
 
@@ -20,20 +21,30 @@ def filter_hazards(
     time_to: datetime | None = None,
 ) -> list[dict[str, Any]]:
     parsed_bbox = parse_bbox(bbox) if bbox else None
-    normalized_type = hazard_type.lower() if hazard_type else None
+    normalized_type = hazard_type.strip().lower() if hazard_type and hazard_type.strip() else None
+    lower = _coerce_datetime(time_from)
+    upper = _coerce_datetime(time_to)
+    if lower is not None and upper is not None and lower > upper:
+        raise ValueError("time_from must be earlier than or equal to time_to")
     return [
         hazard
         for hazard in hazards
         if _matches_type(hazard, normalized_type)
-        and _matches_time(hazard, time_from, time_to)
+        and _matches_time(hazard, lower, upper)
         and _matches_bbox(hazard, parsed_bbox)
     ]
 
 
 def parse_bbox(value: str) -> BBox:
-    parts = [float(part.strip()) for part in value.split(",")]
-    if len(parts) != 4:
+    raw_parts = value.split(",")
+    if len(raw_parts) != 4:
         raise ValueError("bbox must contain min_lon,min_lat,max_lon,max_lat")
+    try:
+        parts = [float(part.strip()) for part in raw_parts]
+    except ValueError as exc:
+        raise ValueError("bbox coordinates must be numbers") from exc
+    if not all(math.isfinite(part) for part in parts):
+        raise ValueError("bbox coordinates must be finite")
     min_lon, min_lat, max_lon, max_lat = parts
     if min_lon > max_lon or min_lat > max_lat:
         raise ValueError("bbox minimums must be <= maximums")
@@ -66,8 +77,8 @@ def _matches_time(
         return True
     start_at = _coerce_datetime(hazard["start_at"])
     end_at = _coerce_datetime(hazard.get("end_at")) or start_at
-    lower = _coerce_datetime(time_from) or datetime.min.replace(tzinfo=UTC)
-    upper = _coerce_datetime(time_to) or datetime.max.replace(tzinfo=UTC)
+    lower = time_from or datetime.min.replace(tzinfo=UTC)
+    upper = time_to or datetime.max.replace(tzinfo=UTC)
     return start_at <= upper and end_at >= lower
 
 
@@ -97,15 +108,23 @@ def _geojson_bbox(geometry: dict[str, Any]) -> BBox:
     coordinates = list(_iter_positions(geometry))
     if not coordinates:
         raise ValueError("hazard geometry has no coordinates")
+    for lon, lat in coordinates:
+        if not (math.isfinite(lon) and math.isfinite(lat)):
+            raise ValueError("hazard geometry coordinates must be finite")
+        if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+            raise ValueError("hazard geometry coordinates must use WGS84 longitude/latitude")
     lons = [lon for lon, _lat in coordinates]
     lats = [lat for _lon, lat in coordinates]
     return (min(lons), min(lats), max(lons), max(lats))
 
 
-def _iter_positions(geometry: dict[str, Any]):
+def _iter_positions(geometry: dict[str, Any]) -> Iterator[tuple[float, float]]:
     geometry_type = geometry.get("type")
     if geometry_type == "Point":
-        lon, lat = geometry["coordinates"]
+        coordinates = geometry.get("coordinates")
+        if not isinstance(coordinates, list) or len(coordinates) < 2:
+            raise ValueError("Point geometry must contain a longitude/latitude position")
+        lon, lat = coordinates[:2]
         yield float(lon), float(lat)
         return
     if geometry_type in {"LineString", "MultiPoint"}:
@@ -120,12 +139,22 @@ def _iter_positions(geometry: dict[str, Any]):
             for ring in polygon:
                 yield from _iter_coordinate_pairs(ring)
         return
+    if geometry_type == "MultiLineString":
+        for line in geometry["coordinates"]:
+            yield from _iter_coordinate_pairs(line)
+        return
+    if geometry_type == "GeometryCollection":
+        for child in geometry.get("geometries", []):
+            yield from _iter_positions(child)
+        return
     raise ValueError(f"unsupported hazard geometry type: {geometry_type}")
 
 
-def _iter_coordinate_pairs(coordinates: list[Any]):
-    for lon, lat, *_rest in coordinates:
-        yield float(lon), float(lat)
+def _iter_coordinate_pairs(coordinates: list[Any]) -> Iterator[tuple[float, float]]:
+    for position in coordinates:
+        if not isinstance(position, list) or len(position) < 2:
+            raise ValueError("hazard geometry contains an invalid position")
+        yield float(position[0]), float(position[1])
 
 
 def _bbox_intersects(left: BBox, right: BBox) -> bool:

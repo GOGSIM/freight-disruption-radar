@@ -1,0 +1,14 @@
+name: osm-houston-downtown
+version: 1
+network_release_id: 2026101201
+type: real
+graph_version: osm-houston-downtown-20261012
+spatial_scope: "Downtown Houston bbox 29.748,-95.377,29.758,-95.365"
+temporal_scope: "OSM snapshot 2026-10-12T07:58:33Z"
+sources:
+  - id: openstreetmap-overpass
+    upstream_version: "2026-10-12T07:58:33Z"
+    url: "https://overpass-api.de/api/interpreter"
+    sha256: 8701678c76b438f221062329c75c2c89f8ab85a692428da76e85994fe0c07db5
+    file_size: 112967
+notes: "Real OpenStreetMap road topology; ODbL attribution is documented in README.md."

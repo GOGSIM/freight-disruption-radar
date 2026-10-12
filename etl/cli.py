@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 from etl.manifest import load_manifest
 from etl.providers.faf import FafJsonStore, FafProvider, build_eda_summary, build_freight_summary
@@ -42,6 +43,13 @@ def build_parser() -> argparse.ArgumentParser:
     road_graph.add_argument("--nodes", help="Path to road_nodes.csv; defaults beside the manifest")
     road_graph.add_argument("--edges", help="Path to road_edges.csv; defaults beside the manifest")
     road_graph.add_argument("--snapshot-json", help="Optional path for a GraphSnapshot JSON export")
+    road_graph.add_argument(
+        "--database-url",
+        help=(
+            "Optional PostgreSQL URL; when set, replace this snapshot in "
+            "core.road_nodes/road_edges"
+        ),
+    )
     hazards = ingest_subparsers.add_parser(
         "hazards",
         help="Normalize NOAA/FEMA/GDACS hazard feeds",
@@ -92,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
             manifest_path=args.manifest,
             nodes_path=args.nodes,
             edges_path=args.edges,
+            database_url=args.database_url,
         )
         result = provider.run()
         if not result.validation.ok:
@@ -136,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _write_json(path: str | None, payload: dict) -> None:
+def _write_json(path: str | None, payload: Any) -> None:
     if path is None:
         return
     target = Path(path)
