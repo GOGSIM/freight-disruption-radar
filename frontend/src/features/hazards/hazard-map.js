@@ -102,7 +102,13 @@ export function makeHazardLoaders(config, fetcher = fetch) {
   }
   if (config.mode === "preview") return {
     hazards: (signal) => json("./hazards.json", signal),
-    detail: async (id, signal) => validateDetail(await json("./hazard-detail.json", signal), id),
+    detail: async (id, signal) => {
+      const demo = await json("./demo-state.json", signal);
+      if (!Array.isArray(demo?.hazards)) throw new Error("Invalid hazard detail fixture");
+      const detail = demo.hazards.find((event) => event?.id === id);
+      if (!detail) throw new Error(`Hazard detail fixture not found for ${id}`);
+      return validateDetail(detail, id);
+    },
     freight: async (signal) => {
       const [zones, flows] = await Promise.all([json("./freight-zones.geojson", signal), json("./freight-flows-preview.json", signal)]);
       return freightCollection(zones, flows);

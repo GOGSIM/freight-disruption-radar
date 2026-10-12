@@ -5,10 +5,11 @@ from __future__ import annotations
 import csv
 from datetime import UTC, datetime
 import json
+from math import isfinite
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from etl.manifest import DataPackManifest, load_manifest
 from etl.providers.base import BaseProvider, LoadResult, ValidationIssue, ValidationResult
@@ -72,6 +73,18 @@ class NormalizedHazardRecord(BaseModel):
         if value.tzinfo is None:
             return value.replace(tzinfo=UTC)
         return value.astimezone(UTC)
+
+    @field_validator("geometry")
+    @classmethod
+    def require_valid_geojson_geometry(cls, value: dict[str, Any]) -> dict[str, Any]:
+        _validate_geojson_geometry(value)
+        return value
+
+    @model_validator(mode="after")
+    def require_ordered_period(self) -> Self:
+        if self.end_at is not None and self.end_at < self.start_at:
+            raise ValueError("end_at must be greater than or equal to start_at")
+        return self
 
     def as_list_item(self) -> dict[str, Any]:
         return self.model_dump(
@@ -300,6 +313,66 @@ def _parse_datetime(value: Any) -> datetime:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
+
+
+def _validate_geojson_geometry(geometry: dict[str, Any]) -> None:
+    geometry_type = geometry.get("type")
+    coordinates = geometry.get("coordinates")
+
+    if geometry_type == "Point":
+        _validate_position(coordinates)
+    elif geometry_type == "LineString":
+        _validate_line(coordinates)
+    elif geometry_type == "Polygon":
+        _validate_polygon(coordinates)
+    elif geometry_type == "MultiPolygon":
+        if not isinstance(coordinates, list) or not coordinates:
+            raise ValueError("MultiPolygon coordinates must contain at least one polygon")
+        for polygon in coordinates:
+            _validate_polygon(polygon)
+    else:
+        raise ValueError(
+            "geometry type must be Point, LineString, Polygon, or MultiPolygon"
+        )
+
+
+def _validate_position(position: Any) -> None:
+    if not isinstance(position, list) or len(position) != 2:
+        raise ValueError("GeoJSON position must contain exactly longitude and latitude")
+
+    longitude, latitude = position
+    if any(
+        isinstance(coordinate, bool)
+        or not isinstance(coordinate, (int, float))
+        or not isfinite(coordinate)
+        for coordinate in position
+    ):
+        raise ValueError("GeoJSON coordinates must be finite numbers")
+    if not -180 <= longitude <= 180:
+        raise ValueError("GeoJSON longitude must be between -180 and 180")
+    if not -90 <= latitude <= 90:
+        raise ValueError("GeoJSON latitude must be between -90 and 90")
+
+
+def _validate_line(coordinates: Any, *, ring: bool = False) -> None:
+    minimum_positions = 4 if ring else 2
+    if not isinstance(coordinates, list) or len(coordinates) < minimum_positions:
+        geometry_name = "polygon ring" if ring else "LineString"
+        raise ValueError(
+            f"{geometry_name} must contain at least {minimum_positions} positions"
+        )
+
+    for position in coordinates:
+        _validate_position(position)
+    if ring and coordinates[0] != coordinates[-1]:
+        raise ValueError("polygon rings must be closed")
+
+
+def _validate_polygon(coordinates: Any) -> None:
+    if not isinstance(coordinates, list) or not coordinates:
+        raise ValueError("Polygon coordinates must contain at least one ring")
+    for ring in coordinates:
+        _validate_line(ring, ring=True)
 
 
 def _bbox_polygon(min_lon: float, min_lat: float, max_lon: float, max_lat: float) -> dict[str, Any]:

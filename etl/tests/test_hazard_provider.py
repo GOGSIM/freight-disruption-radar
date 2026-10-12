@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from math import inf, nan
 from pathlib import Path
 import tempfile
 import unittest
@@ -65,6 +66,149 @@ class HazardProviderTests(unittest.TestCase):
 
             self.assertFalse(result.validation.ok)
             self.assertEqual(result.load.skipped_count, 0)
+
+    def test_validation_rejects_end_before_start(self) -> None:
+        provider = HazardProvider(MANIFEST)
+        raw_data = provider.extract()
+        raw_data["noaa"][0]["end_at"] = "2026-09-15T11:59:59Z"
+
+        result = provider.validate(raw_data)
+
+        self.assertFalse(result.ok)
+        self.assertEqual(result.issues[0].code, "NOAA_HAZARD_INVALID")
+        self.assertIn(
+            "end_at must be greater than or equal to start_at",
+            result.issues[0].message,
+        )
+
+    def test_validation_accepts_equal_start_and_end(self) -> None:
+        provider = HazardProvider(MANIFEST)
+        raw_data = provider.extract()
+        raw_data["noaa"][0]["end_at"] = raw_data["noaa"][0]["start_at"]
+
+        result = provider.validate(raw_data)
+
+        self.assertTrue(result.ok)
+
+    def test_validation_rejects_source_coordinates_outside_wgs84(self) -> None:
+        cases = (
+            ("noaa", "min_lon", "-180.1", "NOAA_HAZARD_INVALID"),
+            ("noaa", "max_lat", "90.1", "NOAA_HAZARD_INVALID"),
+            ("fema", "longitude", "180.1", "FEMA_HAZARD_INVALID"),
+            ("fema", "latitude", "-90.1", "FEMA_HAZARD_INVALID"),
+        )
+
+        for source, field, value, expected_code in cases:
+            with self.subTest(source=source, field=field):
+                provider = HazardProvider(MANIFEST)
+                raw_data = provider.extract()
+                raw_data[source][0][field] = value
+
+                result = provider.validate(raw_data)
+
+                self.assertFalse(result.ok)
+                self.assertEqual(result.issues[0].code, expected_code)
+
+    def test_validation_rejects_invalid_hazard_geometry(self) -> None:
+        invalid_geometries = {
+            "unsupported type": {
+                "type": "GeometryCollection",
+                "geometries": [],
+            },
+            "malformed point": {
+                "type": "Point",
+                "coordinates": [-95.4],
+            },
+            "short line": {
+                "type": "LineString",
+                "coordinates": [[-95.4, 29.7]],
+            },
+            "non-finite coordinate": {
+                "type": "Point",
+                "coordinates": [nan, 29.7],
+            },
+            "infinite coordinate": {
+                "type": "Point",
+                "coordinates": [-95.4, inf],
+            },
+            "longitude outside WGS84": {
+                "type": "Point",
+                "coordinates": [180.1, 29.7],
+            },
+            "latitude outside WGS84": {
+                "type": "Point",
+                "coordinates": [-95.4, -90.1],
+            },
+            "unclosed polygon ring": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [-95.5, 29.6],
+                        [-95.2, 29.6],
+                        [-95.2, 29.9],
+                        [-95.5, 29.9],
+                    ]
+                ],
+            },
+            "empty multipolygon": {
+                "type": "MultiPolygon",
+                "coordinates": [],
+            },
+        }
+
+        for case, geometry in invalid_geometries.items():
+            with self.subTest(case=case):
+                provider = HazardProvider(MANIFEST)
+                raw_data = provider.extract()
+                raw_data["gdacs"][0]["geometry"] = geometry
+
+                result = provider.validate(raw_data)
+
+                self.assertFalse(result.ok)
+                self.assertEqual(result.issues[0].code, "GDACS_HAZARD_INVALID")
+
+    def test_validation_accepts_supported_hazard_geometries(self) -> None:
+        supported_geometries = [
+            {"type": "Point", "coordinates": [-95.4, 29.7]},
+            {
+                "type": "LineString",
+                "coordinates": [[-95.4, 29.7], [-95.3, 29.8]],
+            },
+            {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [-95.5, 29.6],
+                        [-95.2, 29.6],
+                        [-95.2, 29.9],
+                        [-95.5, 29.6],
+                    ]
+                ],
+            },
+            {
+                "type": "MultiPolygon",
+                "coordinates": [
+                    [
+                        [
+                            [-95.5, 29.6],
+                            [-95.2, 29.6],
+                            [-95.2, 29.9],
+                            [-95.5, 29.6],
+                        ]
+                    ]
+                ],
+            },
+        ]
+
+        for geometry in supported_geometries:
+            with self.subTest(geometry_type=geometry["type"]):
+                provider = HazardProvider(MANIFEST)
+                raw_data = provider.extract()
+                raw_data["gdacs"][0]["geometry"] = geometry
+
+                result = provider.validate(raw_data)
+
+                self.assertTrue(result.ok)
 
 
 if __name__ == "__main__":

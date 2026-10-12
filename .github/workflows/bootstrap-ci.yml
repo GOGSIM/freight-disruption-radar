@@ -138,6 +138,11 @@ jobs:
           done
           docker compose logs db
           exit 1
+      - name: Initialize PostGIS extension
+        run: >
+          docker compose exec -T db
+          psql -U freight -d freight -v ON_ERROR_STOP=1
+          -c "create extension if not exists postgis"
       - name: Verify PostGIS extension
         run: >
           docker compose exec -T db

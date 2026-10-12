@@ -545,7 +545,7 @@ for (const [source, target] of [
   ["src/features/map/road-map.js", "road-map.js"],
   ["src/features/hazards/hazard-map.js", "hazard-map.js"],
   ["../contracts/examples/hazards.json", "hazards.json"],
-  ["../contracts/examples/hazard-detail.json", "hazard-detail.json"],
+  ["../contracts/examples/demo-state.json", "demo-state.json"],
   ["../data/sample/dev-mini/freight_zones.geojson", "freight-zones.geojson"],
   ["../contracts/examples/roads-preview.json", "roads-preview.json"],
   ["../contracts/examples/route-comparison.json", "route-comparison.json"],

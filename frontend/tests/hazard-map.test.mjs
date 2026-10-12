@@ -8,6 +8,7 @@ import { collectionBounds } from "../src/features/map/road-map.js";
 const fixture = async (name) => JSON.parse(await readFile(new URL(`../../${name}`, import.meta.url)));
 const events = await fixture("contracts/examples/hazards.json");
 const detail = await fixture("contracts/examples/hazard-detail.json");
+const demoState = await fixture("contracts/examples/demo-state.json");
 const detailEvent = events.find((event) => event.id === detail.id);
 const zones = await fixture("data/sample/dev-mini/freight_zones.geojson");
 const flows = await fixture("contracts/examples/freight-flows-preview.json");
@@ -130,6 +131,20 @@ test("API adapter preserves query scope, encodes IDs and has no preview fallback
   await assert.rejects(makeHazardLoaders({ mode: "api" }).hazards(), /not configured/);
   const offline = makeHazardLoaders({ mode: "api", hazardsUrl: "/hazards" }, async () => ({ ok: false, status: 503 }));
   await assert.rejects(offline.hazards(), /503/);
+});
+
+test("preview adapter loads the detail matching every selected hazard", async () => {
+  const calls = [];
+  const loaders = makeHazardLoaders({ mode: "preview" }, async (url) => {
+    calls.push(url);
+    return { ok: true, json: async () => copy(demoState) };
+  });
+  for (const event of events) {
+    const selected = await loaders.detail(event.id);
+    assert.deepEqual(selected, demoState.hazards.find((candidate) => candidate.id === event.id));
+  }
+  assert.deepEqual(calls, events.map(() => "./demo-state.json"));
+  await assert.rejects(loaders.detail("dev-mini:missing:event"), /not found/);
 });
 
 test("card renders external source as text, with explicit confidence and unknown end", () => {
