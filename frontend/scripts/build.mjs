@@ -1,4 +1,4 @@
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -6,6 +6,8 @@ import { routePlannerStops } from "../src/features/routing/route-planner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
+const osmRoute = JSON.parse(await readFile(
+  resolve(root, "../data/sample/osm-houston-downtown/expected-route.json"), "utf8"));
 const routePlannerOptions = routePlannerStops
   .map((stop) => `<option value="${stop.id}">${stop.label}</option>`)
   .join("");
@@ -242,6 +244,7 @@ await writeFile(
         <div>
           <h1>Freight Disruption Radar</h1>
           <p><a href="./analytics.html" style="color:#89d7c6">Open Freight Analytics preview →</a></p>
+          <p><a href="./map.html" style="color:#89d7c6">Open road network & route map →</a></p>
           <p>Live demo connected to the Yandex Serverless Containers API.</p>
         </div>
         <div class="status" id="status">Connecting...</div>
@@ -380,7 +383,11 @@ await writeFile(
           getJson("/routes/compare", {
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
-            body: JSON.stringify({ data_pack: "dev-mini" }),
+            body: JSON.stringify(${jsonForHtml({
+              data_pack: osmRoute.data_pack,
+              origin_node_id: osmRoute.origin_node_id,
+              destination_node_id: osmRoute.destination_node_id,
+            })}),
           }),
         ]);
 
@@ -405,8 +412,9 @@ await writeFile(
 
         document.querySelector("#shortest").textContent =
           formatNumber.format(routes.shortest.distance_m) + " m, risk " + Math.round(routes.shortest.weighted_risk * 100) + "%";
-        document.querySelector("#safest").textContent =
-          formatNumber.format(routes.safest.distance_m) + " m, risk " + Math.round(routes.safest.weighted_risk * 100) + "%";
+        document.querySelector("#safest").textContent = routes.safest.status === "unavailable"
+          ? routes.safest.reason
+          : formatNumber.format(routes.safest.distance_m) + " m, risk " + Math.round(routes.safest.weighted_risk * 100) + "%";
 
         statusEl.textContent = "API online";
       }
@@ -440,6 +448,32 @@ for (const [source, target] of [
   ["src/features/freight/analytics.html", "analytics.html"],
   ["src/features/freight/analytics.js", "analytics.js"],
   ["../contracts/examples/freight-flows-preview.json", "freight-flows-preview.json"],
+  ["src/features/map/map.html", "map.html"],
+  ["src/features/map/map-page.js", "map-page.js"],
+  ["src/features/map/road-map.js", "road-map.js"],
+  ["../contracts/examples/roads-preview.json", "roads-preview.json"],
+  ["../contracts/examples/route-comparison.json", "route-comparison.json"],
+  ["node_modules/maplibre-gl/dist/maplibre-gl.mjs", "maplibre-gl.mjs"],
+  ["node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs", "maplibre-gl-shared.mjs"],
+  ["node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", "maplibre-gl-worker.mjs"],
+  ["node_modules/maplibre-gl/dist/maplibre-gl.css", "maplibre-gl.css"],
+  ["node_modules/maplibre-gl/LICENSE.txt", "maplibre-LICENSE.txt"],
 ]) {
   await copyFile(resolve(root, source), resolve(root, "dist", target));
 }
+
+const mapMode = process.env.VITE_MAP_MODE ?? "api";
+if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
+const mapConfig = { mode: mapMode };
+if (mapMode === "api") {
+  Object.assign(mapConfig, {
+    roadsUrl: process.env.VITE_MAP_ROADS_URL
+      ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(osmRoute.data_pack)}`,
+    routeUrl: process.env.VITE_MAP_ROUTE_URL ?? `${apiUrl}/routes/compare`,
+    request: process.env.VITE_MAP_ROUTE_REQUEST
+      ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
+      : { data_pack: osmRoute.data_pack, origin_node_id: osmRoute.origin_node_id,
+        destination_node_id: osmRoute.destination_node_id },
+  });
+}
+await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");

@@ -7,13 +7,25 @@
 
 namespace freight_router {
 
-struct Route {
-    std::vector<NodeId> nodes;
-    std::vector<EdgeId> edges;
-    double distance_m;
+enum class RouteStatus {
+    ok,
+    invalid_source,
+    invalid_target,
+    unreachable,
 };
 
-[[nodiscard]] std::optional<Route> dijkstra_shortest_path(
+struct RouteResult {
+    RouteStatus status;
+    std::vector<NodeId> nodes;
+    std::vector<EdgeId> edges;
+    std::optional<double> distance_m;
+
+    [[nodiscard]] bool found() const noexcept {
+        return status == RouteStatus::ok;
+    }
+};
+
+[[nodiscard]] RouteResult dijkstra_shortest_path(
     const Graph& graph,
     NodeId source,
     NodeId target

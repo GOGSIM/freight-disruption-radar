@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend.app import settings
-
 
 try:
     from fastapi.testclient import TestClient
@@ -47,10 +47,59 @@ class AppTests(unittest.TestCase):
             "/api/v1/hazards/{hazard_id}",
             "/api/v1/hazards/{hazard_id}/exposure",
             "/api/v1/routes/compare",
+            "/api/v1/roads",
             "/api/v1/risk/prediction",
         }
 
         self.assertTrue(expected_paths.issubset(paths))
+
+    def test_route_compare_uses_week_4_local_graph_adapter(self) -> None:
+        class FakeRouterGraph:
+            def __init__(self, *args):
+                pass
+
+            def shortest_path(self, source: int, target: int) -> dict[str, object]:
+                return {
+                    "status": "ok",
+                    "nodes": [source, 2, 3, target],
+                    "edges": [101, 103, 105],
+                    "distance_m": 3000.0,
+                }
+
+        router = SimpleNamespace(
+            RouterGraph=FakeRouterGraph,
+        )
+        with patch("importlib.import_module", return_value=router):
+            response = self.client.post(
+                "/api/v1/routes/compare",
+                json={"data_pack": "dev-mini", "origin_node_id": "1", "destination_node_id": "6"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["graph_version"], "dev-mini-v1")
+        self.assertEqual(payload["shortest"]["edge_ids"], ["101", "103", "105"])
+        self.assertEqual(payload["shortest"]["distance_m"], 3000.0)
+        self.assertEqual(payload["safest"]["status"], "unavailable")
+
+    def test_unknown_route_data_pack_returns_404_without_fixture_fallback(self) -> None:
+        response = self.client.post(
+            "/api/v1/routes/compare",
+            json={
+                "data_pack": "typo-pack",
+                "origin_node_id": "1",
+                "destination_node_id": "6",
+            },
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_roads_endpoint_returns_string_ids_and_edge_geometry(self) -> None:
+        response = self.client.get("/api/v1/roads", params={"data_pack": "dev-mini"})
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["graph_version"], "dev-mini-v1")
+        self.assertEqual(payload["features"][0]["properties"]["edge_id"], "101")
+        self.assertEqual(payload["features"][0]["geometry"]["type"], "LineString")
 
 
 if __name__ == "__main__":

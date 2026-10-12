@@ -8,10 +8,16 @@ import secrets
 from collections.abc import Callable
 from typing import TypeVar
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Header, HTTPException, Request, status
 
 from backend.app import db
 from backend.app.fixtures import load_example
+from backend.app.routing import (
+    RouterBindingUnavailable,
+    UnknownDataPack,
+    compare_shortest_route,
+    road_feature_collection,
+)
 from backend.app.schemas import (
     DataPackResponse,
     DemoStateRequest,
@@ -22,10 +28,10 @@ from backend.app.schemas import (
     HazardListItem,
     RegionResponse,
     RiskPredictionResponse,
+    RoadFeatureCollection,
     RouteCompareRequest,
     RouteComparisonResponse,
 )
-
 
 router = APIRouter(prefix="/api/v1")
 logger = logging.getLogger(__name__)
@@ -133,11 +139,34 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
 
 
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
-def compare_routes(_: RouteCompareRequest) -> RouteComparisonResponse:
-    row = try_database(lambda: db.route_comparison(_.data_pack))
-    if row is not None:
-        return RouteComparisonResponse.model_validate(row)
-    return RouteComparisonResponse.model_validate(load_example("route-comparison.json"))
+def compare_routes(payload: RouteCompareRequest, request: Request) -> RouteComparisonResponse:
+    try:
+        return compare_shortest_route(payload, registry=request.app.state.router_registry)
+    except RouterBindingUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except UnknownDataPack as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get("/roads", response_model=RoadFeatureCollection)
+def roads(data_pack: str, request: Request) -> RoadFeatureCollection:
+    try:
+        return road_feature_collection(data_pack, registry=request.app.state.router_registry)
+    except UnknownDataPack as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get("/risk/prediction", response_model=RiskPredictionResponse)

@@ -7,6 +7,12 @@
       "graph_version": "dev-mini-v1"
     },
     {
+      "id": "osm-houston-downtown",
+      "name": "OpenStreetMap Houston Downtown",
+      "status": "ready",
+      "graph_version": "osm-houston-downtown-20261012"
+    },
+    {
       "id": "us-gulf",
       "name": "US Gulf",
       "status": "planned",
@@ -58,7 +64,7 @@
   "hazard_exposures": [
     {
       "hazard_id": "haz-1",
-      "affected_edge_ids": [101, 103, 105],
+      "affected_edge_ids": ["101", "103", "105"],
       "affected_edge_count": 3,
       "exposed_tonnage": 150000.0,
       "exposed_value_usd": 240000000.0,
@@ -93,9 +99,10 @@
   },
   "route_comparison": {
     "shortest": {
-      "edge_ids": [101, 103, 105],
+      "status": "ok",
+      "edge_ids": ["101", "103", "105"],
       "distance_m": 3000.0,
-      "weighted_risk": 0.72,
+      "weighted_risk": 0.343333,
       "max_edge_risk": 0.81,
       "geometry": {
         "type": "LineString",
@@ -108,19 +115,13 @@
       }
     },
     "safest": {
-      "edge_ids": [107, 109, 111],
-      "distance_m": 3600.0,
-      "weighted_risk": 0.18,
-      "max_edge_risk": 0.2,
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [-95.4, 29.75],
-          [-95.38, 29.77],
-          [-95.36, 29.77],
-          [-95.34, 29.75]
-        ]
-      }
+      "status": "unavailable",
+      "edge_ids": [],
+      "distance_m": null,
+      "weighted_risk": null,
+      "max_edge_risk": null,
+      "geometry": null,
+      "reason": "risk-aware routing starts in Week 6/7"
     },
     "graph_version": "dev-mini-v1",
     "risk_version": "fixture-risk-v1"
