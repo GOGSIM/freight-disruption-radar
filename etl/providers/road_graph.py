@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import csv
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from etl.manifest import DataPackManifest, load_manifest
 from etl.providers.base import BaseProvider, LoadResult, ValidationIssue, ValidationResult
-
 
 NODE_COLUMNS = {"node_id", "lat", "lon"}
 EDGE_COLUMNS = {"edge_id", "from_node", "to_node", "distance_m", "fixture_risk"}
@@ -29,6 +29,37 @@ class RoadEdgeRecord(BaseModel):
     to_node: int
     distance_m: float = Field(gt=0.0)
     fixture_risk: float = Field(default=0.0, ge=0.0, le=1.0)
+    osm_way_id: int | None = None
+    road_class: str = "unclassified"
+    geometry: list[tuple[float, float]] | None = None
+
+    @field_validator("osm_way_id", mode="before")
+    @classmethod
+    def parse_optional_osm_way_id(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator("geometry", mode="before")
+    @classmethod
+    def parse_geometry(cls, value: object) -> object:
+        if value is None or value == "":
+            return None
+        if isinstance(value, str):
+            return json.loads(value)
+        return value
+
+    @field_validator("geometry")
+    @classmethod
+    def validate_geometry(
+        cls, value: list[tuple[float, float]] | None
+    ) -> list[tuple[float, float]] | None:
+        if value is None:
+            return None
+        if len(value) < 2:
+            raise ValueError("edge geometry must contain at least two positions")
+        for lon, lat in value:
+            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                raise ValueError("edge geometry must use WGS84 longitude/latitude")
+        return value
 
 
 @dataclass(frozen=True)
@@ -101,6 +132,7 @@ class RoadGraphProvider(BaseProvider):
         manifest_path: str | Path,
         nodes_path: str | Path | None = None,
         edges_path: str | Path | None = None,
+        database_url: str | None = None,
     ) -> None:
         super().__init__(name="road_graph")
         self.manifest_path = Path(manifest_path)
@@ -112,6 +144,7 @@ class RoadGraphProvider(BaseProvider):
             Path(edges_path) if edges_path else self.manifest_path.with_name("road_edges.csv")
         )
         self.snapshot: RoadGraphSnapshot | None = None
+        self.database_url = database_url
 
     def extract(self) -> dict[str, list[dict[str, str]]]:
         return {
@@ -194,6 +227,14 @@ class RoadGraphProvider(BaseProvider):
                         field="to_node",
                     )
                 )
+            if self.manifest.type == "real" and edge.geometry is None:
+                issues.append(
+                    ValidationIssue(
+                        code="ROAD_EDGE_MISSING_GEOMETRY",
+                        message=f"real OSM edge {edge.edge_id} has no geometry",
+                        field="geometry",
+                    )
+                )
             edge_ids.add(edge.edge_id)
             edges.append(edge)
 
@@ -227,14 +268,140 @@ class RoadGraphProvider(BaseProvider):
                 self.manifest.graph_version
                 or f"{self.manifest.name}-graph-v{self.manifest.version}"
             ),
-            network_release_id=self.manifest.version,
+            network_release_id=self.manifest.network_release_id or self.manifest.version,
             nodes=nodes,
             edges=edges,
         )
         return self.snapshot
 
     def load(self, normalized_data: RoadGraphSnapshot) -> LoadResult:
+        if self.database_url:
+            return RoadGraphPostgresStore(self.database_url).replace_snapshot(
+                normalized_data, self.manifest
+            )
         return LoadResult(skipped_count=normalized_data.node_count + normalized_data.edge_count)
+
+
+class RoadGraphPostgresStore:
+    """Idempotently load one validated road snapshot into PostGIS."""
+
+    def __init__(self, database_url: str) -> None:
+        self.database_url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+    def replace_snapshot(
+        self, snapshot: RoadGraphSnapshot, manifest: DataPackManifest
+    ) -> LoadResult:
+        try:
+            import psycopg
+            from psycopg.types.json import Json
+        except ModuleNotFoundError as exc:  # pragma: no cover - deployment dependency
+            raise RuntimeError("psycopg is required for --database-url") from exc
+
+        source = manifest.sources[0]
+        proposed_source_id = snapshot.network_release_id * 10
+        with psycopg.connect(self.database_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    insert into meta.data_sources (id, code, name, description)
+                    values (%s, %s, %s, %s)
+                    on conflict (code) do update set
+                        name=excluded.name,
+                        description=excluded.description
+                    returning id
+                    """,
+                    (proposed_source_id, source.id, "OpenStreetMap via Overpass", manifest.notes),
+                )
+                source_id = cur.fetchone()[0]
+                cur.execute(
+                    """
+                    insert into meta.dataset_releases (
+                        id, source_id, provenance_kind, upstream_version, retrieved_at,
+                        source_url, sha256, file_size, spatial_scope, temporal_scope, schema_version
+                    ) values (
+                        %s, %s, 'external', %s, %s::timestamptz, %s,
+                        %s, %s, %s, %s, 'graph-snapshot-v0'
+                    )
+                    on conflict (id) do update set
+                        upstream_version=excluded.upstream_version,
+                        source_url=excluded.source_url,
+                        sha256=excluded.sha256,
+                        file_size=excluded.file_size,
+                        spatial_scope=excluded.spatial_scope,
+                        temporal_scope=excluded.temporal_scope
+                    """,
+                    (
+                        snapshot.network_release_id,
+                        source_id,
+                        source.upstream_version,
+                        source.upstream_version,
+                        source.url,
+                        source.sha256,
+                        source.file_size,
+                        manifest.spatial_scope,
+                        manifest.temporal_scope,
+                    ),
+                )
+                cur.execute(
+                    """
+                    delete from core.zone_connectors
+                    where network_release_id=%s and graph_version=%s
+                    """,
+                    (snapshot.network_release_id, snapshot.graph_version),
+                )
+                cur.execute(
+                    "delete from core.road_edges where network_release_id=%s and graph_version=%s",
+                    (snapshot.network_release_id, snapshot.graph_version),
+                )
+                cur.execute(
+                    "delete from core.road_nodes where network_release_id=%s and graph_version=%s",
+                    (snapshot.network_release_id, snapshot.graph_version),
+                )
+                cur.executemany(
+                    """
+                    insert into core.road_nodes (
+                        id, network_release_id, graph_version, source_record_id, geom
+                    ) values (%s, %s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326))
+                    """,
+                    [
+                        (
+                            node.node_id,
+                            snapshot.network_release_id,
+                            snapshot.graph_version,
+                            str(node.node_id),
+                            node.lon,
+                            node.lat,
+                        )
+                        for node in snapshot.nodes
+                    ],
+                )
+                cur.executemany(
+                    """
+                    insert into core.road_edges (
+                        id, network_release_id, graph_version, source_record_id,
+                        osm_way_id, from_node_id, to_node_id, road_class, length_m, geom
+                    ) values (
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326)
+                    )
+                    """,
+                    [
+                        (
+                            edge.edge_id,
+                            snapshot.network_release_id,
+                            snapshot.graph_version,
+                            f"{edge.osm_way_id or 'local'}:{edge.edge_id}",
+                            edge.osm_way_id,
+                            edge.from_node,
+                            edge.to_node,
+                            edge.road_class,
+                            edge.distance_m,
+                            Json({"type": "LineString", "coordinates": edge.geometry}),
+                        )
+                        for edge in snapshot.edges
+                    ],
+                )
+        return LoadResult(inserted_count=snapshot.node_count + snapshot.edge_count)
 
 
 def load_road_graph_snapshot(manifest_path: str | Path) -> RoadGraphSnapshot:

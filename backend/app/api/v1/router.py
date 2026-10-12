@@ -12,7 +12,12 @@ from fastapi import APIRouter, Header, HTTPException, Request, status
 
 from backend.app import db
 from backend.app.fixtures import load_example
-from backend.app.routing import RouterBindingUnavailable, compare_shortest_route
+from backend.app.routing import (
+    RouterBindingUnavailable,
+    UnknownDataPack,
+    compare_shortest_route,
+    road_feature_collection,
+)
 from backend.app.schemas import (
     DataPackResponse,
     DemoStateRequest,
@@ -23,10 +28,10 @@ from backend.app.schemas import (
     HazardListItem,
     RegionResponse,
     RiskPredictionResponse,
+    RoadFeatureCollection,
     RouteCompareRequest,
     RouteComparisonResponse,
 )
-
 
 router = APIRouter(prefix="/api/v1")
 logger = logging.getLogger(__name__)
@@ -142,16 +147,26 @@ def compare_routes(payload: RouteCompareRequest, request: Request) -> RouteCompa
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
+    except UnknownDataPack as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
-        if payload.data_pack == "dev-mini":
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=str(exc),
-            ) from exc
-    row = try_database(lambda: db.route_comparison(payload.data_pack))
-    if row is not None:
-        return RouteComparisonResponse.model_validate(row)
-    return RouteComparisonResponse.model_validate(load_example("route-comparison.json"))
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get("/roads", response_model=RoadFeatureCollection)
+def roads(data_pack: str, request: Request) -> RoadFeatureCollection:
+    try:
+        return road_feature_collection(data_pack, registry=request.app.state.router_registry)
+    except UnknownDataPack as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get("/risk/prediction", response_model=RiskPredictionResponse)

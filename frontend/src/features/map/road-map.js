@@ -33,7 +33,10 @@ export function routeCollection(response, graphVersion) {
   }
   // Shortest-only W4 responses do not need a safest route.
   if (response.shortest === null) return emptyCollection();
-  if (!response.shortest || !Number.isFinite(response.shortest.distance_m)
+  if (!response.shortest || response.shortest.status !== "ok"
+      || !Array.isArray(response.shortest.edge_ids)
+      || response.shortest.edge_ids.some((id) => typeof id !== "string" || !/^[1-9][0-9]*$/.test(id))
+      || !Number.isFinite(response.shortest.distance_m)
       || response.shortest.distance_m < 0) throw new Error("Invalid route response");
   const geometry = response.shortest.geometry;
   // A zero-edge same-node route is a valid empty path, not an invented line.

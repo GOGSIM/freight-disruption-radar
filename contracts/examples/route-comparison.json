@@ -1,9 +1,10 @@
 {
   "shortest": {
+    "status": "ok",
     "edge_ids": [
-      101,
-      103,
-      105
+      "101",
+      "103",
+      "105"
     ],
     "distance_m": 3000.0,
     "weighted_risk": 0.343333,

@@ -13,13 +13,25 @@ Owner: participant №3, Python Backend / ETL / routing integration.
 
 ```sh
 python -m etl.cli ingest road-graph --manifest data/sample/dev-mini/manifest.yaml
+
+# Real OSM snapshot, including an idempotent PostGIS load
+alembic upgrade head
+python -m etl.cli ingest road-graph \
+  --manifest data/sample/osm-houston-downtown/manifest.yaml \
+  --database-url "$DATABASE_URL"
 ```
 
 - Added a FastAPI routing adapter for `POST /api/v1/routes/compare`.
 - Added coordinate-to-nearest-road-node resolution.
-- FastAPI now calls `freight_router_py.shortest_path_from_snapshot`; the
-  production route path is GraphSnapshot -> C++ -> pybind11 -> FastAPI.
-- Added GeoJSON route geometry in the API response.
+- FastAPI preloads a `freight_router_py.RouterGraph`; the production route path
+  is GraphSnapshot -> C++ -> pybind11 -> FastAPI without a Python shortest-path
+  implementation.
+- Added `GET /api/v1/roads` and ordered route geometry assembled from
+  `core.road_edges` by the C++ result's `edge_ids`.
+- Added a real OSM Houston data pack with source timestamp, SHA-256 and ODbL
+  attribution. `dev-mini` remains only a deterministic unit-test fixture.
+- Added an Alembic PostGIS migration for `road_nodes`, `road_edges`,
+  `freight_zones`, and `zone_connectors`.
 - Added C++ `build_graph(const GraphSnapshot&)` conversion with typed
   `GraphLoadError` errors.
 - Added pybind11 v0 module source. The module is enabled by default in CMake:
@@ -40,8 +52,8 @@ For `dev-mini`, requests such as:
 ```json
 {
   "data_pack": "dev-mini",
-  "origin_node_id": 1,
-  "destination_node_id": 6
+  "origin_node_id": "1",
+  "destination_node_id": "6"
 }
 ```
 
@@ -57,14 +69,11 @@ safest.status = unavailable
 Coordinate requests resolve each endpoint to the nearest road node before routing.
 Each endpoint must be provided by exactly one input mode: node ID or coordinate.
 
-## Limits that remain outside this repo state
+## Verification
 
-- A real OSM extract is not committed to the repository.
-- The current DB migration does not yet contain W4 `road_nodes`, `road_edges`,
-  or `zone_connectors` tables.
-- The frontend is still a bootstrap route-planner shell, not the final MapLibre
-  map layer integration.
-- The local Windows C++ toolchain currently fails before compilation because the
-  SDK cache path is inaccessible. The pybind CTest is wired in but could not be
-  executed in this local environment.
+CI builds the pybind module by default, runs its native import test, exercises
+the real OSM request through FastAPI -> pybind11 -> C++, migrates a PostGIS 16
+database, loads the same OSM snapshot, and checks ordered edge geometry. Route
+and road IDs cross the JSON boundary as decimal strings so PostgreSQL `bigint`
+precision is preserved in JavaScript.
 

@@ -41,6 +41,13 @@ def build_parser() -> argparse.ArgumentParser:
     road_graph.add_argument("--nodes", help="Path to road_nodes.csv; defaults beside the manifest")
     road_graph.add_argument("--edges", help="Path to road_edges.csv; defaults beside the manifest")
     road_graph.add_argument("--snapshot-json", help="Optional path for a GraphSnapshot JSON export")
+    road_graph.add_argument(
+        "--database-url",
+        help=(
+            "Optional PostgreSQL URL; when set, replace this snapshot in "
+            "core.road_nodes/road_edges"
+        ),
+    )
     return parser
 
 
@@ -82,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
             manifest_path=args.manifest,
             nodes_path=args.nodes,
             edges_path=args.edges,
+            database_url=args.database_url,
         )
         result = provider.run()
         if not result.validation.ok:

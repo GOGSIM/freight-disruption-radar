@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from backend.app.routing import RouterRegistry, compare_shortest_route
+from backend.app.routing import DATA_PACKS, RouterRegistry, compare_shortest_route
 from backend.app.schemas import RouteCompareRequest
 
 
@@ -34,7 +34,7 @@ def fake_router_module(status: str = "ok"):
 
 def fake_registry(router: SimpleNamespace) -> RouterRegistry:
     with patch("importlib.import_module", return_value=router):
-        return RouterRegistry.from_data_packs()
+        return RouterRegistry.from_data_packs({"dev-mini": DATA_PACKS["dev-mini"]})
 
 
 class RoutingAdapterTests(unittest.TestCase):
@@ -43,12 +43,12 @@ class RoutingAdapterTests(unittest.TestCase):
         registry = fake_registry(router)
 
         response = compare_shortest_route(
-            RouteCompareRequest(data_pack="dev-mini", origin_node_id=1, destination_node_id=6),
+            RouteCompareRequest(data_pack="dev-mini", origin_node_id="1", destination_node_id="6"),
             registry=registry,
         )
 
         self.assertEqual(response.graph_version, "dev-mini-v1")
-        self.assertEqual(response.shortest.edge_ids, [101, 103, 105])
+        self.assertEqual(response.shortest.edge_ids, ["101", "103", "105"])
         self.assertEqual(response.shortest.distance_m, 3000.0)
         self.assertEqual(response.safest.status, "unavailable")
         self.assertEqual(fake_router_module.last_args[0], "dev-mini")
@@ -56,7 +56,7 @@ class RoutingAdapterTests(unittest.TestCase):
         self.assertEqual(fake_router_module.last_args[2], 1)
         self.assertEqual(fake_router_module.last_route_args, (1, 6))
         self.assertEqual(
-            response.shortest.geometry,
+            response.shortest.geometry.model_dump(mode="json"),
             {
                 "type": "LineString",
                 "coordinates": [
@@ -73,11 +73,11 @@ class RoutingAdapterTests(unittest.TestCase):
         registry = fake_registry(router)
 
         compare_shortest_route(
-            RouteCompareRequest(data_pack="dev-mini", origin_node_id=1, destination_node_id=6),
+            RouteCompareRequest(data_pack="dev-mini", origin_node_id="1", destination_node_id="6"),
             registry=registry,
         )
         compare_shortest_route(
-            RouteCompareRequest(data_pack="dev-mini", origin_node_id=1, destination_node_id=6),
+            RouteCompareRequest(data_pack="dev-mini", origin_node_id="1", destination_node_id="6"),
             registry=registry,
         )
 
@@ -96,7 +96,7 @@ class RoutingAdapterTests(unittest.TestCase):
             registry=registry,
         )
 
-        self.assertEqual(response.shortest.edge_ids, [101, 103, 105])
+        self.assertEqual(response.shortest.edge_ids, ["101", "103", "105"])
         self.assertEqual(fake_router_module.last_route_args, (1, 6))
 
     def test_unreachable_route_is_reported_from_cpp_status(self) -> None:
@@ -104,7 +104,9 @@ class RoutingAdapterTests(unittest.TestCase):
         registry = fake_registry(router)
         with self.assertRaisesRegex(ValueError, "unreachable"):
             compare_shortest_route(
-                RouteCompareRequest(data_pack="dev-mini", origin_node_id=1, destination_node_id=6),
+                RouteCompareRequest(
+                    data_pack="dev-mini", origin_node_id="1", destination_node_id="6"
+                ),
                 registry=registry,
             )
 
@@ -113,7 +115,7 @@ class RoutingAdapterTests(unittest.TestCase):
         registry = fake_registry(router)
 
         response = compare_shortest_route(
-            RouteCompareRequest(data_pack="dev-mini", origin_node_id=1, destination_node_id=1),
+            RouteCompareRequest(data_pack="dev-mini", origin_node_id="1", destination_node_id="1"),
             registry=registry,
         )
 
@@ -125,9 +127,9 @@ class RoutingAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "origin"):
             RouteCompareRequest(
                 data_pack="dev-mini",
-                origin_node_id=1,
+                origin_node_id="1",
                 origin={"lat": 29.75, "lon": -95.4},
-                destination_node_id=6,
+                destination_node_id="6",
             )
 
 

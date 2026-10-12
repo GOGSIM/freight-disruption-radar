@@ -7,6 +7,12 @@
       "graph_version": "dev-mini-v1"
     },
     {
+      "id": "osm-houston-downtown",
+      "name": "OpenStreetMap Houston Downtown",
+      "status": "ready",
+      "graph_version": "osm-houston-downtown-20261012"
+    },
+    {
       "id": "us-gulf",
       "name": "US Gulf",
       "status": "planned",
@@ -58,7 +64,7 @@
   "hazard_exposures": [
     {
       "hazard_id": "haz-1",
-      "affected_edge_ids": [101, 103, 105],
+      "affected_edge_ids": ["101", "103", "105"],
       "affected_edge_count": 3,
       "exposed_tonnage": 150000.0,
       "exposed_value_usd": 240000000.0,
@@ -93,7 +99,8 @@
   },
   "route_comparison": {
     "shortest": {
-      "edge_ids": [101, 103, 105],
+      "status": "ok",
+      "edge_ids": ["101", "103", "105"],
       "distance_m": 3000.0,
       "weighted_risk": 0.343333,
       "max_edge_risk": 0.81,

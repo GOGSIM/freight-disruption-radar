@@ -15,7 +15,7 @@ try {
   const config = await response.json();
   document.querySelector("#data-mode").textContent = config.mode === "preview"
     ? "Synthetic dev-mini preview · not a real OSM route"
-    : "Configured API · source quality depends on the selected dataset";
+    : "Live API · real OpenStreetMap routing graph";
   const loaders = makeLoaders(config);
   const map = new maplibregl.Map({
     container: "map", center: [-95.37, 29.76], zoom: 12,
