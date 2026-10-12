@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class ManifestSource(BaseModel):
@@ -13,6 +13,7 @@ class ManifestSource(BaseModel):
     upstream_version: str
     url: str | None = None
     sha256: str | None = Field(default=None, min_length=64, max_length=64)
+    file_size: int | None = Field(default=None, ge=0)
 
     @field_validator("id", "upstream_version")
     @classmethod
@@ -25,6 +26,7 @@ class ManifestSource(BaseModel):
 class DataPackManifest(BaseModel):
     name: str
     version: int = Field(ge=1)
+    network_release_id: int | None = Field(default=None, ge=1)
     type: Literal["synthetic", "real"]
     graph_version: str | None = None
     spatial_scope: str
@@ -38,6 +40,18 @@ class DataPackManifest(BaseModel):
         if not value.strip():
             raise ValueError("must not be blank")
         return value
+
+    @model_validator(mode="after")
+    def require_real_source_provenance(self) -> DataPackManifest:
+        if not self.sources:
+            raise ValueError("manifest must contain at least one source")
+        if self.type == "real":
+            for source in self.sources:
+                if source.url is None or source.sha256 is None or source.file_size is None:
+                    raise ValueError(
+                        "real data-pack sources require url, sha256, and file_size"
+                    )
+        return self
 
 
 def load_manifest(path: str | Path) -> DataPackManifest:

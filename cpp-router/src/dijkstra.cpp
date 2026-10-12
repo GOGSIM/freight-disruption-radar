@@ -8,16 +8,19 @@
 
 namespace freight_router {
 
-std::optional<Route> dijkstra_shortest_path(
+RouteResult dijkstra_shortest_path(
     const Graph& graph,
     NodeId source,
     NodeId target
 ) {
-    if (!graph.contains_node(source) || !graph.contains_node(target)) {
-        return std::nullopt;
+    if (!graph.contains_node(source)) {
+        return {RouteStatus::invalid_source, {}, {}, std::nullopt};
+    }
+    if (!graph.contains_node(target)) {
+        return {RouteStatus::invalid_target, {}, {}, std::nullopt};
     }
     if (source == target) {
-        return Route{{source}, {}, 0.0};
+        return {RouteStatus::ok, {source}, {}, 0.0};
     }
 
     using QueueEntry = std::pair<double, NodeId>;
@@ -56,7 +59,7 @@ std::optional<Route> dijkstra_shortest_path(
 
     const auto target_distance = distances.find(target);
     if (target_distance == distances.end()) {
-        return std::nullopt;
+        return {RouteStatus::unreachable, {}, {}, std::nullopt};
     }
 
     std::vector<NodeId> nodes{target};
@@ -70,7 +73,12 @@ std::optional<Route> dijkstra_shortest_path(
 
     std::reverse(nodes.begin(), nodes.end());
     std::reverse(edges.begin(), edges.end());
-    return Route{std::move(nodes), std::move(edges), target_distance->second};
+    return {
+        RouteStatus::ok,
+        std::move(nodes),
+        std::move(edges),
+        target_distance->second,
+    };
 }
 
 }

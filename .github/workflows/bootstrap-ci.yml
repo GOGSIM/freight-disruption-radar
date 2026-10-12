@@ -67,12 +67,90 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install default pybind dependencies
+        run: python -m pip install "pybind11>=3.0" "numpy>=2.0"
       - name: Configure CMake
-        run: cmake -S cpp-router -B build/cpp-router
+        run: >
+          cmake -S cpp-router -B build/cpp-router
+          -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
       - name: Build C++ smoke target
         run: cmake --build build/cpp-router --parallel
       - name: Run C++ smoke tests
         run: ctest --test-dir build/cpp-router --output-on-failure
+
+  cpp-pybind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pybind dependencies
+        run: >
+          python -m pip install "pybind11>=3.0" "numpy>=2.0"
+          fastapi httpx2 "pydantic>=2.13" PyYAML pytest
+      - name: Configure pybind module
+        run: >
+          cmake -S cpp-router -B build/cpp-router-pybind
+          -DBUILD_TESTING=OFF
+          -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON
+          -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+      - name: Build pybind module
+        run: cmake --build build/cpp-router-pybind --parallel
+      - name: Run pybind import check
+        env:
+          PYTHONPATH: build/cpp-router-pybind
+        run: python cpp-router/tests/pybind_import_check.py
+      - name: Run FastAPI to pybind to C++ end-to-end test
+        env:
+          PYTHONPATH: build/cpp-router-pybind
+        run: python -m pytest backend/tests/test_native_routing_e2e.py -q
+
+  docker-api-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image with native router
+        run: docker build -f Dockerfile.api -t freight-api-native .
+      - name: Start API image
+        run: >
+          docker run -d --name freight-api-native
+          -e ROUTING_GEOMETRY_SOURCE=file
+          -p 8000:8000 freight-api-native
+      - name: Check real OSM route through containerized FastAPI
+        run: |
+          for i in {1..30}; do
+            if curl --fail --silent http://localhost:8000/health/live; then
+              break
+            fi
+            sleep 2
+          done
+          python - <<'PY'
+          import json
+          import urllib.request
+          from pathlib import Path
+
+          expected = json.loads(Path("data/sample/osm-houston-downtown/expected-route.json").read_text())
+          request = urllib.request.Request(
+              "http://localhost:8000/api/v1/routes/compare",
+              data=json.dumps({
+                  "data_pack": expected["data_pack"],
+                  "origin_node_id": expected["origin_node_id"],
+                  "destination_node_id": expected["destination_node_id"],
+              }).encode(),
+              headers={"Content-Type": "application/json"},
+          )
+          with urllib.request.urlopen(request) as response:
+              payload = json.load(response)
+          assert payload["shortest"]["edge_ids"] == expected["edge_ids"]
+          assert payload["graph_version"] == "osm-houston-downtown-20261012"
+          PY
+      - name: Show API logs on failure
+        if: failure()
+        run: docker logs freight-api-native
 
   frontend-bootstrap:
     runs-on: ubuntu-latest
@@ -95,63 +173,54 @@ jobs:
 
   db-bootstrap:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      DATABASE_URL: postgresql+psycopg://freight:change_me@127.0.0.1:5432/freight
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Install DB dependencies
-        run: python -m pip install "alembic>=1.16" "psycopg[binary]>=3.2" "sqlalchemy>=2.0" pytest
+        run: >
+          python -m pip install "alembic>=1.16" "psycopg[binary]>=3.2"
+          "sqlalchemy>=2.0" "pydantic>=2.13" PyYAML pytest
       - name: Start PostGIS
-        run: docker compose up -d db
+        run: >
+          docker run -d --name freight-db
+          -e POSTGRES_DB=freight
+          -e POSTGRES_USER=freight
+          -e POSTGRES_PASSWORD=change_me
+          -p 5432:5432
+          postgis/postgis:16-3.5
       - name: Check PostGIS status
-        run: docker compose ps
-      - name: Wait for PostGIS over the migration connection
+        run: docker ps --filter name=freight-db
+      - name: Wait for PostgreSQL
         run: |
-          python - <<'PYTHON'
-          import time
-          from sqlalchemy import create_engine, text
-          from sqlalchemy.exc import OperationalError
-          from sqlalchemy.pool import NullPool
-          from backend.app.settings import sqlalchemy_database_url
-
-          engine = create_engine(
-              sqlalchemy_database_url(),
-              poolclass=NullPool,
-              connect_args={"connect_timeout": 3},
-          )
-          try:
-              for attempt in range(1, 61):
-                  try:
-                      with engine.connect() as connection:
-                          assert connection.execute(text("SELECT 1")).scalar_one() == 1
-                      print("PostGIS accepts SQL through the migration connection", flush=True)
-                      break
-                  except OperationalError:
-                      if attempt == 60:
-                          raise
-                      print(f"PostGIS not ready ({attempt}/60); retrying", flush=True)
-                      time.sleep(2)
-          finally:
-              engine.dispose()
-          PYTHON
+          for i in {1..30}; do
+            if docker logs freight-db 2>&1 | grep -q "PostgreSQL init process complete" \
+              && docker exec freight-db pg_isready -U freight -d freight; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs freight-db
+          exit 1
       - name: Apply Alembic migrations
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: alembic upgrade head
-      - name: Run DB foundation tests
-        run: python -m pytest backend/tests/test_db_foundation.py -q
+      - name: Load real OSM road snapshot
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
+        run: >
+          python -m etl.cli ingest road-graph
+          --manifest data/sample/osm-houston-downtown/manifest.yaml
+          --database-url "$DATABASE_URL"
+      - name: Run Week 2 and Week 4 DB tests
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
+        run: python -m pytest backend/tests/test_db_foundation.py backend/tests/test_db_roads.py -q
       - name: Check downgrade and repeat upgrade
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: |
-          alembic downgrade 202609250001:base --sql | docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1
-          docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1 -c "drop table if exists public.alembic_version"
+          alembic downgrade base
           alembic upgrade head
-      - name: PostGIS diagnostics on failure
-        if: failure()
-        run: |
-          docker compose ps -a
-          docker compose logs --no-color --timestamps db
-      - name: Stop CI database
-        if: always()
-        run: docker compose down --volumes
