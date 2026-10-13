@@ -1,0 +1,287 @@
+"""Versioned edge-risk inference with an explicit feature repository boundary."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from ml.features.schema import RiskFeatureVector, _canonical_int64
+from ml.training.pipeline import ModelBundle, load_artifact
+
+
+class RiskServiceUnavailable(RuntimeError):
+    """Raised when no compatible trusted model is loaded."""
+
+
+class RiskFeaturesUnavailable(RiskServiceUnavailable):
+    """Raised when a known hazard has no completed feature calculation."""
+
+
+class RiskEntityNotFound(LookupError):
+    """Raised when the requested hazard is absent from the feature source."""
+
+
+class RiskContextMismatch(ValueError):
+    """Raised when feature, graph, impact, or model versions disagree."""
+
+
+class EdgeRiskPrediction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    edge_id: str
+    probability: float = Field(ge=0.0, le=1.0, allow_inf_nan=False)
+
+    @field_validator("edge_id")
+    @classmethod
+    def validate_edge_id(cls, value: str) -> str:
+        return _canonical_int64(value, "edge_id")
+
+
+class RiskPredictionBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hazard_id: str
+    data_pack: str
+    graph_version: str
+    impact_version: str
+    feature_schema_version: str
+    model_version: str
+    predicted_at: datetime
+    edge_risks: list[EdgeRiskPrediction]
+
+    def overlay(self) -> dict[int, float]:
+        return {int(item.edge_id): item.probability for item in self.edge_risks}
+
+
+class FeatureRepository(Protocol):
+    def features_for(
+        self,
+        *,
+        data_pack: str,
+        hazard_id: str,
+        graph_version: str,
+        impact_version: str,
+    ) -> list[RiskFeatureVector]: ...
+
+
+class RiskFeatureCalculation(BaseModel):
+    """One versioned feature calculation, including a valid empty result."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    graph_version: str = Field(min_length=1)
+    impact_version: str = Field(min_length=1)
+    status: Literal["ready", "pending", "failed"]
+    unavailable_reason: str | None = None
+    features: list[RiskFeatureVector] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_status(self) -> RiskFeatureCalculation:
+        if self.status == "ready" and self.unavailable_reason is not None:
+            raise ValueError("ready feature calculations must not have an unavailable reason")
+        if self.status != "ready":
+            if self.features:
+                raise ValueError("incomplete feature calculations must not contain features")
+            if not self.unavailable_reason:
+                raise ValueError("incomplete feature calculations require an unavailable reason")
+        return self
+
+
+class RiskFeatureHazard(BaseModel):
+    """Known hazard plus all calculation states exported for it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    data_pack: str = Field(min_length=1)
+    hazard_id: str = Field(min_length=1)
+    calculations: list[RiskFeatureCalculation] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_calculations(self) -> RiskFeatureHazard:
+        contexts: set[tuple[str, str]] = set()
+        for calculation in self.calculations:
+            context = (calculation.graph_version, calculation.impact_version)
+            if context in contexts:
+                raise ValueError(f"duplicate feature calculation context: {context}")
+            contexts.add(context)
+            for row in calculation.features:
+                if row.data_pack != self.data_pack or row.hazard_id != self.hazard_id:
+                    raise ValueError("feature row identity does not match its hazard envelope")
+                if (
+                    row.graph_version != calculation.graph_version
+                    or row.impact_version != calculation.impact_version
+                ):
+                    raise ValueError("feature row versions do not match their calculation envelope")
+        return self
+
+
+class RiskFeatureExport(BaseModel):
+    """Explicit event/readiness envelope for a normalized inference export."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    export_version: Literal["risk-feature-export-v1"]
+    hazards: list[RiskFeatureHazard]
+
+    @model_validator(mode="after")
+    def validate_hazards(self) -> RiskFeatureExport:
+        identities = [(item.data_pack, item.hazard_id) for item in self.hazards]
+        if len(identities) != len(set(identities)):
+            raise ValueError("duplicate hazard identity in risk feature export")
+        return self
+
+
+class JsonFeatureRepository:
+    """File adapter for reproducible fixtures and external normalized exports."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        loaded = json.loads(self.path.read_text(encoding="utf-8"))
+        self._export = RiskFeatureExport.model_validate(loaded)
+
+    def features_for(
+        self,
+        *,
+        data_pack: str,
+        hazard_id: str,
+        graph_version: str,
+        impact_version: str,
+    ) -> list[RiskFeatureVector]:
+        hazard = next(
+            (
+                item
+                for item in self._export.hazards
+                if item.data_pack == data_pack and item.hazard_id == hazard_id
+            ),
+            None,
+        )
+        if hazard is None:
+            raise RiskEntityNotFound(f"unknown hazard: {hazard_id}")
+        calculation = next(
+            (
+                item
+                for item in hazard.calculations
+                if item.graph_version == graph_version and item.impact_version == impact_version
+            ),
+            None,
+        )
+        if calculation is None:
+            if not hazard.calculations:
+                raise RiskFeaturesUnavailable(
+                    f"feature calculation has not started for hazard: {hazard_id}"
+                )
+            available = sorted(
+                (item.graph_version, item.impact_version) for item in hazard.calculations
+            )
+            raise RiskContextMismatch(
+                "feature versions do not match the request; "
+                f"requested=({graph_version}, {impact_version}), available={available}"
+            )
+        if calculation.status != "ready":
+            raise RiskFeaturesUnavailable(
+                f"feature calculation is {calculation.status} for hazard {hazard_id}: "
+                f"{calculation.unavailable_reason}"
+            )
+        return calculation.features
+
+
+class RiskModelService:
+    def __init__(
+        self,
+        bundle: ModelBundle,
+        repository: FeatureRepository,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self.bundle = bundle
+        self.repository = repository
+        self.clock = clock or (lambda: datetime.now(UTC))
+
+    @classmethod
+    def from_artifact(
+        cls,
+        artifact_dir: str | Path,
+        repository: FeatureRepository,
+        *,
+        clock: Callable[[], datetime] | None = None,
+    ) -> RiskModelService:
+        bundle, _metadata = load_artifact(artifact_dir)
+        return cls(bundle, repository, clock=clock)
+
+    def predict(
+        self,
+        *,
+        data_pack: str,
+        hazard_id: str,
+        graph_version: str,
+        impact_version: str,
+        model_version: str | None = None,
+    ) -> RiskPredictionBatch:
+        if model_version is not None and model_version != self.bundle.model_version:
+            raise RiskContextMismatch(
+                f"requested model {model_version} is not loaded; active={self.bundle.model_version}"
+            )
+        rows = self.repository.features_for(
+            data_pack=data_pack,
+            hazard_id=hazard_id,
+            graph_version=graph_version,
+            impact_version=impact_version,
+        )
+        seen: set[str] = set()
+        expected_context = (data_pack, hazard_id, graph_version, impact_version)
+        for row in rows:
+            actual_context = (
+                row.data_pack,
+                row.hazard_id,
+                row.graph_version,
+                row.impact_version,
+            )
+            if actual_context != expected_context:
+                raise RiskContextMismatch(
+                    "feature row context does not match the inference request: "
+                    f"expected={expected_context}, actual={actual_context}"
+                )
+            if row.edge_id in seen:
+                raise RiskContextMismatch(f"duplicate prediction edge: {row.edge_id}")
+            seen.add(row.edge_id)
+            if row.feature_schema_version != self.bundle.feature_schema_version:
+                raise RiskContextMismatch(
+                    "feature schema does not match the loaded model: "
+                    f"{row.feature_schema_version} != {self.bundle.feature_schema_version}"
+                )
+        try:
+            probabilities = self.bundle.predict_probabilities(rows)
+        except Exception as exc:
+            raise RiskServiceUnavailable(
+                f"risk inference failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        edge_risks = sorted(
+            (
+                EdgeRiskPrediction(edge_id=row.edge_id, probability=probability)
+                for row, probability in zip(rows, probabilities, strict=True)
+            ),
+            key=lambda item: int(item.edge_id),
+        )
+        return RiskPredictionBatch(
+            hazard_id=hazard_id,
+            data_pack=data_pack,
+            graph_version=graph_version,
+            impact_version=impact_version,
+            feature_schema_version=self.bundle.feature_schema_version,
+            model_version=self.bundle.model_version,
+            predicted_at=self.clock(),
+            edge_risks=edge_risks,
+        )
+
+
+class UnavailableRiskService:
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+
+    def predict(self, **_kwargs: object) -> RiskPredictionBatch:
+        raise RiskServiceUnavailable(self.reason)

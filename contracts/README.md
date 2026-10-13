@@ -17,3 +17,11 @@ Week 5–6 risk metrics, risk field и A* correctness boundary описаны в
 [`route-result-v1.md`](route-result-v1.md). Текущий pybind payload находится в
 `examples/route-result.json`; исторический v0 сохранён отдельно как
 `examples/route-result-v0.json`.
+
+`examples/risk-predict-request.json` и `examples/risk-predict-response.json` фиксируют пакетный
+Week 6–7 REST-контракт edge-risk inference. Клиент передаёт только идентичность набора, hazard и
+impact/model versions; готовые признаки от клиента запрещены.
+
+Request-scoped Python → C++ overlay зафиксирован в
+[`risk-overlay-v1.md`](risk-overlay-v1.md). Несовместимость или отсутствие требуемых native-методов
+приводит к явному `503`, а не к Python fallback.

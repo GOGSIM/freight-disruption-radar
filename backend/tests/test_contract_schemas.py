@@ -15,12 +15,13 @@ from backend.app.schemas import (
     HazardListItem,
     RegionResponse,
     RiskPredictionResponse,
+    RiskPredictRequest,
+    RiskPredictResponse,
     RoadFeatureProperties,
     RouteCompareRequest,
     RouteComparisonResponse,
     RouteVariant,
 )
-
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "contracts" / "examples"
@@ -40,6 +41,8 @@ class ContractSchemaTests(unittest.TestCase):
             "hazards.json": TypeAdapter(list[HazardListItem]),
             "regions.json": TypeAdapter(list[RegionResponse]),
             "risk-prediction.json": RiskPredictionResponse,
+            "risk-predict-request.json": RiskPredictRequest,
+            "risk-predict-response.json": RiskPredictResponse,
             "route-comparison.json": RouteComparisonResponse,
         }
 

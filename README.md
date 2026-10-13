@@ -2,7 +2,7 @@
 
 > Система мониторинга сбоев грузовых перевозок: объединяет грузопотоки, дорожный граф и природные угрозы, показывает их на карте и строит маршруты через нативный C++-движок.
 
-`Week 5 in progress` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
+`Weeks 6–7 in progress` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
 
 ---
 
@@ -25,7 +25,8 @@
 
 ## Текущее состояние
 
-В `main` интегрированы результаты Weeks 0–4 и backend/ETL-срез участника №3 для Week 5. Проект уже вышел из стадии skeleton: реальный OSM-граф проходит путь от manifest и PostGIS до FastAPI, pybind11 и C++ Dijkstra; frontend отображает дорожную сеть и маршрут.
+В `main` интегрированы результаты Weeks 0–5. В feature-ветке участника №3 добавлен автономный
+Python/ML-срез Weeks 6–7; он не дублирует ожидаемые DB-схемы и C++-реализацию других участников.
 
 | Область | Реализовано сейчас |
 |---|---|
@@ -35,9 +36,9 @@
 | Backend | FastAPI, Pydantic-контракты, health/readiness, freight, hazards, roads, routing и risk endpoints |
 | Frontend | Dashboard, freight analytics и интерактивная MapLibre-карта; режимы API и preview |
 | Data | Детерминированный `dev-mini` и реальный OSM snapshot центра Хьюстона |
-| ML | Только минимальный inference bootstrap; полноценный baseline и обучение ещё впереди |
+| ML | Типизированные v0/v1 features, leakage audit, temporal split, Logistic/RF/XGBoost, trusted artifacts и batch inference |
 
-> Важно: `safest` в ответе маршрутизации пока имеет статус `unavailable`. Risk-aware routing запланирован на Weeks 6–7.
+> Важно: ML overlay-контракт готов, но `safest` остаётся недоступен до совместимого pybind-контракта участника №2.
 
 ## Что умеет проект
 
@@ -48,6 +49,7 @@
 - принимать точки как ID узлов или WGS84-координаты;
 - собирать геометрию маршрута из файлов snapshot либо из PostGIS;
 - отдавать fixture-данные без БД и автоматически использовать PostgreSQL, когда он настроен;
+- строить и проверять historical ML features, сравнивать три модели и обслуживать доверенный artifact;
 - отображать freight metrics, угрозы, дороги и маршрут в браузере.
 
 ## Быстрый запуск
@@ -213,8 +215,9 @@ flowchart LR
 | `GET` | `/api/v1/hazards/{hazard_id}` | карточка угрозы |
 | `GET` | `/api/v1/hazards/{hazard_id}/exposure` | затронутые рёбра и freight exposure |
 | `GET` | `/api/v1/roads?data_pack=...` | дорожный граф как GeoJSON FeatureCollection |
-| `POST` | `/api/v1/routes/compare` | shortest route и placeholder safest route |
+| `POST` | `/api/v1/routes/compare` | shortest route и optional risk overlay context |
 | `GET` | `/api/v1/risk/prediction` | текущий контракт risk prediction |
+| `POST` | `/api/v1/risk/predict` | batch edge-risk inference из server-side features |
 | `GET/PUT` | `/api/v1/demo-state` | чтение/административная замена demo state |
 
 `PUT /demo-state` доступен только при настроенных `DATABASE_URL` и `ADMIN_TOKEN`; токен передаётся в `X-Admin-Token`.
@@ -305,7 +308,7 @@ GitHub Actions отдельно проверяет repository sanity, Python, C+
 backend/          FastAPI, Pydantic contracts, DB repository, routing adapter
 cpp-router/       C++20 graph, Dijkstra, GraphLoader, pybind11 bindings
 etl/              manifests and FAF / hazards / road graph providers
-ml/               inference bootstrap; training pipeline is not implemented yet
+ml/               historical features, training/comparison, trusted artifacts and inference
 frontend/         dashboard, analytics, MapLibre map, Node tests and build script
 migrations/       executable Alembic schema history
 database/         reference DDL, SQL queries, assertions and domain docs
@@ -330,6 +333,9 @@ scripts/          environment, smoke and fixture utilities
 | `VITE_MAP_STYLE_URL` | зарезервирован для basemap; сейчас используется локальный фон | пусто |
 | `DEFAULT_DATA_PACK` | зарезервирован; текущий registry задаётся в коде | `osm-houston-downtown` |
 | `ROUTING_GEOMETRY_SOURCE` | `auto`, `file` или `postgis` | `auto` |
+| `MODEL_ROOT` | корень локальных доверенных model artifacts | `ml/artifacts` |
+| `RISK_MODEL_VERSION` | точная версия загружаемой модели | не задана |
+| `RISK_FEATURES_PATH` | нормализованный JSON feature export для inference | не задан |
 | `CONNECTOR_MAX_DISTANCE_M` | планируемый лимит zone connector | `25000` |
 | `LOG_LEVEL` | зарезервированный уровень логирования | `INFO` |
 
@@ -347,9 +353,10 @@ scripts/          environment, smoke and fixture utilities
 
 ## Ограничения текущей версии
 
-- safest/risk-aware маршрут ещё не реализован;
+- C++/pybind risk-aware методы ещё не находятся в `main`; risk-context явно возвращает `503`;
 - hazard exposure endpoint пока опирается на fixtures или заранее загруженный demo state;
-- ML training, model registry и SHAP отсутствуют;
+- DB feature adapter, model registry, calibration и SHAP остаются будущей работой;
+- committed ML dataset является synthetic test fixture, а не real-data experiment;
 - freight analytics использует synthetic preview, а не полноценную production-витрину;
 - frontend build генерируется Node-скриптом; dev server и React/Vite foundation ещё не добавлены;
 - `compose.yml` поднимает только PostgreSQL/PostGIS, API собирается отдельно через `Dockerfile.api`;

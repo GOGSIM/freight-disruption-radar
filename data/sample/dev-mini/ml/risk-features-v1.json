@@ -1,0 +1,59 @@
+{
+  "export_version": "risk-feature-export-v1",
+  "hazards": [
+    {
+      "data_pack": "dev-mini",
+      "hazard_id": "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
+      "calculations": [
+        {
+          "graph_version": "dev-mini-v1",
+          "impact_version": "intersects-v1",
+          "status": "ready",
+          "features": [
+            {
+              "feature_schema_version": "risk-features-v1",
+              "data_pack": "dev-mini",
+              "observation_time": "2026-09-15T12:00:00Z",
+              "feature_cutoff_at": "2026-09-15T12:00:00Z",
+              "hazard_id": "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
+              "edge_id": "103",
+              "network_release_id": 1,
+              "graph_version": "dev-mini-v1",
+              "impact_version": "intersects-v1",
+              "source_release_ids": [1],
+              "hazard_type": "flood",
+              "hazard_severity": 0.81,
+              "geometry_confidence": 0.72,
+              "impact_method": "intersects",
+              "buffer_m": 0.0,
+              "road_class": "primary",
+              "edge_length_m": 1000.0,
+              "event_month": 9,
+              "baseline_tonnage": 150000.0,
+              "baseline_value_usd": 240000000.0,
+              "commodity_count": 2,
+              "freight_feature_at": "2026-09-14T00:00:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "data_pack": "dev-mini",
+      "hazard_id": "dev-mini:fema:DR-4700-TX",
+      "calculations": []
+    },
+    {
+      "data_pack": "dev-mini",
+      "hazard_id": "dev-mini:gdacs:TC-2026-0001",
+      "calculations": [
+        {
+          "graph_version": "dev-mini-v1",
+          "impact_version": "intersects-v1",
+          "status": "ready",
+          "features": []
+        }
+      ]
+    }
+  ]
+}
