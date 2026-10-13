@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import math
+import re
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class HealthLiveResponse(BaseModel):
@@ -77,11 +79,18 @@ class HazardExposureCommodity(BaseModel):
 
 class HazardExposureResponse(BaseModel):
     hazard_id: str
-    affected_edge_ids: list[int]
+    affected_edge_ids: list[str]
     affected_edge_count: int
     exposed_tonnage: float
     exposed_value_usd: float
     commodities: list[HazardExposureCommodity]
+
+    @field_validator("affected_edge_ids", mode="before")
+    @classmethod
+    def serialize_edge_ids(cls, value: object) -> object:
+        if isinstance(value, list):
+            return [str(item) for item in value]
+        return value
 
 
 class RiskFactorContribution(BaseModel):
@@ -98,12 +107,59 @@ class RiskPredictionResponse(BaseModel):
     top_factors: list[RiskFactorContribution]
 
 
+class LineStringGeometry(BaseModel):
+    type: Literal["LineString"]
+    coordinates: list[tuple[float, float]]
+
+    @model_validator(mode="after")
+    def validate_positions(self) -> LineStringGeometry:
+        if len(self.coordinates) < 2:
+            raise ValueError("LineString geometry requires at least two positions")
+        for lon, lat in self.coordinates:
+            if not (math.isfinite(lon) and math.isfinite(lat)):
+                raise ValueError("LineString coordinates must be finite")
+            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                raise ValueError("LineString coordinates must be WGS84 longitude/latitude")
+        return self
+
+
 class RouteVariant(BaseModel):
-    edge_ids: list[int]
-    distance_m: float
-    weighted_risk: float = Field(ge=0.0, le=1.0)
-    max_edge_risk: float = Field(ge=0.0, le=1.0)
-    geometry: dict[str, Any]
+    status: Literal["ok", "unavailable"] = "ok"
+    edge_ids: list[str] = Field(default_factory=list)
+    distance_m: float | None = None
+    weighted_risk: float | None = Field(default=None, ge=0.0, le=1.0)
+    max_edge_risk: float | None = Field(default=None, ge=0.0, le=1.0)
+    geometry: LineStringGeometry | None = None
+    reason: str | None = None
+
+    @model_validator(mode="after")
+    def validate_status_contract(self) -> RouteVariant:
+        if any(not re.fullmatch(r"(?:0|[1-9][0-9]*)", value) for value in self.edge_ids):
+            raise ValueError("route edge IDs must be unsigned decimal strings")
+        if self.status == "unavailable":
+            if self.edge_ids or any(
+                value is not None
+                for value in (
+                    self.distance_m,
+                    self.weighted_risk,
+                    self.max_edge_risk,
+                    self.geometry,
+                )
+            ):
+                raise ValueError("unavailable route must not contain metrics, edges, or geometry")
+            if not self.reason:
+                raise ValueError("unavailable route requires a reason")
+            return self
+        if self.distance_m is None or not math.isfinite(self.distance_m) or self.distance_m < 0:
+            raise ValueError("available route requires a finite non-negative distance")
+        if self.weighted_risk is None or self.max_edge_risk is None:
+            raise ValueError("available route requires risk metrics")
+        if self.distance_m == 0 and not self.edge_ids:
+            if self.geometry is not None:
+                raise ValueError("zero-length route geometry must be null")
+        elif self.geometry is None:
+            raise ValueError("non-empty route requires geometry")
+        return self
 
 
 class RouteComparisonResponse(BaseModel):
@@ -113,12 +169,66 @@ class RouteComparisonResponse(BaseModel):
     risk_version: str
 
 
+class Coordinate(BaseModel):
+    lat: float = Field(ge=-90.0, le=90.0)
+    lon: float = Field(ge=-180.0, le=180.0)
+
+
 class RouteCompareRequest(BaseModel):
-    """Minimal request shell for the Week 1 mock route comparison endpoint."""
+    """Week 4 route comparison request.
+
+    Endpoints may be explicit road node IDs or coordinates resolved to the
+    nearest road node in the selected graph snapshot.
+    """
 
     model_config = ConfigDict(extra="allow")
 
     data_pack: str = "dev-mini"
+    origin_node_id: str | None = None
+    destination_node_id: str | None = None
+    origin: Coordinate | None = None
+    destination: Coordinate | None = None
+
+    @model_validator(mode="after")
+    def require_one_endpoint_mode_per_side(self) -> RouteCompareRequest:
+        origin_modes = int(self.origin_node_id is not None) + int(self.origin is not None)
+        destination_modes = int(self.destination_node_id is not None) + int(
+            self.destination is not None
+        )
+        if origin_modes != 1:
+            raise ValueError("origin must be provided as exactly one of origin_node_id or origin")
+        if destination_modes != 1:
+            raise ValueError(
+                "destination must be provided as exactly one of destination_node_id or destination"
+            )
+        for name, value in (
+            ("origin_node_id", self.origin_node_id),
+            ("destination_node_id", self.destination_node_id),
+        ):
+            if value is not None:
+                if not re.fullmatch(r"(?:0|[1-9][0-9]*)", value):
+                    raise ValueError(f"{name} must be an unsigned decimal string")
+                if int(value) > 9_223_372_036_854_775_807:
+                    raise ValueError(f"{name} exceeds signed 64-bit range")
+        return self
+
+
+class RoadFeatureProperties(BaseModel):
+    edge_id: str
+    osm_way_id: str | None = None
+    road_class: str
+
+
+class RoadFeature(BaseModel):
+    type: Literal["Feature"] = "Feature"
+    properties: RoadFeatureProperties
+    geometry: LineStringGeometry
+
+
+class RoadFeatureCollection(BaseModel):
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    graph_version: str
+    features: list[RoadFeature]
 
 
 class DemoHazardInput(BaseModel):

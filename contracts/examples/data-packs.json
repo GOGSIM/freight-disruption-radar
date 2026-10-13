@@ -6,6 +6,12 @@
     "graph_version": "dev-mini-v1"
   },
   {
+    "id": "osm-houston-downtown",
+    "name": "OpenStreetMap Houston Downtown",
+    "status": "ready",
+    "graph_version": "osm-houston-downtown-20261012"
+  },
+  {
     "id": "us-gulf",
     "name": "US Gulf",
     "status": "planned",

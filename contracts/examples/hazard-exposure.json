@@ -1,9 +1,9 @@
 {
-  "hazard_id": "haz-1",
+  "hazard_id": "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
   "affected_edge_ids": [
-    101,
-    103,
-    105
+    "101",
+    "103",
+    "105"
   ],
   "affected_edge_count": 3,
   "exposed_tonnage": 150000.0,

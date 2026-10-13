@@ -101,8 +101,8 @@ export function makeHazardLoaders(config, fetcher = fetch) {
     return response.json();
   }
   if (config.mode === "preview") return {
-    hazards: (signal) => json("./hazards.json", signal),
-    detail: async (id, signal) => validateDetail(await json("./hazard-detail.json", signal), id),
+    hazards: (signal) => json("./hazards-preview.json", signal),
+    detail: async (id, signal) => validateDetail(await json("./hazard-detail-preview.json", signal), id),
     freight: async (signal) => {
       const [zones, flows] = await Promise.all([json("./freight-zones.geojson", signal), json("./freight-flows-preview.json", signal)]);
       return freightCollection(zones, flows);

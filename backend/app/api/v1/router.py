@@ -6,12 +6,20 @@ import logging
 import os
 import secrets
 from collections.abc import Callable
+from datetime import datetime
 from typing import TypeVar
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 
 from backend.app import db
 from backend.app.fixtures import load_example
+from backend.app.hazards import filter_hazards, find_hazard_detail, to_hazard_list_items
+from backend.app.routing import (
+    RouterBindingUnavailable,
+    UnknownDataPack,
+    compare_shortest_route,
+    road_feature_collection,
+)
 from backend.app.schemas import (
     DataPackResponse,
     DemoStateRequest,
@@ -22,10 +30,10 @@ from backend.app.schemas import (
     HazardListItem,
     RegionResponse,
     RiskPredictionResponse,
+    RoadFeatureCollection,
     RouteCompareRequest,
     RouteComparisonResponse,
 )
-
 
 router = APIRouter(prefix="/api/v1")
 logger = logging.getLogger(__name__)
@@ -107,11 +115,32 @@ def freight_summary() -> FreightSummaryResponse:
 
 
 @router.get("/hazards", response_model=list[HazardListItem])
-def list_hazards() -> list[HazardListItem]:
+def list_hazards(
+    bbox: str | None = Query(
+        default=None,
+        description="min_lon,min_lat,max_lon,max_lat",
+    ),
+    time_from: datetime | None = None,
+    time_to: datetime | None = None,
+    hazard_type: str | None = Query(default=None, alias="type"),
+) -> list[HazardListItem]:
     rows = try_database(db.list_hazards)
-    if rows:
-        return [HazardListItem.model_validate(item) for item in rows]
-    return [HazardListItem.model_validate(item) for item in load_example("hazards.json")]
+    hazards = rows if rows else load_example("hazards.json")
+    try:
+        return to_hazard_list_items(
+            filter_hazards(
+                hazards,
+                bbox=bbox,
+                hazard_type=hazard_type,
+                time_from=time_from,
+                time_to=time_to,
+            )
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get("/hazards/{hazard_id}", response_model=HazardDetailResponse)
@@ -119,6 +148,9 @@ def hazard_detail(hazard_id: str) -> HazardDetailResponse:
     row = try_database(lambda: db.hazard_detail(hazard_id))
     if row is not None:
         return HazardDetailResponse.model_validate(row)
+    demo_hazard = find_hazard_detail(load_example("demo-state.json")["hazards"], hazard_id)
+    if demo_hazard is not None:
+        return HazardDetailResponse.model_validate(demo_hazard)
     fixture = HazardDetailResponse.model_validate(load_example("hazard-detail.json"))
     return fixture.model_copy(update={"id": hazard_id})
 
@@ -133,11 +165,34 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
 
 
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
-def compare_routes(_: RouteCompareRequest) -> RouteComparisonResponse:
-    row = try_database(lambda: db.route_comparison(_.data_pack))
-    if row is not None:
-        return RouteComparisonResponse.model_validate(row)
-    return RouteComparisonResponse.model_validate(load_example("route-comparison.json"))
+def compare_routes(payload: RouteCompareRequest, request: Request) -> RouteComparisonResponse:
+    try:
+        return compare_shortest_route(payload, registry=request.app.state.router_registry)
+    except RouterBindingUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except UnknownDataPack as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get("/roads", response_model=RoadFeatureCollection)
+def roads(data_pack: str, request: Request) -> RoadFeatureCollection:
+    try:
+        return road_feature_collection(data_pack, registry=request.app.state.router_registry)
+    except UnknownDataPack as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get("/risk/prediction", response_model=RiskPredictionResponse)

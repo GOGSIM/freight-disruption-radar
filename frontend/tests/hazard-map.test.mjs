@@ -6,8 +6,8 @@ import { hazardCollection, validateDetail, freightCollection, installHazardLayer
 import { collectionBounds } from "../src/features/map/road-map.js";
 
 const fixture = async (name) => JSON.parse(await readFile(new URL(`../../${name}`, import.meta.url)));
-const events = await fixture("contracts/examples/hazards.json");
-const detail = await fixture("contracts/examples/hazard-detail.json");
+const events = await fixture("contracts/examples/hazards-preview.json");
+const detail = await fixture("contracts/examples/hazard-detail-preview.json");
 const zones = await fixture("data/sample/dev-mini/freight_zones.geojson");
 const flows = await fixture("contracts/examples/freight-flows-preview.json");
 const copy = structuredClone;

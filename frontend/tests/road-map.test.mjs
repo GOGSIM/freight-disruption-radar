@@ -47,7 +47,7 @@ test("rejects invalid coordinates, duplicate IDs, and mismatched snapshots", () 
 test("shortest-only, unreachable and same-node results", () => {
   const shortestOnly = { graph_version: roads.graph_version, shortest: response.shortest };
   assert.equal(routeCollection(shortestOnly, roads.graph_version).features.length, 1);
-  for (const shortest of [null, { distance_m: 0, edge_ids: [], geometry: null }]) {
+  for (const shortest of [null, { status: "ok", distance_m: 0, edge_ids: [], geometry: null }]) {
     assert.equal(routeCollection({ ...shortestOnly, shortest }, roads.graph_version).features.length, 0);
   }
 });
@@ -93,10 +93,44 @@ test("late response from earlier reload cannot replace current map", async () =>
   assert.equal(map.sources.roads.data.features.length, 12);
 });
 
+test("graph version follows displayed roads during route loading, errors and empty results", async () => {
+  const map = fakeMap(); installLayers(map); const states = [];
+  let rejectRoute;
+  let mode = "route-error";
+  const controller = createMapController(map, {
+    roads: async () => {
+      if (mode === "road-error") throw new Error("Road request failed");
+      return mode === "empty" ? { ...roads, features: [] } : roads;
+    },
+    route: () => new Promise((resolve, reject) => { rejectRoute = reject; }),
+  }, (state) => states.push(state));
+  const pending = controller.reload();
+  await Promise.resolve();
+  assert.equal(states.at(-1).message, "Roads loaded. Loading route…");
+  assert.equal(states.at(-1).graphVersion, roads.graph_version);
+  rejectRoute(new Error("Route request failed"));
+  await pending;
+  assert.equal(states.at(-1).state, "error");
+  assert.equal(states.at(-1).graphVersion, roads.graph_version);
+  assert.equal(map.sources.roads.data.features.length, roads.features.length);
+  mode = "empty";
+  await controller.reload();
+  assert.equal(states.at(-1).state, "empty");
+  assert.equal(states.at(-1).graphVersion, roads.graph_version);
+  mode = "road-error";
+  const failed = controller.reload();
+  assert.equal(states.at(-1).graphVersion, undefined);
+  await failed;
+  assert.equal(states.at(-1).state, "error");
+  assert.equal(states.at(-1).graphVersion, undefined);
+  assert.equal(map.sources.roads.data.features.length, 0);
+});
+
 test("API adapter sends explicit POST request and never falls back to mock", async () => {
   const calls = [];
   const fetcher = async (...args) => { calls.push(args); return { ok: true, json: async () => response }; };
-  const config = { mode: "api", roadsUrl: "/roads", routeUrl: "/routes/compare", request: { data_pack: "us-gulf" } };
+  const config = { mode: "api", roadsUrl: "/roads", routeUrl: "/routes/compare",
+    request: { data_pack: "osm-houston-downtown", origin_node_id: "1", destination_node_id: "2" } };
   const loaders = makeLoaders(config, fetcher);
   await loaders.roads(); await loaders.route();
   assert.equal(calls[1][1].method, "POST");
