@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import os
 from contextlib import contextmanager
 from typing import Any
 
 from backend.app.settings import psycopg_database_url
 
-
-EXPECTED_ALEMBIC_VERSION = "202609250001"
+EXPECTED_ALEMBIC_VERSION = "202610120001"
 FOUNDATION_TABLES = (
     "meta.data_sources",
     "meta.dataset_releases",
@@ -17,6 +15,9 @@ FOUNDATION_TABLES = (
     "core.regions",
     "core.commodities",
     "core.transport_modes",
+    "core.road_nodes",
+    "core.road_edges",
+    "core.zone_connectors",
 )
 
 
@@ -152,6 +153,42 @@ def route_comparison(data_pack: str) -> dict[str, Any] | None:
     return row["response"]
 
 
+def road_features(network_release_id: int, graph_version: str) -> list[dict[str, Any]]:
+    return _fetch_all(
+        """
+        select
+            id::text as edge_id,
+            osm_way_id::text as osm_way_id,
+            road_class,
+            ST_AsGeoJSON(geom)::jsonb as geometry
+        from core.road_edges
+        where network_release_id = %s and graph_version = %s
+        order by id
+        """,
+        (network_release_id, graph_version),
+    )
+
+
+def route_edge_geometries(
+    edge_ids: list[int], network_release_id: int, graph_version: str
+) -> list[dict[str, Any]]:
+    if not edge_ids:
+        return []
+    return _fetch_all(
+        """
+        select requested.ordinality, edge.id::text as edge_id,
+               ST_AsGeoJSON(edge.geom)::jsonb as geometry
+        from unnest(%s::bigint[]) with ordinality as requested(edge_id, ordinality)
+        join core.road_edges edge
+          on edge.id = requested.edge_id
+         and edge.network_release_id = %s
+         and edge.graph_version = %s
+        order by requested.ordinality
+        """,
+        (edge_ids, network_release_id, graph_version),
+    )
+
+
 def demo_state() -> dict[str, Any] | None:
     packs = list_data_packs()
     summary = freight_summary()
@@ -228,6 +265,8 @@ def ready_status() -> dict[str, Any]:
 
                 cur.execute("select 1 from core.transport_modes where code = 'road'")
                 has_road_mode = cur.fetchone() is not None
+                cur.execute("select postgis_full_version() as version")
+                postgis_version = cur.fetchone()["version"]
     except Exception as exc:  # pragma: no cover - deployment diagnostic
         return {
             "configured": True,
@@ -244,7 +283,8 @@ def ready_status() -> dict[str, Any]:
         "alembic_version": version,
         "missing_tables": missing_tables,
         "has_road_mode": has_road_mode,
-        "error": None if ok else "Database foundation is not at the expected Week 2 state",
+        "postgis_version": postgis_version,
+        "error": None if ok else "Database foundation is not at the expected Week 4 state",
     }
 
 
@@ -355,7 +395,7 @@ def replace_demo_state(payload: dict[str, Any]) -> dict[str, int]:
                     """,
                     (
                         item["hazard_id"],
-                        item["affected_edge_ids"],
+                        [int(edge_id) for edge_id in item["affected_edge_ids"]],
                         item["affected_edge_count"],
                         item["exposed_tonnage"],
                         item["exposed_value_usd"],

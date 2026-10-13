@@ -33,7 +33,10 @@ export function routeCollection(response, graphVersion) {
   }
   // Shortest-only W4 responses do not need a safest route.
   if (response.shortest === null) return emptyCollection();
-  if (!response.shortest || !Number.isFinite(response.shortest.distance_m)
+  if (!response.shortest || response.shortest.status !== "ok"
+      || !Array.isArray(response.shortest.edge_ids)
+      || response.shortest.edge_ids.some((id) => typeof id !== "string" || !/^[1-9][0-9]*$/.test(id))
+      || !Number.isFinite(response.shortest.distance_m)
       || response.shortest.distance_m < 0) throw new Error("Invalid route response");
   const geometry = response.shortest.geometry;
   // A zero-edge same-node route is a valid empty path, not an invented line.
@@ -107,10 +110,10 @@ export function createMapController(map, loaders, report, overlayFeatures = () =
       map.getSource("roads").setData(roads);
       fit();
       if (!roads.features.length) {
-        report({ state: "empty", message: "No roads in this graph." });
+        report({ state: "empty", message: "No roads in this graph.", graphVersion: roads.graph_version });
         return;
       }
-      report({ state: "loading", message: "Roads loaded. Loading route…" });
+      report({ state: "loading", message: "Roads loaded. Loading route…", graphVersion: roads.graph_version });
       const response = await loaders.route(signal);
       if (current !== generation) return;
       route = routeCollection(response, roads.graph_version);
@@ -124,7 +127,7 @@ export function createMapController(map, loaders, report, overlayFeatures = () =
       if (current !== generation) return;
       // Keep valid roads on route failure, but never retain a previous route.
       route = emptyCollection(); map.getSource("route").setData(route);
-      report({ state: "error", message: `${error.message}. Retry loading.` });
+      report({ state: "error", message: `${error.message}. Retry loading.`, graphVersion: roads.graph_version });
     }
   }
   return { reload, fit, dispose() { disposed = true; generation++; active?.abort(); } };

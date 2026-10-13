@@ -25,7 +25,7 @@ Freight zones берутся из dev-mini/freight_zones.geojson; суммарн
 потоки и не оценка affected tonnage. На текущем fixture 2 зоны, 150 000 т.
 Fit to data учитывает все загруженные геометрии, включая polygon/point hazards.
 
-Hazards используют неизменённые contracts/examples/hazards.json и hazard-detail.json.
+Preview использует отдельные contracts/examples/hazards-preview.json и hazard-detail-preview.json. Общие API-примеры из main сохранены.
 Polygon/MultiPolygon рисуются площадью, LineString линией, Point экранным маркером
 без выдуманного географического буфера. Synthetic источник и fixture method видны
 в карточке; подпись preview сохраняется. Confidence не выдается за risk probability.
@@ -49,7 +49,7 @@ VITE_MAP_HAZARD_DETAIL_URL=<API base>/hazards/{id}
 
 `{id}` заменяется на URL-encoded ID. Это публичная build-конфигурация, без секретов.
 Loader сохраняет query string; при ошибке нет автоматической подстановки fixture.
-Отсутствующий URL вызывает явный error в hazard status. Параметры bbox/time/type
+По умолчанию API URL строятся из VITE_API_URL: /hazards и /hazards/{id}. Явные VITE_MAP_* переопределяют эти адреса. Параметры bbox/time/type
 нужно согласовать с backend №3: их наличие в URL не доказывает, что endpoint их применяет.
 Автообновление по движению viewport и UI фильтров пока не реализованы.
 

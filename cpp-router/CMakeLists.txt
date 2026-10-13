@@ -12,7 +12,10 @@ add_library(freight_router_core STATIC
 add_library(freight_router::core ALIAS freight_router_core)
 
 target_compile_features(freight_router_core PUBLIC cxx_std_20)
-set_target_properties(freight_router_core PROPERTIES CXX_EXTENSIONS OFF)
+set_target_properties(freight_router_core PROPERTIES
+    CXX_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
 
 target_include_directories(freight_router_core
     PUBLIC
@@ -61,4 +64,37 @@ if(BUILD_TESTING)
 
     include(Catch)
     catch_discover_tests(freight_router_tests)
+endif()
+
+option(FREIGHT_ROUTER_BUILD_PYTHON_MODULE "Build the pybind11 Python routing module" ON)
+
+if(FREIGHT_ROUTER_BUILD_PYTHON_MODULE)
+    find_package(Python3 COMPONENTS Interpreter Development.Module REQUIRED)
+    find_package(pybind11 CONFIG REQUIRED)
+    find_package(Threads REQUIRED)
+
+    pybind11_add_module(freight_router_py
+        bindings/pybind_module.cpp
+    )
+
+    target_link_libraries(freight_router_py
+        PRIVATE
+            freight_router::core
+            Threads::Threads
+    )
+    enable_router_warnings(freight_router_py)
+
+    if(BUILD_TESTING)
+        add_test(
+            NAME freight_router_py_import
+            COMMAND
+                ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/pybind_import_check.py
+        )
+        set_tests_properties(
+            freight_router_py_import
+            PROPERTIES
+                ENVIRONMENT "PYTHONPATH=$<TARGET_FILE_DIR:freight_router_py>"
+        )
+    endif()
 endif()

@@ -90,18 +90,54 @@ on conflict (data_pack, code) do update set
   name = excluded.name,
   tonnage = excluded.tonnage;
 
-insert into app.hazards (id, type, severity, start_at, end_at, source, geometry_method, confidence, geometry)
-values (
-  'haz-1',
-  'flood',
-  0.81,
-  '2026-09-15T12:00:00Z',
-  '2026-09-16T12:00:00Z',
-  'fixture',
-  'geojson',
-  1,
-  '{"type":"Polygon","coordinates":[[[-95.382,29.745],[-95.358,29.745],[-95.358,29.755],[-95.382,29.755],[-95.382,29.745]]]}'::jsonb
+delete from app.hazards
+where id = 'haz-1' and source = 'fixture';
+
+insert into app.hazards (
+  id,
+  type,
+  severity,
+  start_at,
+  end_at,
+  source,
+  geometry_method,
+  confidence,
+  geometry
 )
+values
+  (
+    'dev-mini:gdacs:TC-2026-0001',
+    'storm',
+    0.65,
+    '2026-09-13T06:00:00Z',
+    '2026-09-17T06:00:00Z',
+    'gdacs',
+    'source-geojson',
+    0.8,
+    '{"type":"Polygon","coordinates":[[[-95.5,29.65],[-95.2,29.65],[-95.2,29.9],[-95.5,29.9],[-95.5,29.65]]]}'::jsonb
+  ),
+  (
+    'dev-mini:fema:DR-4700-TX',
+    'storm',
+    0.7,
+    '2026-09-14T00:00:00Z',
+    '2026-09-18T00:00:00Z',
+    'fema',
+    'designated-area-centroid',
+    0.55,
+    '{"type":"Point","coordinates":[-95.3698,29.7604],"properties":{"state":"TX","designated_area":"Harris County"}}'::jsonb
+  ),
+  (
+    'dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD',
+    'flood',
+    0.81,
+    '2026-09-15T12:00:00Z',
+    '2026-09-16T12:00:00Z',
+    'noaa',
+    'bbox',
+    0.72,
+    '{"type":"Polygon","coordinates":[[[-95.382,29.745],[-95.358,29.745],[-95.358,29.755],[-95.382,29.755],[-95.382,29.745]]]}'::jsonb
+  )
 on conflict (id) do update set
   type = excluded.type,
   severity = excluded.severity,
@@ -119,7 +155,13 @@ insert into app.hazard_exposures (
   exposed_tonnage,
   exposed_value_usd
 )
-values ('haz-1', array[101, 103, 105], 3, 150000.0, 240000000.0)
+values (
+  'dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD',
+  array[101, 103, 105],
+  3,
+  150000.0,
+  240000000.0
+)
 on conflict (hazard_id) do update set
   affected_edge_ids = excluded.affected_edge_ids,
   affected_edge_count = excluded.affected_edge_count,
@@ -128,8 +170,8 @@ on conflict (hazard_id) do update set
 
 insert into app.hazard_exposure_commodities (hazard_id, code, tonnage)
 values
-  ('haz-1', 'FOOD', 90000.0),
-  ('haz-1', 'CHEM', 60000.0)
+  ('dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD', 'FOOD', 90000.0),
+  ('dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD', 'CHEM', 60000.0)
 on conflict (hazard_id, code) do update set
   tonnage = excluded.tonnage;
 
