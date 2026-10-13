@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 from etl.manifest import load_manifest
 from etl.providers.faf import FafJsonStore, FafProvider, build_eda_summary, build_freight_summary
+from etl.providers.hazards import HazardProvider, build_hazard_list
 from etl.providers.road_graph import RoadGraphProvider
 
 
@@ -48,6 +50,15 @@ def build_parser() -> argparse.ArgumentParser:
             "core.road_nodes/road_edges"
         ),
     )
+    hazards = ingest_subparsers.add_parser(
+        "hazards",
+        help="Normalize NOAA/FEMA/GDACS hazard feeds",
+    )
+    hazards.add_argument("--manifest", required=True, help="Path to the data-pack manifest YAML")
+    hazards.add_argument("--noaa", help="Path to NOAA hazards CSV; defaults beside the manifest")
+    hazards.add_argument("--fema", help="Path to FEMA disasters CSV; defaults beside the manifest")
+    hazards.add_argument("--gdacs", help="Path to GDACS alerts JSON; defaults beside the manifest")
+    hazards.add_argument("--hazards-json", help="Optional path for API hazard-list JSON export")
     return parser
 
 
@@ -108,10 +119,33 @@ def main(argv: list[str] | None = None) -> int:
             f"graph_version={provider.snapshot.graph_version}"
         )
         return 0
+    if args.command == "ingest" and args.provider == "hazards":
+        provider = HazardProvider(
+            manifest_path=args.manifest,
+            noaa_path=args.noaa,
+            fema_path=args.fema,
+            gdacs_path=args.gdacs,
+        )
+        result = provider.run()
+        if not result.validation.ok:
+            for issue in result.validation.issues:
+                print(f"{issue.severity}: {issue.code}: {issue.message}")
+            return 1
+
+        _write_json(args.hazards_json, build_hazard_list(provider.normalized_records))
+        sources = sorted({record.source for record in provider.normalized_records})
+        types = sorted({record.type for record in provider.normalized_records})
+        print(
+            "hazards ingest ok: "
+            f"records={result.normalized_count} "
+            f"sources={','.join(sources)} "
+            f"types={','.join(types)}"
+        )
+        return 0
     return 0
 
 
-def _write_json(path: str | None, payload: dict) -> None:
+def _write_json(path: str | None, payload: Any) -> None:
     if path is None:
         return
     target = Path(path)

@@ -54,6 +54,31 @@ class AppTests(unittest.TestCase):
 
         self.assertTrue(expected_paths.issubset(paths))
 
+    def test_hazards_support_week_5_filters(self) -> None:
+        response = self.client.get(
+            "/api/v1/hazards",
+            params={
+                "type": "flood",
+                "bbox": "-95.39,29.74,-95.35,29.76",
+                "time_from": "2026-09-15T00:00:00Z",
+                "time_to": "2026-09-16T23:59:59Z",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["id"], "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD")
+
+    def test_hazard_detail_uses_week_5_source_metadata(self) -> None:
+        response = self.client.get("/api/v1/hazards/dev-mini:fema:DR-4700-TX")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["source"], "fema")
+        self.assertEqual(payload["geometry_method"], "designated-area-centroid")
+        self.assertEqual(payload["confidence"], 0.55)
+
     def test_route_compare_uses_week_4_local_graph_adapter(self) -> None:
         class FakeRouterGraph:
             def __init__(self, *args):

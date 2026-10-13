@@ -113,10 +113,10 @@ export function createMapController(map, loaders, report) {
       map.getSource("roads").setData(roads);
       fit();
       if (!roads.features.length) {
-        report({ state: "empty", message: "No roads in this graph." });
+        report({ state: "empty", message: "No roads in this graph.", graphVersion: roads.graph_version });
         return;
       }
-      report({ state: "loading", message: "Roads loaded. Loading route…" });
+      report({ state: "loading", message: "Roads loaded. Loading route…", graphVersion: roads.graph_version });
       const response = await loaders.route(signal);
       if (current !== generation) return;
       route = routeCollection(response, roads.graph_version);
@@ -130,7 +130,7 @@ export function createMapController(map, loaders, report) {
       if (current !== generation) return;
       // Keep valid roads on route failure, but never retain a previous route.
       route = emptyCollection(); map.getSource("route").setData(route);
-      report({ state: "error", message: `${error.message}. Retry loading.` });
+      report({ state: "error", message: `${error.message}. Retry loading.`, graphVersion: roads.graph_version });
     }
   }
   return { reload, fit, dispose() { generation++; active?.abort(); } };

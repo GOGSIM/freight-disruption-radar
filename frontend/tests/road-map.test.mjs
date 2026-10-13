@@ -103,6 +103,39 @@ test("late response from earlier reload cannot replace current map", async () =>
   assert.equal(map.sources.roads.data.features.length, 12);
 });
 
+test("graph version follows displayed roads during route loading, errors and empty results", async () => {
+  const map = fakeMap(); installLayers(map); const states = [];
+  let rejectRoute;
+  let mode = "route-error";
+  const controller = createMapController(map, {
+    roads: async () => {
+      if (mode === "road-error") throw new Error("Road request failed");
+      return mode === "empty" ? { ...roads, features: [] } : roads;
+    },
+    route: () => new Promise((resolve, reject) => { rejectRoute = reject; }),
+  }, (state) => states.push(state));
+  const pending = controller.reload();
+  await Promise.resolve();
+  assert.equal(states.at(-1).message, "Roads loaded. Loading route…");
+  assert.equal(states.at(-1).graphVersion, roads.graph_version);
+  rejectRoute(new Error("Route request failed"));
+  await pending;
+  assert.equal(states.at(-1).state, "error");
+  assert.equal(states.at(-1).graphVersion, roads.graph_version);
+  assert.equal(map.sources.roads.data.features.length, roads.features.length);
+  mode = "empty";
+  await controller.reload();
+  assert.equal(states.at(-1).state, "empty");
+  assert.equal(states.at(-1).graphVersion, roads.graph_version);
+  mode = "road-error";
+  const failed = controller.reload();
+  assert.equal(states.at(-1).graphVersion, undefined);
+  await failed;
+  assert.equal(states.at(-1).state, "error");
+  assert.equal(states.at(-1).graphVersion, undefined);
+  assert.equal(map.sources.roads.data.features.length, 0);
+});
+
 test("API adapter sends explicit POST request and never falls back to mock", async () => {
   const calls = [];
   const fetcher = async (...args) => { calls.push(args); return { ok: true, json: async () => response }; };
