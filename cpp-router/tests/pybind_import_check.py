@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import json
+import math
+from pathlib import Path
+
 import freight_router_py
 
 
@@ -33,10 +37,22 @@ def main() -> int:
 
     router = freight_router_py.RouterGraph(*snapshot_args)
     result = router.shortest_path(1, 6)
+    expected = json.loads(
+        (Path(__file__).resolve().parents[2] / "contracts" / "examples" / "route-result.json")
+        .read_text(encoding="utf-8")
+    )
 
-    assert result["status"] == "ok"
-    assert result["edges"] == [101, 103, 105]
-    assert result["distance_m"] == 3000.0
+    assert result["status"] == expected["status"]
+    assert result["nodes"] == expected["nodes"]
+    assert result["edges"] == expected["edges"]
+    assert result["distance_m"] == expected["distance_m"]
+    assert math.isclose(result["weighted_risk"], expected["weighted_risk"], rel_tol=1e-6)
+    assert math.isclose(result["max_edge_risk"], expected["max_edge_risk"], rel_tol=1e-6)
+    assert result["expanded_nodes"] == expected["expanded_nodes"]
+    astar_result = router.astar_path(1, 6)
+    assert astar_result["distance_m"] == result["distance_m"]
+    assert astar_result["edges"] == result["edges"]
+    assert freight_router_py.astar_path_from_snapshot(*snapshot_args, 1, 6) == astar_result
     compatible_result = freight_router_py.shortest_path_from_snapshot(*snapshot_args, 1, 6)
     assert compatible_result == result
     same_node = freight_router_py.shortest_path_from_snapshot(
@@ -57,8 +73,11 @@ def main() -> int:
     assert same_node["status"] == "ok"
     assert same_node["edges"] == []
     assert same_node["distance_m"] == 0.0
+    assert same_node["weighted_risk"] == 0.0
+    assert same_node["max_edge_risk"] == 0.0
     assert router.shortest_path(999, 6)["status"] == "invalid_source"
     assert router.shortest_path(1, 999)["status"] == "invalid_target"
+
     disconnected = freight_router_py.RouterGraph(
         "native-check",
         "native-check-v1",
@@ -73,11 +92,20 @@ def main() -> int:
         [0.0],
     )
     assert disconnected.shortest_path(1, 3)["status"] == "unreachable"
+
     try:
         freight_router_py.RouterGraph(
-            "invalid", "invalid-v1", 1,
-            [1, 1], [29.75, 29.75], [-95.4, -95.4],
-            [], [], [], [], [],
+            "invalid",
+            "invalid-v1",
+            1,
+            [1, 1],
+            [29.75, 29.75],
+            [-95.4, -95.4],
+            [],
+            [],
+            [],
+            [],
+            [],
         )
     except freight_router_py.GraphLoadError:
         pass

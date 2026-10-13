@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -106,6 +107,60 @@ class AppTests(unittest.TestCase):
         self.assertEqual(payload["shortest"]["edge_ids"], ["101", "103", "105"])
         self.assertEqual(payload["shortest"]["distance_m"], 3000.0)
         self.assertEqual(payload["safest"]["status"], "unavailable")
+
+    def test_route_compare_serializes_signed_int64_edge_ids(self) -> None:
+        entry = self.client.app.state.router_registry.entry_for("dev-mini")
+        negative_edge = entry.snapshot.edges[0].model_copy(update={"edge_id": -1})
+        entry.snapshot = replace(
+            entry.snapshot,
+            edges=(negative_edge, *entry.snapshot.edges[1:]),
+        )
+
+        class FakeRouterGraph:
+            def shortest_path(self, source: int, target: int) -> dict[str, object]:
+                return {
+                    "status": "ok",
+                    "nodes": [source, target],
+                    "edges": [-1],
+                    "distance_m": negative_edge.distance_m,
+                }
+
+        entry.graph = FakeRouterGraph()
+        response = self.client.post(
+            "/api/v1/routes/compare",
+            json={"data_pack": "dev-mini", "origin_node_id": "1", "destination_node_id": "2"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["shortest"]["edge_ids"], ["-1"])
+
+    def test_route_compare_same_node_has_null_geometry(self) -> None:
+        class FakeRouterGraph:
+            def __init__(self, *args):
+                pass
+
+            def shortest_path(self, source: int, target: int) -> dict[str, object]:
+                return {
+                    "status": "ok",
+                    "nodes": [source],
+                    "edges": [],
+                    "distance_m": 0.0,
+                }
+
+        with patch(
+            "importlib.import_module",
+            return_value=SimpleNamespace(RouterGraph=FakeRouterGraph),
+        ):
+            response = self.client.post(
+                "/api/v1/routes/compare",
+                json={"data_pack": "dev-mini", "origin_node_id": "1", "destination_node_id": "1"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()["shortest"]
+        self.assertEqual(payload["edge_ids"], [])
+        self.assertEqual(payload["distance_m"], 0.0)
+        self.assertIsNone(payload["geometry"])
 
     def test_unknown_route_data_pack_returns_404_without_fixture_fallback(self) -> None:
         response = self.client.post(

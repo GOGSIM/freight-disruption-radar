@@ -10,3 +10,10 @@ Python ↔ C++ batch-граница для дорожного графа заф�
 Публичный GraphLoader API, ошибки, ownership памяти и правила атомарности
 зафиксированы в [`graph-loader-v0.md`](graph-loader-v0.md) и реализованы в
 `cpp-router/src/graph_loader.cpp`.
+
+Публичный shortest-path result и стабильные статусы определены в
+[`route-result-v0.md`](route-result-v0.md).
+Week 5–6 risk metrics, risk field и A* correctness boundary описаны в
+[`route-result-v1.md`](route-result-v1.md). Текущий pybind payload находится в
+`examples/route-result.json`; исторический v0 сохранён отдельно как
+`examples/route-result-v0.json`.
