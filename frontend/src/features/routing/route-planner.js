@@ -14,6 +14,7 @@ export const routePlannerStops = Object.freeze([
 const stopsById = new Map(routePlannerStops.map((stop) => [stop.id, stop]));
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = (2n ** 63n) - 1n;
+const RISK_COMPARISON_EPSILON = 1e-6;
 
 function getStop(stopId) {
   const stop = stopsById.get(stopId);
@@ -93,7 +94,7 @@ function validateVariant(variant, allowUnavailable = false) {
       || variant.max_edge_risk < 0 || variant.max_edge_risk > 1) {
     throw new TypeError("Invalid route variant response");
   }
-  if (variant.weighted_risk > variant.max_edge_risk) {
+  if (variant.weighted_risk > variant.max_edge_risk + RISK_COMPARISON_EPSILON) {
     throw new TypeError("Invalid route risk metrics");
   }
   if (variant.distance_m === 0) {

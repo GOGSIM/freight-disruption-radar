@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from backend.app.schemas import (
     ApiErrorEnvelope,
@@ -15,7 +15,10 @@ from backend.app.schemas import (
     HazardListItem,
     RegionResponse,
     RiskPredictionResponse,
+    RoadFeatureProperties,
+    RouteCompareRequest,
     RouteComparisonResponse,
+    RouteVariant,
 )
 
 
@@ -48,7 +51,55 @@ class ContractSchemaTests(unittest.TestCase):
                 else:
                     contract.model_validate(payload)
 
+    def test_route_contract_accepts_canonical_signed_int64_ids(self) -> None:
+        for edge_id in (
+            "-9223372036854775808",
+            "-1",
+            "0",
+            "9223372036854775807",
+        ):
+            with self.subTest(edge_id=edge_id):
+                variant = RouteVariant(
+                    edge_ids=[edge_id],
+                    distance_m=1.0,
+                    weighted_risk=0.1,
+                    max_edge_risk=0.1,
+                    geometry={"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
+                )
+                self.assertEqual(variant.edge_ids, [edge_id])
+                self.assertEqual(
+                    RoadFeatureProperties(
+                        edge_id=edge_id, road_class="unclassified"
+                    ).edge_id,
+                    edge_id,
+                )
+
+    def test_route_contract_rejects_noncanonical_or_out_of_range_ids(self) -> None:
+        for edge_id in (
+            "-0",
+            "+1",
+            "01",
+            "-9223372036854775809",
+            "9223372036854775808",
+        ):
+            with self.subTest(edge_id=edge_id), self.assertRaises(ValidationError):
+                RouteVariant(
+                    edge_ids=[edge_id],
+                    distance_m=1.0,
+                    weighted_risk=0.1,
+                    max_edge_risk=0.1,
+                    geometry={"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
+                )
+
+    def test_route_request_accepts_signed_int64_node_ids(self) -> None:
+        request = RouteCompareRequest(
+            origin_node_id="-9223372036854775808",
+            destination_node_id="9223372036854775807",
+        )
+
+        self.assertEqual(request.origin_node_id, "-9223372036854775808")
+        self.assertEqual(request.destination_node_id, "9223372036854775807")
+
 
 if __name__ == "__main__":
     unittest.main()
-

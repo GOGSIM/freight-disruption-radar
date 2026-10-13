@@ -80,19 +80,19 @@ test("route comparison projects both alternatives in one coordinate frame", () =
 });
 
 test("route planner preserves int64 edge IDs as strings", () => {
-  const largeEdgeId = "9223372036854775807";
+  const edgeIds = ["-9223372036854775808", "-1", "0", "9223372036854775807"];
   const response = {
     ...fixture,
     shortest: {
       ...fixture.shortest,
-      edge_ids: [largeEdgeId],
+      edge_ids: edgeIds,
     },
   };
 
   assert.equal(validateRouteComparisonResponse(response), response);
   assert.deepEqual(
     previewRoute("zone-west", "zone-east", response).shortest.edgeIds,
-    [largeEdgeId],
+    edgeIds,
   );
   assert.throws(
     () => validateRouteComparisonResponse({
@@ -107,6 +107,33 @@ test("route planner preserves int64 edge IDs as strings", () => {
       shortest: { ...response.shortest, edge_ids: ["9223372036854775808"] },
     }),
     /route variant/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...response,
+      shortest: { ...response.shortest, edge_ids: ["-9223372036854775809"] },
+    }),
+    /route variant/,
+  );
+});
+
+test("route planner tolerates backend risk rounding at six decimals", () => {
+  const response = {
+    ...fixture,
+    shortest: {
+      ...fixture.shortest,
+      weighted_risk: 0.123457,
+      max_edge_risk: 0.1234567,
+    },
+  };
+
+  assert.equal(validateRouteComparisonResponse(response), response);
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...response,
+      shortest: { ...response.shortest, weighted_risk: 0.123459 },
+    }),
+    /risk metrics/,
   );
 });
 
