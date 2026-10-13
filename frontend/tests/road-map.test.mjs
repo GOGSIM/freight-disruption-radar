@@ -60,6 +60,24 @@ test("shortest-only, unreachable and same-node results", () => {
   for (const shortest of [null, { status: "ok", distance_m: 0, edge_ids: [], geometry: null }]) {
     assert.equal(routeCollection({ ...shortestOnly, shortest }, roads.graph_version).features.length, 0);
   }
+  assert.throws(() => routeCollection({
+    ...shortestOnly,
+    shortest: {
+      status: "ok",
+      distance_m: 0,
+      edge_ids: [],
+      geometry: { type: "LineString", coordinates: [[0, 0], [0, 0]] },
+    },
+  }, roads.graph_version), /zero-length/);
+  assert.throws(() => routeCollection({
+    ...shortestOnly,
+    shortest: {
+      status: "ok",
+      distance_m: 1,
+      edge_ids: [],
+      geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] },
+    },
+  }, roads.graph_version), /route response/);
 });
 
 test("route draws above roads and visibility toggles include halo", () => {

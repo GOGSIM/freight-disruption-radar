@@ -50,8 +50,11 @@ export function routeCollection(response, graphVersion) {
       || response.shortest.distance_m < 0) throw new Error("Invalid route response");
   const geometry = response.shortest.geometry;
   // A zero-edge same-node route is a valid empty path, not an invented line.
-  if (response.shortest.distance_m === 0 && response.shortest.edge_ids?.length === 0
-      && geometry === null) return emptyCollection();
+  if (response.shortest.distance_m === 0) {
+    if (response.shortest.edge_ids.length === 0 && geometry === null) return emptyCollection();
+    throw new Error("Invalid zero-length route response");
+  }
+  if (response.shortest.edge_ids.length === 0) throw new Error("Invalid route response");
   return { type: "FeatureCollection", features: [
     { type: "Feature", properties: {}, geometry: line(geometry) },
   ] };

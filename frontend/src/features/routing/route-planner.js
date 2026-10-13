@@ -100,10 +100,10 @@ function validateVariant(variant, allowUnavailable = false) {
   if (variant.distance_m === 0) {
     if (variant.edge_ids.length !== 0
         || variant.weighted_risk !== 0
-        || variant.max_edge_risk !== 0) {
+        || variant.max_edge_risk !== 0
+        || variant.geometry !== null) {
       throw new TypeError("Invalid zero-length route variant response");
     }
-    validateGeometry(variant.geometry, true);
     return;
   }
   if (variant.edge_ids.length === 0) {
@@ -250,13 +250,7 @@ export function previewRoute(originId, destinationId, mockResponse) {
       distanceM: 0,
       weightedRisk: 0,
       maxEdgeRisk: 0,
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [request.origin.lon, request.origin.lat],
-          [request.origin.lon, request.origin.lat],
-        ],
-      },
+      geometry: null,
     };
     return {
       status: "ready",

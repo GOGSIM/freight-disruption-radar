@@ -221,6 +221,16 @@ test("route planner accepts a zero route without invented geometry", () => {
 
   assert.equal(validateRouteComparisonResponse(zeroRoute), zeroRoute);
   assert.equal(routeGeometryToSvgPath(zeroRoute.shortest.geometry), "");
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...zeroRoute,
+      shortest: {
+        ...zeroRoute.shortest,
+        geometry: { type: "LineString", coordinates: [[0, 0], [0, 0]] },
+      },
+    }),
+    /zero-length/,
+  );
 });
 
 test("route planner treats matching endpoints as a valid zero route", () => {
@@ -229,6 +239,9 @@ test("route planner treats matching endpoints as a valid zero route", () => {
   assert.equal(route.status, "ready");
   assert.deepEqual(route.shortest.edgeIds, []);
   assert.equal(route.shortest.distanceM, 0);
+  assert.equal(route.shortest.geometry, null);
+  assert.equal(route.safest.geometry, null);
+  assert.equal(routeGeometryToSvgPath(route.shortest.geometry), "");
 });
 
 test("route planner does not reuse the forward fixture for a reverse request", () => {

@@ -168,10 +168,20 @@ class RouteVariant(BaseModel):
             raise ValueError("available route requires a finite non-negative distance")
         if self.weighted_risk is None or self.max_edge_risk is None:
             raise ValueError("available route requires risk metrics")
-        if self.distance_m == 0 and not self.edge_ids:
-            if self.geometry is not None:
-                raise ValueError("zero-length route geometry must be null")
-        elif self.geometry is None:
+        if self.distance_m == 0:
+            if (
+                self.edge_ids
+                or self.weighted_risk != 0
+                or self.max_edge_risk != 0
+                or self.geometry is not None
+            ):
+                raise ValueError(
+                    "zero-length route requires no edges, zero risk metrics, and null geometry"
+                )
+            return self
+        if not self.edge_ids:
+            raise ValueError("positive-length route requires at least one edge")
+        if self.geometry is None:
             raise ValueError("non-empty route requires geometry")
         return self
 
