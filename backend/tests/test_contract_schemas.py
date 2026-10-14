@@ -51,6 +51,28 @@ class ContractSchemaTests(unittest.TestCase):
                 else:
                     contract.model_validate(payload)
 
+    def test_hazard_severity_accepts_explicit_unknown_and_valid_numbers(self) -> None:
+        for model, payload in (
+            (HazardListItem, self.load("hazards.json")[0]),
+            (HazardDetailResponse, self.load("hazard-detail.json")),
+        ):
+            for severity in (None, 0, 0.5, 1):
+                with self.subTest(model=model.__name__, severity=severity):
+                    result = model.model_validate({**payload, "severity": severity})
+                    self.assertEqual(result.model_dump(mode="json")["severity"], severity)
+
+    def test_hazard_severity_rejects_invalid_numbers_and_missing_field(self) -> None:
+        for model, payload in (
+            (HazardListItem, self.load("hazards.json")[0]),
+            (HazardDetailResponse, self.load("hazard-detail.json")),
+        ):
+            for severity in (-0.1, 1.1, float("nan"), float("inf")):
+                with self.subTest(model=model.__name__, severity=severity):
+                    with self.assertRaises(ValidationError):
+                        model.model_validate({**payload, "severity": severity})
+            with self.assertRaises(ValidationError):
+                model.model_validate({k: v for k, v in payload.items() if k != "severity"})
+
     def test_route_contract_accepts_canonical_signed_int64_ids(self) -> None:
         for edge_id in (
             "-9223372036854775808",
