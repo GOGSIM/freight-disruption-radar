@@ -17,3 +17,6 @@ Week 5–6 risk metrics, risk field и A* correctness boundary описаны в
 [`route-result-v1.md`](route-result-v1.md). Текущий pybind payload находится в
 `examples/route-result.json`; исторический v0 сохранён отдельно как
 `examples/route-result-v0.json`.
+Week 7 risk-aware objective, shortest/safest comparison и граница
+model-risk → native router зафиксированы в
+[`route-result-v2.md`](route-result-v2.md).

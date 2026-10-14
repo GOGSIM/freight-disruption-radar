@@ -2,11 +2,12 @@ import { createMapController, installLayers, makeLoaders, setLayerVisible } from
 
 const status = document.querySelector("#map-status");
 const controls = [...document.querySelectorAll("button, input")];
-function report({ state, message, graphVersion }) {
+function report({ state, message, graphVersion, riskVersion }) {
   status.dataset.state = state;
   status.textContent = message;
   document.querySelector("#map").setAttribute("aria-busy", String(state === "loading"));
   document.querySelector("#graph-version").textContent = graphVersion ?? "—";
+  document.querySelector("#risk-version").textContent = riskVersion ?? "—";
 }
 try {
   const maplibregl = await import("./maplibre-gl.mjs");
@@ -33,8 +34,10 @@ try {
     controls.forEach((control) => { control.disabled = false; });
     document.querySelector("#roads-toggle").addEventListener("change", (event) =>
       setLayerVisible(map, "roads", event.target.checked));
-    document.querySelector("#route-toggle").addEventListener("change", (event) =>
-      setLayerVisible(map, "route", event.target.checked));
+    document.querySelector("#shortest-route-toggle").addEventListener("change", (event) =>
+      setLayerVisible(map, "shortest", event.target.checked));
+    document.querySelector("#safest-route-toggle").addEventListener("change", (event) =>
+      setLayerVisible(map, "safest", event.target.checked));
     document.querySelector("#retry").addEventListener("click", controller.reload);
     document.querySelector("#fit").addEventListener("click", controller.fit);
     window.addEventListener("pagehide", () => { controller.dispose(); map.remove(); }, { once: true });

@@ -56,4 +56,19 @@ struct RouteResult {
     const RiskField& risk_field
 );
 
+[[nodiscard]] RouteResult risk_aware_path(
+    const Graph& graph,
+    NodeId source,
+    NodeId target,
+    double risk_lambda
+);
+
+[[nodiscard]] RouteResult risk_aware_path(
+    const Graph& graph,
+    NodeId source,
+    NodeId target,
+    const RiskField& risk_field,
+    double risk_lambda
+);
+
 }

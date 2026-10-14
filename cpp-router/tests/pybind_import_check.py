@@ -4,6 +4,8 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
+
 import freight_router_py
 
 
@@ -55,6 +57,91 @@ def main() -> int:
     assert freight_router_py.astar_path_from_snapshot(*snapshot_args, 1, 6) == astar_result
     compatible_result = freight_router_py.shortest_path_from_snapshot(*snapshot_args, 1, 6)
     assert compatible_result == result
+
+    overlay_ids = [103, 109]
+    overlay_probabilities = [0.9, 0.1]
+    shortest_with_risk = router.shortest_path_with_risk(
+        1, 6, overlay_ids, overlay_probabilities
+    )
+    safest = router.risk_aware_path(1, 6, overlay_ids, overlay_probabilities, 2.0)
+    assert shortest_with_risk["edges"] == [101, 103, 105]
+    assert math.isclose(shortest_with_risk["weighted_risk"], 0.3733333333, rel_tol=1e-6)
+    assert math.isclose(shortest_with_risk["max_edge_risk"], 0.9, rel_tol=1e-6)
+    assert safest["edges"] == [107, 109, 111]
+    assert safest["distance_m"] == 3600.0
+    assert math.isclose(safest["weighted_risk"], 0.15, rel_tol=1e-6)
+    assert math.isclose(safest["max_edge_risk"], 0.2, rel_tol=1e-6)
+    assert router.risk_aware_path(1, 6, overlay_ids, overlay_probabilities, 0.0) == shortest_with_risk
+    numpy_safest = router.risk_aware_path(
+        1,
+        6,
+        np.asarray(overlay_ids, dtype=np.int64),
+        np.asarray(overlay_probabilities, dtype=np.float32),
+        2.0,
+    )
+    assert numpy_safest == safest
+
+    def expect_value_error(callable_object) -> None:
+        try:
+            callable_object()
+        except ValueError:
+            return
+        raise AssertionError("invalid risk overlay input must raise ValueError")
+
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103], []))
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103, 103], [0.1, 0.2]))
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [999], [0.1]))
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103.0], [0.1]))
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [True], [0.1]))
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [[103]], [0.1]))
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103], [[0.1]]))
+    expect_value_error(
+        lambda: router.shortest_path_with_risk(
+            1, 6, np.asarray([[103]], dtype=np.int64), np.asarray([0.1])
+        )
+    )
+    expect_value_error(
+        lambda: router.shortest_path_with_risk(
+            1, 6, np.asarray([103]), np.asarray([[0.1]], dtype=np.float32)
+        )
+    )
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103], [True]))
+    expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103], [1.00000001]))
+    expect_value_error(
+        lambda: router.shortest_path_with_risk(1, 6, [(2**63)], [0.1])
+    )
+    for invalid_probability in (-0.1, 1.1, math.nan, math.inf):
+        expect_value_error(
+            lambda value=invalid_probability: router.shortest_path_with_risk(
+                1, 6, [103], [value]
+            )
+        )
+    for invalid_lambda in (-1.0, math.nan, math.inf):
+        expect_value_error(
+            lambda value=invalid_lambda: router.risk_aware_path(1, 6, [], [], value)
+        )
+        expect_value_error(
+            lambda value=invalid_lambda: router.risk_aware_path(1, 1, [], [], value)
+        )
+
+    boundary_router = freight_router_py.RouterGraph(
+        "signed-int64",
+        "signed-int64-v1",
+        1,
+        [-(2**63), 0, (2**63) - 1],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.1, 0.2],
+        [-1, 0],
+        [-(2**63), 0],
+        [0, (2**63) - 1],
+        [1.0, 1.0],
+        [0.0, 0.0],
+    )
+    boundary_result = boundary_router.shortest_path_with_risk(
+        -(2**63), (2**63) - 1, [-1, 0], [0.25, 0.75]
+    )
+    assert boundary_result["edges"] == [-1, 0]
+    assert boundary_result["weighted_risk"] == 0.5
     same_node = freight_router_py.shortest_path_from_snapshot(
         "dev-mini",
         "dev-mini-v1",
@@ -75,6 +162,9 @@ def main() -> int:
     assert same_node["distance_m"] == 0.0
     assert same_node["weighted_risk"] == 0.0
     assert same_node["max_edge_risk"] == 0.0
+    same_node_with_risk = router.risk_aware_path(1, 1, [], [], 2.0)
+    assert same_node_with_risk["edges"] == []
+    assert same_node_with_risk["distance_m"] == 0.0
     assert router.shortest_path(999, 6)["status"] == "invalid_source"
     assert router.shortest_path(1, 999)["status"] == "invalid_target"
 

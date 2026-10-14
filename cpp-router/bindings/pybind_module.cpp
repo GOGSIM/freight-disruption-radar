@@ -1,6 +1,9 @@
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <pybind11/numpy.h>
@@ -91,6 +94,71 @@ freight_router::Graph graph_from_snapshot_arrays(
     return freight_router::build_graph(snapshot);
 }
 
+freight_router::RiskField risk_field_from_arrays(
+    const freight_router::Graph& graph,
+    const py::sequence& edge_ids,
+    const py::sequence& probabilities
+) {
+    const auto require_one_dimension = [](const py::sequence& values, const char* name) {
+        if (py::isinstance<py::array>(values)
+            && py::reinterpret_borrow<py::array>(values).ndim() != 1) {
+            throw py::value_error(std::string{name} + " must be one-dimensional");
+        }
+    };
+    require_one_dimension(edge_ids, "risk edge IDs");
+    require_one_dimension(probabilities, "risk probabilities");
+
+    const py::ssize_t size = py::len(edge_ids);
+    if (size != static_cast<py::ssize_t>(py::len(probabilities))) {
+        throw py::value_error("risk edge IDs and probabilities must have the same length");
+    }
+
+    std::unordered_map<freight_router::EdgeId, float> overrides;
+    overrides.reserve(static_cast<std::size_t>(size));
+    for (py::ssize_t index = 0; index < size; ++index) {
+        const py::object edge_value = edge_ids[index];
+        if (PyBool_Check(edge_value.ptr()) || !PyIndex_Check(edge_value.ptr())) {
+            throw py::value_error("risk edge ID must be an exact signed integer");
+        }
+        PyObject* indexed = PyNumber_Index(edge_value.ptr());
+        if (indexed == nullptr) {
+            PyErr_Clear();
+            throw py::value_error("risk edge ID must be an exact signed integer");
+        }
+        const py::object exact_integer = py::reinterpret_steal<py::object>(indexed);
+        const long long parsed_edge_id = PyLong_AsLongLong(exact_integer.ptr());
+        if (PyErr_Occurred() != nullptr) {
+            PyErr_Clear();
+            throw py::value_error("risk edge ID must fit signed int64");
+        }
+        const freight_router::EdgeId edge_id = static_cast<freight_router::EdgeId>(
+            parsed_edge_id
+        );
+
+        const py::object probability_value = probabilities[index];
+        if (PyBool_Check(probability_value.ptr())) {
+            throw py::value_error("risk probability must be a real number");
+        }
+        const double parsed_probability = PyFloat_AsDouble(probability_value.ptr());
+        if (PyErr_Occurred() != nullptr) {
+            PyErr_Clear();
+            throw py::value_error("risk probability must be a real number");
+        }
+        if (!graph.contains_edge(edge_id)) {
+            throw py::value_error("risk overlay contains an unknown edge ID");
+        }
+        if (!std::isfinite(parsed_probability)
+            || parsed_probability < 0.0
+            || parsed_probability > 1.0) {
+            throw py::value_error("risk probability must be finite and within zero and one");
+        }
+        if (!overrides.emplace(edge_id, static_cast<float>(parsed_probability)).second) {
+            throw py::value_error("risk overlay contains a duplicate edge ID");
+        }
+    }
+    return freight_router::RiskField{std::move(overrides)};
+}
+
 class RouterGraph {
 public:
     RouterGraph(
@@ -132,6 +200,35 @@ public:
         freight_router::NodeId target
     ) const {
         return route_to_dict(freight_router::astar_shortest_path(graph_, source, target));
+    }
+
+    [[nodiscard]] py::dict shortest_path_with_risk(
+        freight_router::NodeId source,
+        freight_router::NodeId target,
+        const py::sequence& edge_ids,
+        const py::sequence& probabilities
+    ) const {
+        const freight_router::RiskField risk_field = risk_field_from_arrays(
+            graph_, edge_ids, probabilities
+        );
+        return route_to_dict(
+            freight_router::dijkstra_shortest_path(graph_, source, target, risk_field)
+        );
+    }
+
+    [[nodiscard]] py::dict risk_aware_path(
+        freight_router::NodeId source,
+        freight_router::NodeId target,
+        const py::sequence& edge_ids,
+        const py::sequence& probabilities,
+        double risk_lambda
+    ) const {
+        const freight_router::RiskField risk_field = risk_field_from_arrays(
+            graph_, edge_ids, probabilities
+        );
+        return route_to_dict(
+            freight_router::risk_aware_path(graph_, source, target, risk_field, risk_lambda)
+        );
     }
 
 private:
@@ -203,7 +300,7 @@ py::dict astar_path_from_snapshot(
 }
 
 PYBIND11_MODULE(freight_router_py, module) {
-    module.doc() = "Python bindings for the freight router Dijkstra and A* core";
+    module.doc() = "Python bindings for Dijkstra, A*, and risk-aware freight routing";
     py::register_exception<freight_router::GraphLoadError>(module, "GraphLoadError");
     py::enum_<freight_router::GraphLoadErrorCode>(module, "GraphLoadErrorCode")
         .value("invalid_metadata", freight_router::GraphLoadErrorCode::invalid_metadata)
@@ -249,7 +346,24 @@ PYBIND11_MODULE(freight_router_py, module) {
             "edge_base_risk"_a
         )
         .def("shortest_path", &RouterGraph::shortest_path, "source"_a, "target"_a)
-        .def("astar_path", &RouterGraph::astar_path, "source"_a, "target"_a);
+        .def("astar_path", &RouterGraph::astar_path, "source"_a, "target"_a)
+        .def(
+            "shortest_path_with_risk",
+            &RouterGraph::shortest_path_with_risk,
+            "source"_a,
+            "target"_a,
+            "edge_ids"_a,
+            "probabilities"_a
+        )
+        .def(
+            "risk_aware_path",
+            &RouterGraph::risk_aware_path,
+            "source"_a,
+            "target"_a,
+            "edge_ids"_a,
+            "probabilities"_a,
+            "risk_lambda"_a
+        );
     module.def(
         "shortest_path_from_snapshot",
         &shortest_path_from_snapshot,

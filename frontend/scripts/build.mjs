@@ -2,10 +2,14 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { routePlannerStops } from "../src/features/routing/route-planner.js";
+import {
+  routePlannerStops,
+  validateRiskLambda,
+} from "../src/features/routing/route-planner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
+const routeRiskLambda = validateRiskLambda(Number(process.env.VITE_ROUTE_RISK_LAMBDA ?? "2"));
 const osmRoute = JSON.parse(await readFile(
   resolve(root, "../data/sample/osm-houston-downtown/expected-route.json"), "utf8"));
 const routePlannerMockResponse = JSON.parse(await readFile(
@@ -464,23 +468,32 @@ await writeFile(
         list.innerHTML = rows.map((row) => '<li class="row">' + row + '</li>').join("");
       }
 
+      let loadGeneration = 0;
+      let activeLoad = null;
       async function load() {
+        const current = ++loadGeneration;
+        activeLoad?.abort();
+        activeLoad = new AbortController();
+        const { signal } = activeLoad;
         statusEl.textContent = "Loading...";
         const [packs, summary, hazards, risk, routes] = await Promise.all([
-          getJson("/data-packs"),
-          getJson("/freight/summary"),
-          getJson("/hazards"),
-          getJson("/risk/prediction"),
+          getJson("/data-packs", { signal }),
+          getJson("/freight/summary", { signal }),
+          getJson("/hazards", { signal }),
+          getJson("/risk/prediction", { signal }),
           getJson("/routes/compare", {
+            signal,
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
             body: JSON.stringify(${jsonForHtml({
               data_pack: osmRoute.data_pack,
               origin_node_id: osmRoute.origin_node_id,
               destination_node_id: osmRoute.destination_node_id,
+              risk_lambda: routeRiskLambda,
             })}),
           }),
         ]);
+        if (current !== loadGeneration) return;
 
         document.querySelector("#tonnage").textContent = formatNumber.format(summary.total_tonnage);
         document.querySelector("#value").textContent = formatCurrency.format(summary.total_value_usd);
@@ -511,17 +524,17 @@ await writeFile(
         statusEl.textContent = "API online";
       }
 
-      document.querySelector("#reload").addEventListener("click", () => {
-        load().catch((error) => {
-          statusEl.textContent = "API error";
-          console.error(error);
-        });
-      });
-
-      load().catch((error) => {
+      function reportLoadError(error) {
+        if (error.name === "AbortError") return;
         statusEl.textContent = "API error";
         console.error(error);
+      }
+
+      document.querySelector("#reload").addEventListener("click", () => {
+        load().catch(reportLoadError);
       });
+
+      load().catch(reportLoadError);
     </script>
   </body>
 </html>
@@ -558,14 +571,16 @@ const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
 const mapConfig = { mode: mapMode };
 if (mapMode === "api") {
+  const routeRequest = process.env.VITE_MAP_ROUTE_REQUEST
+    ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
+    : { data_pack: osmRoute.data_pack, origin_node_id: osmRoute.origin_node_id,
+      destination_node_id: osmRoute.destination_node_id, risk_lambda: routeRiskLambda };
+  validateRiskLambda(routeRequest.risk_context?.risk_lambda ?? routeRequest.risk_lambda);
   Object.assign(mapConfig, {
     roadsUrl: process.env.VITE_MAP_ROADS_URL
       ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(osmRoute.data_pack)}`,
     routeUrl: process.env.VITE_MAP_ROUTE_URL ?? `${apiUrl}/routes/compare`,
-    request: process.env.VITE_MAP_ROUTE_REQUEST
-      ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
-      : { data_pack: osmRoute.data_pack, origin_node_id: osmRoute.origin_node_id,
-        destination_node_id: osmRoute.destination_node_id },
+    request: routeRequest,
   });
 }
 await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");

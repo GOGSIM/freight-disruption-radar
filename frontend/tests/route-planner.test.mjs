@@ -10,6 +10,7 @@ import {
   routeGeometryToSvgPath,
   routePlannerStops,
   validateRouteComparisonResponse,
+  validateRiskLambda,
 } from "../src/features/routing/route-planner.js";
 
 const fixture = JSON.parse(await readFile(
@@ -32,6 +33,18 @@ test("route planner builds the Week 3 coordinate request", () => {
   assert.deepEqual(buildRouteRequest("zone-west", "zone-east"), requestFixture);
 });
 
+test("route planner parameterizes and validates risk_lambda", () => {
+  assert.equal(buildRouteRequest("zone-west", "zone-east", 0).risk_lambda, 0);
+  assert.equal(buildRouteRequest("zone-west", "zone-east", 3.5).risk_lambda, 3.5);
+  assert.equal(validateRiskLambda(2), 2);
+  for (const value of [-1, Number.NaN, Number.POSITIVE_INFINITY, "2", null]) {
+    assert.throws(
+      () => buildRouteRequest("zone-west", "zone-east", value),
+      /risk_lambda/,
+    );
+  }
+});
+
 test("route planner consumes the versioned mock response", () => {
   const route = previewRoute("zone-west", "zone-east", fixture);
 
@@ -52,6 +65,22 @@ test("route comparison quantifies the safer mock trade-off", () => {
   assert.equal(comparison.distanceDeltaPercent, 20);
   assert.ok(comparison.weightedRiskReduction > 0);
   assert.ok(comparison.maxRiskReduction > 0);
+});
+
+test("route comparison clamps sub-micro deltas to zero", () => {
+  const route = previewRoute("zone-west", "zone-east", fixture);
+  const comparison = compareRouteVariants(route.shortest, {
+    ...route.safest,
+    distanceM: route.shortest.distanceM + 5e-7,
+    weightedRisk: route.shortest.weightedRisk - 5e-7,
+    maxEdgeRisk: route.shortest.maxEdgeRisk + 5e-7,
+  });
+
+  assert.equal(comparison.distanceDeltaM, 0);
+  assert.equal(comparison.distanceDeltaPercent, 0);
+  assert.equal(comparison.weightedRiskReduction, 0);
+  assert.equal(comparison.weightedRiskReductionPercent, 0);
+  assert.equal(comparison.maxRiskReduction, 0);
 });
 
 test("route planner projects API GeoJSON into the geometry preview", () => {
@@ -163,6 +192,10 @@ test("data refresh does not replace the explicit route preview", async () => {
 
   assert.ok(loadStart >= 0 && loadEnd > loadStart);
   assert.doesNotMatch(loadFunction, /renderRouteGeometry/);
+  assert.match(loadFunction, /const current = \+\+loadGeneration/);
+  assert.match(loadFunction, /activeLoad\?\.abort\(\)/);
+  assert.match(loadFunction, /if \(current !== loadGeneration\) return/);
+  assert.match(loadFunction, /getJson\("\/routes\/compare", \{\s+signal,/);
 });
 
 test("an unavailable preview clears metrics from the previous route", async () => {
@@ -207,16 +240,18 @@ test("route planner accepts a shortest-only Week 4 response", () => {
 });
 
 test("route planner accepts a zero route without invented geometry", () => {
+  const zeroVariant = {
+    status: "ok",
+    edge_ids: [],
+    distance_m: 0,
+    weighted_risk: 0,
+    max_edge_risk: 0,
+    geometry: null,
+  };
   const zeroRoute = {
     ...fixture,
-    shortest: {
-      status: "ok",
-      edge_ids: [],
-      distance_m: 0,
-      weighted_risk: 0,
-      max_edge_risk: 0,
-      geometry: null,
-    },
+    shortest: zeroVariant,
+    safest: zeroVariant,
   };
 
   assert.equal(validateRouteComparisonResponse(zeroRoute), zeroRoute);
@@ -230,6 +265,14 @@ test("route planner accepts a zero route without invented geometry", () => {
       },
     }),
     /zero-length/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({ ...zeroRoute, safest: fixture.safest }),
+    /disagree/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({ ...fixture, safest: zeroVariant }),
+    /disagree/,
   );
 });
 

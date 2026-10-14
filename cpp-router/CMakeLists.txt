@@ -55,6 +55,7 @@ if(BUILD_TESTING)
         tests/graph_loader_test.cpp
         tests/graph_test.cpp
         tests/risk_field_test.cpp
+        tests/risk_aware_test.cpp
         tests/road_graph_test.cpp
         tests/smoke_test.cpp
     )

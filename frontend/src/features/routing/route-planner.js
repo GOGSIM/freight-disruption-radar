@@ -24,14 +24,21 @@ function getStop(stopId) {
   return stop;
 }
 
-export function buildRouteRequest(originId, destinationId) {
+export function validateRiskLambda(riskLambda) {
+  if (!Number.isFinite(riskLambda) || riskLambda < 0) {
+    throw new RangeError("risk_lambda must be a finite non-negative number");
+  }
+  return riskLambda;
+}
+
+export function buildRouteRequest(originId, destinationId, riskLambda = 2) {
   const origin = getStop(originId);
   const destination = getStop(destinationId);
   return {
     data_pack: "dev-mini",
     origin: { ...origin.coordinate },
     destination: { ...destination.coordinate },
-    risk_lambda: 2,
+    risk_lambda: validateRiskLambda(riskLambda),
     scenario_id: null,
   };
 }
@@ -119,6 +126,13 @@ export function validateRouteComparisonResponse(response) {
   }
   validateVariant(response.shortest);
   validateVariant(response.safest, true);
+  if ((response.safest.status ?? "ok") === "ok") {
+    const shortestIsZero = response.shortest.distance_m === 0;
+    const safestIsZero = response.safest.distance_m === 0;
+    if (shortestIsZero !== safestIsZero) {
+      throw new TypeError("Route variants disagree about a zero-length route");
+    }
+  }
   return response;
 }
 
@@ -153,8 +167,12 @@ export function compareRouteVariants(shortest, safest) {
       reason: safest.reason,
     };
   }
-  const distanceDeltaM = safest.distanceM - shortest.distanceM;
-  const riskReduction = shortest.weightedRisk - safest.weightedRisk;
+  const normalizeDelta = (value) => (
+    Math.abs(value) <= RISK_COMPARISON_EPSILON ? 0 : value
+  );
+  const distanceDeltaM = normalizeDelta(safest.distanceM - shortest.distanceM);
+  const riskReduction = normalizeDelta(shortest.weightedRisk - safest.weightedRisk);
+  const maxRiskReduction = normalizeDelta(shortest.maxEdgeRisk - safest.maxEdgeRisk);
   return {
     available: true,
     distanceDeltaM,
@@ -165,7 +183,7 @@ export function compareRouteVariants(shortest, safest) {
     weightedRiskReductionPercent: shortest.weightedRisk === 0
       ? 0
       : (riskReduction / shortest.weightedRisk) * 100,
-    maxRiskReduction: shortest.maxEdgeRisk - safest.maxEdgeRisk,
+    maxRiskReduction,
   };
 }
 
