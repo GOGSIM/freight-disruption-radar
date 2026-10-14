@@ -153,3 +153,14 @@ test("card renders external source as text, with explicit confidence and unknown
   assert.ok(values.includes("Point marker; impact area is unknown"));
   assert.equal(nodes["hazard-detail-retry"].disabled, false);
 });
+
+
+test("FEMA MultiPoint survives list validation and bounds; malformed points are rejected", () => {
+  const geometry = { type: "MultiPoint", coordinates: [[-95.4,29.7],[-95.3,29.8]] };
+  const collection = hazardCollection([{...events[0], geometry}]);
+  assert.deepEqual(collection.features[0].geometry, geometry);
+  assert.deepEqual(collectionBounds(collection), [[-95.4,29.7],[-95.3,29.8]]);
+  for (const coordinates of [[], [[181,0]], [[0]], [[0,NaN]]]) {
+    assert.throws(() => hazardCollection([{...events[0],geometry:{type:"MultiPoint",coordinates}}]));
+  }
+});

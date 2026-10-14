@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -122,6 +123,28 @@ class RoutingAdapterTests(unittest.TestCase):
         self.assertEqual(response.shortest.edge_ids, [])
         self.assertEqual(response.shortest.distance_m, 0.0)
         self.assertIsNone(response.shortest.geometry)
+
+    def test_risk_metrics_use_the_same_six_decimal_precision(self) -> None:
+        router = fake_router_module()
+        registry = fake_registry(router)
+        entry = registry.entry_for("dev-mini")
+        entry.snapshot = replace(
+            entry.snapshot,
+            edges=tuple(
+                edge.model_copy(update={"fixture_risk": 0.1234567})
+                if edge.edge_id in {101, 103, 105}
+                else edge
+                for edge in entry.snapshot.edges
+            ),
+        )
+
+        response = compare_shortest_route(
+            RouteCompareRequest(data_pack="dev-mini", origin_node_id="1", destination_node_id="6"),
+            registry=registry,
+        )
+
+        self.assertEqual(response.shortest.weighted_risk, 0.123457)
+        self.assertEqual(response.shortest.max_edge_risk, 0.123457)
 
     def test_request_requires_exactly_one_endpoint_mode_per_side(self) -> None:
         with self.assertRaisesRegex(ValueError, "origin"):

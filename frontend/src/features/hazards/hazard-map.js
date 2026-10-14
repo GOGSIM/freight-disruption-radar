@@ -18,6 +18,7 @@ function polygon(rings) {
 }
 export function validateGeometry(g) {
   if (g?.type === "Point") position(g.coordinates);
+  else if (g?.type === "MultiPoint" && Array.isArray(g.coordinates) && g.coordinates.length) g.coordinates.forEach(position);
   else if (g?.type === "LineString") line(g.coordinates);
   else if (g?.type === "Polygon") polygon(g.coordinates);
   else if (g?.type === "MultiPolygon" && Array.isArray(g.coordinates) && g.coordinates.length) g.coordinates.forEach(polygon);

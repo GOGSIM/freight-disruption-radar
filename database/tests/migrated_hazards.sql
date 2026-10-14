@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Only after #3 implements the agreed W5 Alembic revision, in a disposable DB.
+-- Run after Alembic upgrade head (202610140001 or later), in a disposable DB.
 BEGIN;
 SET LOCAL TIME ZONE 'UTC';
 \ir foundation_assertions.sql

@@ -9,6 +9,20 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+INT64_MIN = -(2**63)
+INT64_MAX = 2**63 - 1
+CANONICAL_INT64 = re.compile(r"(?:0|[1-9][0-9]*|-[1-9][0-9]*)")
+
+
+def _is_canonical_int64_string(value: object) -> bool:
+    if not isinstance(value, str) or CANONICAL_INT64.fullmatch(value) is None:
+        return False
+    try:
+        parsed = int(value)
+    except ValueError:
+        return False
+    return INT64_MIN <= parsed <= INT64_MAX
+
 
 class HealthLiveResponse(BaseModel):
     status: Literal["ok"]
@@ -134,8 +148,8 @@ class RouteVariant(BaseModel):
 
     @model_validator(mode="after")
     def validate_status_contract(self) -> RouteVariant:
-        if any(not re.fullmatch(r"(?:0|[1-9][0-9]*)", value) for value in self.edge_ids):
-            raise ValueError("route edge IDs must be unsigned decimal strings")
+        if any(not _is_canonical_int64_string(value) for value in self.edge_ids):
+            raise ValueError("route edge IDs must be canonical signed 64-bit decimal strings")
         if self.status == "unavailable":
             if self.edge_ids or any(
                 value is not None
@@ -154,10 +168,20 @@ class RouteVariant(BaseModel):
             raise ValueError("available route requires a finite non-negative distance")
         if self.weighted_risk is None or self.max_edge_risk is None:
             raise ValueError("available route requires risk metrics")
-        if self.distance_m == 0 and not self.edge_ids:
-            if self.geometry is not None:
-                raise ValueError("zero-length route geometry must be null")
-        elif self.geometry is None:
+        if self.distance_m == 0:
+            if (
+                self.edge_ids
+                or self.weighted_risk != 0
+                or self.max_edge_risk != 0
+                or self.geometry is not None
+            ):
+                raise ValueError(
+                    "zero-length route requires no edges, zero risk metrics, and null geometry"
+                )
+            return self
+        if not self.edge_ids:
+            raise ValueError("positive-length route requires at least one edge")
+        if self.geometry is None:
             raise ValueError("non-empty route requires geometry")
         return self
 
@@ -205,11 +229,8 @@ class RouteCompareRequest(BaseModel):
             ("origin_node_id", self.origin_node_id),
             ("destination_node_id", self.destination_node_id),
         ):
-            if value is not None:
-                if not re.fullmatch(r"(?:0|[1-9][0-9]*)", value):
-                    raise ValueError(f"{name} must be an unsigned decimal string")
-                if int(value) > 9_223_372_036_854_775_807:
-                    raise ValueError(f"{name} exceeds signed 64-bit range")
+            if value is not None and not _is_canonical_int64_string(value):
+                raise ValueError(f"{name} must be a canonical signed 64-bit decimal string")
         return self
 
 
@@ -217,6 +238,13 @@ class RoadFeatureProperties(BaseModel):
     edge_id: str
     osm_way_id: str | None = None
     road_class: str
+
+    @field_validator("edge_id")
+    @classmethod
+    def validate_edge_id(cls, value: str) -> str:
+        if not _is_canonical_int64_string(value):
+            raise ValueError("road edge ID must be a canonical signed 64-bit decimal string")
+        return value
 
 
 class RoadFeature(BaseModel):

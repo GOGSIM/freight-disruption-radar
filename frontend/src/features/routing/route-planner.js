@@ -1,37 +1,289 @@
 export const routePlannerStops = Object.freeze([
-  Object.freeze({ id: "houston", label: "Houston" }),
-  Object.freeze({ id: "new-orleans", label: "New Orleans" }),
-  Object.freeze({ id: "baton-rouge", label: "Baton Rouge" }),
+  Object.freeze({
+    id: "zone-west",
+    label: "Dev West",
+    coordinate: Object.freeze({ lat: 29.75, lon: -95.4 }),
+  }),
+  Object.freeze({
+    id: "zone-east",
+    label: "Dev East",
+    coordinate: Object.freeze({ lat: 29.75, lon: -95.34 }),
+  }),
 ]);
 
-const mockRoutes = new Map([
-  ["houston:new-orleans", Object.freeze({ distanceM: 558000, edgeCount: 42 })],
-  ["new-orleans:houston", Object.freeze({ distanceM: 562000, edgeCount: 44 })],
-  ["houston:baton-rouge", Object.freeze({ distanceM: 430000, edgeCount: 31 })],
-  ["baton-rouge:houston", Object.freeze({ distanceM: 433000, edgeCount: 33 })],
-  ["new-orleans:baton-rouge", Object.freeze({ distanceM: 130000, edgeCount: 12 })],
-  ["baton-rouge:new-orleans", Object.freeze({ distanceM: 132000, edgeCount: 13 })],
-]);
+const stopsById = new Map(routePlannerStops.map((stop) => [stop.id, stop]));
+const INT64_MIN = -(2n ** 63n);
+const INT64_MAX = (2n ** 63n) - 1n;
+const RISK_COMPARISON_EPSILON = 1e-6;
 
-export function previewRoute(originId, destinationId) {
-  const knownStops = new Set(routePlannerStops.map((stop) => stop.id));
-  if (!knownStops.has(originId) || !knownStops.has(destinationId)) {
-    return { status: "invalid", message: "Unknown route endpoint" };
+function getStop(stopId) {
+  const stop = stopsById.get(stopId);
+  if (!stop) {
+    throw new RangeError(`Unknown route endpoint: ${stopId}`);
   }
+  return stop;
+}
+
+export function buildRouteRequest(originId, destinationId) {
+  const origin = getStop(originId);
+  const destination = getStop(destinationId);
+  return {
+    data_pack: "dev-mini",
+    origin: { ...origin.coordinate },
+    destination: { ...destination.coordinate },
+    risk_lambda: 2,
+    scenario_id: null,
+  };
+}
+
+function validateCoordinate(coordinate) {
+  return Array.isArray(coordinate)
+    && coordinate.length >= 2
+    && Number.isFinite(coordinate[0])
+    && Number.isFinite(coordinate[1])
+    && coordinate[0] >= -180
+    && coordinate[0] <= 180
+    && coordinate[1] >= -90
+    && coordinate[1] <= 90;
+}
+
+function validateGeometry(geometry, allowEmpty) {
+  if (geometry === null && allowEmpty) {
+    return;
+  }
+  if (geometry?.type !== "LineString"
+      || !Array.isArray(geometry.coordinates)
+      || (!allowEmpty && geometry.coordinates.length < 2)
+      || geometry.coordinates.some((coordinate) => !validateCoordinate(coordinate))) {
+    throw new TypeError("Invalid route geometry response");
+  }
+}
+
+function isInt64String(value) {
+  if (typeof value !== "string" || !/^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/.test(value)) {
+    return false;
+  }
+  const parsed = BigInt(value);
+  return parsed >= INT64_MIN && parsed <= INT64_MAX;
+}
+
+function validateVariant(variant, allowUnavailable = false) {
+  const status = variant?.status ?? "ok";
+  if (status === "unavailable") {
+    if (!allowUnavailable
+        || !Array.isArray(variant.edge_ids) || variant.edge_ids.length !== 0
+        || variant.distance_m !== null
+        || variant.weighted_risk !== null
+        || variant.max_edge_risk !== null
+        || variant.geometry !== null
+        || typeof variant.reason !== "string" || !variant.reason.trim()) {
+      throw new TypeError("Invalid unavailable route variant response");
+    }
+    return;
+  }
+
+  if (status !== "ok") {
+    throw new TypeError("Invalid route variant status");
+  }
+  if (!variant || !Array.isArray(variant.edge_ids)
+      || variant.edge_ids.some((edgeId) => !isInt64String(edgeId))
+      || !Number.isFinite(variant.distance_m) || variant.distance_m < 0
+      || !Number.isFinite(variant.weighted_risk)
+      || variant.weighted_risk < 0 || variant.weighted_risk > 1
+      || !Number.isFinite(variant.max_edge_risk)
+      || variant.max_edge_risk < 0 || variant.max_edge_risk > 1) {
+    throw new TypeError("Invalid route variant response");
+  }
+  if (variant.weighted_risk > variant.max_edge_risk + RISK_COMPARISON_EPSILON) {
+    throw new TypeError("Invalid route risk metrics");
+  }
+  if (variant.distance_m === 0) {
+    if (variant.edge_ids.length !== 0
+        || variant.weighted_risk !== 0
+        || variant.max_edge_risk !== 0
+        || variant.geometry !== null) {
+      throw new TypeError("Invalid zero-length route variant response");
+    }
+    return;
+  }
+  if (variant.edge_ids.length === 0) {
+    throw new TypeError("Invalid positive-length route variant response");
+  }
+  validateGeometry(variant.geometry, false);
+}
+
+export function validateRouteComparisonResponse(response) {
+  if (!response || typeof response.graph_version !== "string" || !response.graph_version
+      || typeof response.risk_version !== "string" || !response.risk_version) {
+    throw new TypeError("Invalid route comparison metadata");
+  }
+  validateVariant(response.shortest);
+  validateVariant(response.safest, true);
+  return response;
+}
+
+function toPreviewVariant(variant) {
+  if (variant.status === "unavailable") {
+    return {
+      status: "unavailable",
+      reason: variant.reason,
+      edgeIds: [],
+      edgeCount: 0,
+      distanceM: null,
+      weightedRisk: null,
+      maxEdgeRisk: null,
+      geometry: null,
+    };
+  }
+  return {
+    status: "ok",
+    edgeIds: [...variant.edge_ids],
+    edgeCount: variant.edge_ids.length,
+    distanceM: variant.distance_m,
+    weightedRisk: variant.weighted_risk,
+    maxEdgeRisk: variant.max_edge_risk,
+    geometry: variant.geometry,
+  };
+}
+
+export function compareRouteVariants(shortest, safest) {
+  if (safest.status === "unavailable") {
+    return {
+      available: false,
+      reason: safest.reason,
+    };
+  }
+  const distanceDeltaM = safest.distanceM - shortest.distanceM;
+  const riskReduction = shortest.weightedRisk - safest.weightedRisk;
+  return {
+    available: true,
+    distanceDeltaM,
+    distanceDeltaPercent: shortest.distanceM === 0
+      ? 0
+      : (distanceDeltaM / shortest.distanceM) * 100,
+    weightedRiskReduction: riskReduction,
+    weightedRiskReductionPercent: shortest.weightedRisk === 0
+      ? 0
+      : (riskReduction / shortest.weightedRisk) * 100,
+    maxRiskReduction: shortest.maxEdgeRisk - safest.maxEdgeRisk,
+  };
+}
+
+function formatSvgNumber(value) {
+  return Number(value.toFixed(3)).toString();
+}
+
+export function routeGeometriesToSvgPaths(
+  geometries,
+  { width = 640, height = 220, padding = 18 } = {},
+) {
+  if (!Array.isArray(geometries)) {
+    throw new TypeError("Route geometries must be an array");
+  }
+
+  const coordinatesByGeometry = geometries.map((geometry) => {
+    if (geometry === null) {
+      return [];
+    }
+    validateGeometry(geometry, true);
+    return geometry.coordinates;
+  });
+  const coordinates = coordinatesByGeometry.flat();
+  if (coordinates.length === 0) {
+    return geometries.map(() => "");
+  }
+  if (!Number.isFinite(width) || !Number.isFinite(height) || !Number.isFinite(padding)
+      || width <= padding * 2 || height <= padding * 2 || padding < 0) {
+    throw new RangeError("Invalid route geometry viewport");
+  }
+
+  let minLongitude = Number.POSITIVE_INFINITY;
+  let maxLongitude = Number.NEGATIVE_INFINITY;
+  let minLatitude = Number.POSITIVE_INFINITY;
+  let maxLatitude = Number.NEGATIVE_INFINITY;
+  for (const [longitude, latitude] of coordinates) {
+    minLongitude = Math.min(minLongitude, longitude);
+    maxLongitude = Math.max(maxLongitude, longitude);
+    minLatitude = Math.min(minLatitude, latitude);
+    maxLatitude = Math.max(maxLatitude, latitude);
+  }
+  const longitudeSpan = maxLongitude - minLongitude;
+  const latitudeSpan = maxLatitude - minLatitude;
+  const contentWidth = width - padding * 2;
+  const contentHeight = height - padding * 2;
+  const scale = Math.min(
+    longitudeSpan === 0 ? Number.POSITIVE_INFINITY : contentWidth / longitudeSpan,
+    latitudeSpan === 0 ? Number.POSITIVE_INFINITY : contentHeight / latitudeSpan,
+  );
+  const finiteScale = Number.isFinite(scale) ? scale : 1;
+  const projectedWidth = longitudeSpan * finiteScale;
+  const projectedHeight = latitudeSpan * finiteScale;
+  const offsetX = padding + (contentWidth - projectedWidth) / 2;
+  const offsetY = padding + (contentHeight - projectedHeight) / 2;
+
+  return coordinatesByGeometry.map((geometryCoordinates) => (
+    geometryCoordinates.map(([longitude, latitude], index) => {
+      const x = offsetX + (longitude - minLongitude) * finiteScale;
+      const y = offsetY + (maxLatitude - latitude) * finiteScale;
+      return `${index === 0 ? "M" : "L"} ${formatSvgNumber(x)} ${formatSvgNumber(y)}`;
+    }).join(" ")
+  ));
+}
+
+export function routeGeometryToSvgPath(geometry, viewport = {}) {
+  return routeGeometriesToSvgPaths([geometry], viewport)[0];
+}
+
+export function previewRoute(originId, destinationId, mockResponse) {
+  let request;
+  try {
+    request = buildRouteRequest(originId, destinationId);
+  } catch (error) {
+    return { status: "invalid", message: error.message };
+  }
+
   if (originId === destinationId) {
-    return { status: "invalid", message: "Choose different endpoints" };
+    const zeroVariant = {
+      status: "ok",
+      edgeIds: [],
+      edgeCount: 0,
+      distanceM: 0,
+      weightedRisk: 0,
+      maxEdgeRisk: 0,
+      geometry: null,
+    };
+    return {
+      status: "ready",
+      originId,
+      destinationId,
+      request,
+      graphVersion: mockResponse?.graph_version ?? "dev-mini-v1",
+      shortest: zeroVariant,
+      safest: zeroVariant,
+    };
   }
 
-  const route = mockRoutes.get(`${originId}:${destinationId}`);
-  if (!route) {
-    return { status: "unavailable", message: "Mock route is unavailable" };
+  if (originId !== "zone-west" || destinationId !== "zone-east") {
+    return {
+      status: "unavailable",
+      message: "The versioned preview fixture covers Dev West to Dev East only",
+    };
+  }
+
+  try {
+    validateRouteComparisonResponse(mockResponse);
+  } catch (error) {
+    return { status: "unavailable", message: error.message };
   }
 
   return {
     status: "ready",
     originId,
     destinationId,
-    distanceM: route.distanceM,
-    edgeCount: route.edgeCount,
+    request,
+    graphVersion: mockResponse.graph_version,
+    riskVersion: mockResponse.risk_version,
+    shortest: toPreviewVariant(mockResponse.shortest),
+    safest: toPreviewVariant(mockResponse.safest),
   };
 }

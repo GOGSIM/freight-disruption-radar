@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(freight_router VERSION 0.2.0 LANGUAGES CXX)
+project(freight_router VERSION 0.6.0 LANGUAGES CXX)
 
 include(CTest)
 
@@ -8,6 +8,7 @@ add_library(freight_router_core STATIC
     src/dijkstra.cpp
     src/graph.cpp
     src/graph_loader.cpp
+    src/risk_field.cpp
 )
 add_library(freight_router::core ALIAS freight_router_core)
 
@@ -50,8 +51,11 @@ if(BUILD_TESTING)
 
     add_executable(freight_router_tests
         tests/dijkstra_test.cpp
+        tests/astar_test.cpp
         tests/graph_loader_test.cpp
         tests/graph_test.cpp
+        tests/risk_field_test.cpp
+        tests/road_graph_test.cpp
         tests/smoke_test.cpp
     )
 
@@ -64,6 +68,16 @@ if(BUILD_TESTING)
 
     include(Catch)
     catch_discover_tests(freight_router_tests)
+endif()
+
+option(FREIGHT_ROUTER_BUILD_BENCHMARKS "Build routing benchmark harness" ON)
+
+if(FREIGHT_ROUTER_BUILD_BENCHMARKS)
+    add_executable(freight_router_benchmark
+        benchmarks/routing_benchmark.cpp
+    )
+    target_link_libraries(freight_router_benchmark PRIVATE freight_router::core)
+    enable_router_warnings(freight_router_benchmark)
 endif()
 
 option(FREIGHT_ROUTER_BUILD_PYTHON_MODULE "Build the pybind11 Python routing module" ON)

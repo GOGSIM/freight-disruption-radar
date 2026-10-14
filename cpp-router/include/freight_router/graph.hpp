@@ -11,6 +11,9 @@ namespace freight_router {
 
 struct Node {
     NodeId id;
+    double latitude_deg = 0.0;
+    double longitude_deg = 0.0;
+    bool has_coordinates = false;
 };
 
 struct Edge {
@@ -23,18 +26,22 @@ struct Edge {
 
 class Graph {
 public:
+    void reserve(std::size_t node_count, std::size_t edge_count);
     void add_node(Node node);
     void add_edge(Edge edge);
     [[nodiscard]] bool contains_node(NodeId id) const;
+    [[nodiscard]] const Node& node(NodeId id) const;
     [[nodiscard]] const std::vector<Edge>& outgoing_edges(NodeId id) const;
     [[nodiscard]] std::size_t node_count() const;
     [[nodiscard]] std::size_t edge_count() const;
+    [[nodiscard]] double heuristic_scale() const noexcept;
 
 private:
-    std::unordered_set<NodeId> node_ids_;
+    std::unordered_map<NodeId, Node> nodes_;
     std::unordered_set<EdgeId> edge_ids_;
     std::unordered_map<NodeId, std::vector<Edge>> adjacency_;
     std::size_t edge_count_ = 0;
+    double heuristic_scale_ = 1.0;
 };
 
 }

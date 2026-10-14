@@ -1,28 +1,291 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
-import { previewRoute, routePlannerStops } from "../src/features/routing/route-planner.js";
+import {
+  buildRouteRequest,
+  compareRouteVariants,
+  previewRoute,
+  routeGeometriesToSvgPaths,
+  routeGeometryToSvgPath,
+  routePlannerStops,
+  validateRouteComparisonResponse,
+} from "../src/features/routing/route-planner.js";
 
-test("route planner exposes mock endpoints", () => {
+const fixture = JSON.parse(await readFile(
+  new URL("../../contracts/examples/route-comparison.json", import.meta.url),
+  "utf8",
+));
+const requestFixture = JSON.parse(await readFile(
+  new URL("../../contracts/examples/route-request.json", import.meta.url),
+  "utf8",
+));
+
+test("route planner exposes dev-mini zone endpoints", () => {
   assert.deepEqual(
     routePlannerStops.map((stop) => stop.id),
-    ["houston", "new-orleans", "baton-rouge"],
+    ["zone-west", "zone-east"],
   );
 });
 
-test("route planner previews a mock route", () => {
-  assert.deepEqual(previewRoute("houston", "new-orleans"), {
-    status: "ready",
-    originId: "houston",
-    destinationId: "new-orleans",
-    distanceM: 558000,
-    edgeCount: 42,
+test("route planner builds the Week 3 coordinate request", () => {
+  assert.deepEqual(buildRouteRequest("zone-west", "zone-east"), requestFixture);
+});
+
+test("route planner consumes the versioned mock response", () => {
+  const route = previewRoute("zone-west", "zone-east", fixture);
+
+  assert.equal(route.status, "ready");
+  assert.equal(route.graphVersion, "dev-mini-v1");
+  assert.deepEqual(route.shortest.edgeIds, ["101", "103", "105"]);
+  assert.equal(route.shortest.distanceM, 3000);
+  assert.equal(route.shortest.edgeCount, 3);
+  assert.equal(route.shortest.status, "ok");
+});
+
+test("route comparison quantifies the safer mock trade-off", () => {
+  const route = previewRoute("zone-west", "zone-east", fixture);
+  const comparison = compareRouteVariants(route.shortest, route.safest);
+
+  assert.equal(comparison.available, true);
+  assert.equal(comparison.distanceDeltaM, 600);
+  assert.equal(comparison.distanceDeltaPercent, 20);
+  assert.ok(comparison.weightedRiskReduction > 0);
+  assert.ok(comparison.maxRiskReduction > 0);
+});
+
+test("route planner projects API GeoJSON into the geometry preview", () => {
+  assert.equal(
+    routeGeometryToSvgPath(fixture.shortest.geometry, {
+      width: 400,
+      height: 160,
+      padding: 20,
+    }),
+    "M 20 80 L 140 80 L 260 80 L 380 80",
+  );
+});
+
+test("route comparison projects both alternatives in one coordinate frame", () => {
+  const [fullRoute, halfRoute] = routeGeometriesToSvgPaths([
+    { type: "LineString", coordinates: [[0, 0], [10, 0]] },
+    { type: "LineString", coordinates: [[0, 0], [5, 0]] },
+  ], {
+    width: 120,
+    height: 60,
+    padding: 10,
+  });
+
+  assert.equal(fullRoute, "M 10 30 L 110 30");
+  assert.equal(halfRoute, "M 10 30 L 60 30");
+});
+
+test("route planner preserves int64 edge IDs as strings", () => {
+  const edgeIds = ["-9223372036854775808", "-1", "0", "9223372036854775807"];
+  const response = {
+    ...fixture,
+    shortest: {
+      ...fixture.shortest,
+      edge_ids: edgeIds,
+    },
+  };
+
+  assert.equal(validateRouteComparisonResponse(response), response);
+  assert.deepEqual(
+    previewRoute("zone-west", "zone-east", response).shortest.edgeIds,
+    edgeIds,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...response,
+      shortest: { ...response.shortest, edge_ids: [9223372036854775807] },
+    }),
+    /route variant/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...response,
+      shortest: { ...response.shortest, edge_ids: ["9223372036854775808"] },
+    }),
+    /route variant/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...response,
+      shortest: { ...response.shortest, edge_ids: ["-9223372036854775809"] },
+    }),
+    /route variant/,
+  );
+});
+
+test("route planner tolerates backend risk rounding at six decimals", () => {
+  const response = {
+    ...fixture,
+    shortest: {
+      ...fixture.shortest,
+      weighted_risk: 0.123457,
+      max_edge_risk: 0.1234567,
+    },
+  };
+
+  assert.equal(validateRouteComparisonResponse(response), response);
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...response,
+      shortest: { ...response.shortest, weighted_risk: 0.123459 },
+    }),
+    /risk metrics/,
+  );
+});
+
+test("route geometry projection handles a 150k-point LineString", () => {
+  const coordinates = Array.from({ length: 150_000 }, (_, index) => [
+    -95.4 + index / 10_000_000,
+    29.75 + (index % 2) / 10_000,
+  ]);
+
+  const path = routeGeometryToSvgPath({ type: "LineString", coordinates });
+
+  assert.match(path, /^M /);
+  assert.equal(path.split(" L ").length, coordinates.length);
+});
+
+test("data refresh does not replace the explicit route preview", async () => {
+  const buildScript = await readFile(
+    new URL("../scripts/build.mjs", import.meta.url),
+    "utf8",
+  );
+  const loadStart = buildScript.indexOf("async function load()");
+  const loadEnd = buildScript.indexOf(
+    'document.querySelector("#reload").addEventListener',
+    loadStart,
+  );
+  const loadFunction = buildScript.slice(loadStart, loadEnd);
+
+  assert.ok(loadStart >= 0 && loadEnd > loadStart);
+  assert.doesNotMatch(loadFunction, /renderRouteGeometry/);
+});
+
+test("an unavailable preview clears metrics from the previous route", async () => {
+  const buildScript = await readFile(
+    new URL("../scripts/build.mjs", import.meta.url),
+    "utf8",
+  );
+  const unavailableStart = buildScript.indexOf('if (route.status !== "ready")');
+  const unavailableEnd = buildScript.indexOf("return;", unavailableStart);
+  const unavailableBranch = buildScript.slice(unavailableStart, unavailableEnd);
+
+  assert.ok(unavailableStart >= 0 && unavailableEnd > unavailableStart);
+  assert.match(unavailableBranch, /routePreviewShortest\.textContent/);
+  assert.match(unavailableBranch, /routePreviewSafest\.textContent/);
+  assert.match(unavailableBranch, /renderRouteGeometry\(null\)/);
+});
+
+test("route planner accepts a shortest-only Week 4 response", () => {
+  const shortestOnly = {
+    ...fixture,
+    safest: {
+      status: "unavailable",
+      edge_ids: [],
+      distance_m: null,
+      weighted_risk: null,
+      max_edge_risk: null,
+      geometry: null,
+      reason: "risk-aware routing starts in Week 6/7",
+    },
+  };
+
+  const route = previewRoute("zone-west", "zone-east", shortestOnly);
+
+  assert.equal(route.status, "ready");
+  assert.equal(route.shortest.distanceM, 3000);
+  assert.equal(route.safest.status, "unavailable");
+  assert.match(route.safest.reason, /risk-aware/);
+  assert.deepEqual(compareRouteVariants(route.shortest, route.safest), {
+    available: false,
+    reason: "risk-aware routing starts in Week 6/7",
   });
 });
 
-test("route planner rejects matching endpoints", () => {
-  assert.deepEqual(previewRoute("houston", "houston"), {
-    status: "invalid",
-    message: "Choose different endpoints",
+test("route planner accepts a zero route without invented geometry", () => {
+  const zeroRoute = {
+    ...fixture,
+    shortest: {
+      status: "ok",
+      edge_ids: [],
+      distance_m: 0,
+      weighted_risk: 0,
+      max_edge_risk: 0,
+      geometry: null,
+    },
+  };
+
+  assert.equal(validateRouteComparisonResponse(zeroRoute), zeroRoute);
+  assert.equal(routeGeometryToSvgPath(zeroRoute.shortest.geometry), "");
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...zeroRoute,
+      shortest: {
+        ...zeroRoute.shortest,
+        geometry: { type: "LineString", coordinates: [[0, 0], [0, 0]] },
+      },
+    }),
+    /zero-length/,
+  );
+});
+
+test("route planner treats matching endpoints as a valid zero route", () => {
+  const route = previewRoute("zone-west", "zone-west", fixture);
+
+  assert.equal(route.status, "ready");
+  assert.deepEqual(route.shortest.edgeIds, []);
+  assert.equal(route.shortest.distanceM, 0);
+  assert.equal(route.shortest.geometry, null);
+  assert.equal(route.safest.geometry, null);
+  assert.equal(routeGeometryToSvgPath(route.shortest.geometry), "");
+});
+
+test("route planner does not reuse the forward fixture for a reverse request", () => {
+  assert.deepEqual(previewRoute("zone-east", "zone-west", fixture), {
+    status: "unavailable",
+    message: "The versioned preview fixture covers Dev West to Dev East only",
   });
+});
+
+test("route planner rejects unknown endpoints", () => {
+  assert.deepEqual(previewRoute("missing", "zone-east", fixture), {
+    status: "invalid",
+    message: "Unknown route endpoint: missing",
+  });
+});
+
+test("route planner rejects malformed mock responses", () => {
+  assert.throws(
+    () => validateRouteComparisonResponse({ ...fixture, graph_version: "" }),
+    /metadata/,
+  );
+  assert.equal(
+    previewRoute("zone-west", "zone-east", { ...fixture, shortest: null }).status,
+    "unavailable",
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...fixture,
+      safest: { status: "unavailable", edge_ids: [] },
+    }),
+    /unavailable/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...fixture,
+      shortest: { ...fixture.shortest, edge_ids: [] },
+    }),
+    /positive-length/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({
+      ...fixture,
+      shortest: { ...fixture.shortest, weighted_risk: 0.9 },
+    }),
+    /risk metrics/,
+  );
 });

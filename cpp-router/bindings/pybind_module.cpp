@@ -45,14 +45,20 @@ py::dict route_to_dict(const freight_router::RouteResult& route) {
             "status"_a = status,
             "nodes"_a = std::vector<freight_router::NodeId>{},
             "edges"_a = std::vector<freight_router::EdgeId>{},
-            "distance_m"_a = py::none()
+            "distance_m"_a = py::none(),
+            "weighted_risk"_a = py::none(),
+            "max_edge_risk"_a = py::none(),
+            "expanded_nodes"_a = route.expanded_nodes
         );
     }
     return py::dict(
         "status"_a = status,
         "nodes"_a = route.nodes,
         "edges"_a = route.edges,
-        "distance_m"_a = *route.distance_m
+        "distance_m"_a = *route.distance_m,
+        "weighted_risk"_a = *route.weighted_risk,
+        "max_edge_risk"_a = *route.max_edge_risk,
+        "expanded_nodes"_a = route.expanded_nodes
     );
 }
 
@@ -121,6 +127,13 @@ public:
         return route_to_dict(freight_router::dijkstra_shortest_path(graph_, source, target));
     }
 
+    [[nodiscard]] py::dict astar_path(
+        freight_router::NodeId source,
+        freight_router::NodeId target
+    ) const {
+        return route_to_dict(freight_router::astar_shortest_path(graph_, source, target));
+    }
+
 private:
     freight_router::Graph graph_;
 };
@@ -156,10 +169,41 @@ py::dict shortest_path_from_snapshot(
     return graph.shortest_path(source, target);
 }
 
+py::dict astar_path_from_snapshot(
+    const std::string& data_pack_id,
+    const std::string& graph_version,
+    std::int64_t network_release_id,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& node_ids,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lat,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& node_lon,
+    const py::array_t<freight_router::EdgeId, py::array::c_style | py::array::forcecast>& edge_ids,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_from,
+    const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_to,
+    const py::array_t<double, py::array::c_style | py::array::forcecast>& edge_distance,
+    const py::array_t<float, py::array::c_style | py::array::forcecast>& edge_base_risk,
+    freight_router::NodeId source,
+    freight_router::NodeId target
+) {
+    const RouterGraph graph{
+        data_pack_id,
+        graph_version,
+        network_release_id,
+        node_ids,
+        node_lat,
+        node_lon,
+        edge_ids,
+        edge_from,
+        edge_to,
+        edge_distance,
+        edge_base_risk,
+    };
+    return graph.astar_path(source, target);
+}
+
 }
 
 PYBIND11_MODULE(freight_router_py, module) {
-    module.doc() = "Week 4 Python bindings for the freight router core";
+    module.doc() = "Python bindings for the freight router Dijkstra and A* core";
     py::register_exception<freight_router::GraphLoadError>(module, "GraphLoadError");
     py::enum_<freight_router::GraphLoadErrorCode>(module, "GraphLoadErrorCode")
         .value("invalid_metadata", freight_router::GraphLoadErrorCode::invalid_metadata)
@@ -204,10 +248,28 @@ PYBIND11_MODULE(freight_router_py, module) {
             "edge_distance"_a,
             "edge_base_risk"_a
         )
-        .def("shortest_path", &RouterGraph::shortest_path, "source"_a, "target"_a);
+        .def("shortest_path", &RouterGraph::shortest_path, "source"_a, "target"_a)
+        .def("astar_path", &RouterGraph::astar_path, "source"_a, "target"_a);
     module.def(
         "shortest_path_from_snapshot",
         &shortest_path_from_snapshot,
+        "data_pack_id"_a,
+        "graph_version"_a,
+        "network_release_id"_a,
+        "node_ids"_a,
+        "node_lat"_a,
+        "node_lon"_a,
+        "edge_ids"_a,
+        "edge_from"_a,
+        "edge_to"_a,
+        "edge_distance"_a,
+        "edge_base_risk"_a,
+        "source"_a,
+        "target"_a
+    );
+    module.def(
+        "astar_path_from_snapshot",
+        &astar_path_from_snapshot,
         "data_pack_id"_a,
         "graph_version"_a,
         "network_release_id"_a,

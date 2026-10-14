@@ -40,8 +40,18 @@ test("rejects invalid coordinates, duplicate IDs, and mismatched snapshots", () 
   assert.throws(() => validateRoads({ ...roads, features: [roads.features[0], roads.features[0]] }));
   assert.throws(() => routeCollection(response, "other"));
   assert.throws(() => routeCollection({ graph_version: roads.graph_version }, roads.graph_version));
-  const largeId = copy(roads); largeId.features[0].properties.edge_id = "9223372036854775807";
-  assert.equal(validateRoads(largeId).features[0].properties.edge_id, "9223372036854775807");
+  for (const edgeId of ["-9223372036854775808", "-1", "0", "9223372036854775807"]) {
+    const signedId = copy(roads); signedId.features[0].properties.edge_id = edgeId;
+    assert.equal(validateRoads(signedId).features[0].properties.edge_id, edgeId);
+    assert.equal(routeCollection({
+      ...response,
+      shortest: { ...response.shortest, edge_ids: [edgeId] },
+    }, roads.graph_version).features.length, 1);
+  }
+  for (const edgeId of ["-0", "+1", "01", "-9223372036854775809", "9223372036854775808"]) {
+    const invalidId = copy(roads); invalidId.features[0].properties.edge_id = edgeId;
+    assert.throws(() => validateRoads(invalidId));
+  }
 });
 
 test("shortest-only, unreachable and same-node results", () => {
@@ -50,6 +60,24 @@ test("shortest-only, unreachable and same-node results", () => {
   for (const shortest of [null, { status: "ok", distance_m: 0, edge_ids: [], geometry: null }]) {
     assert.equal(routeCollection({ ...shortestOnly, shortest }, roads.graph_version).features.length, 0);
   }
+  assert.throws(() => routeCollection({
+    ...shortestOnly,
+    shortest: {
+      status: "ok",
+      distance_m: 0,
+      edge_ids: [],
+      geometry: { type: "LineString", coordinates: [[0, 0], [0, 0]] },
+    },
+  }, roads.graph_version), /zero-length/);
+  assert.throws(() => routeCollection({
+    ...shortestOnly,
+    shortest: {
+      status: "ok",
+      distance_m: 1,
+      edge_ids: [],
+      geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] },
+    },
+  }, roads.graph_version), /route response/);
 });
 
 test("route draws above roads and visibility toggles include halo", () => {

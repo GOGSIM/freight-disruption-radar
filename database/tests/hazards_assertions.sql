@@ -89,3 +89,24 @@ BEGIN
     END IF;
 END $$;
 DEALLOCATE hazard_features;
+
+-- Provider vocabulary and FEMA MultiPoint must survive storage and GeoJSON export.
+DO $$
+DECLARE method_v text; geometry_v geometry;
+BEGIN
+    FOREACH method_v IN ARRAY ARRAY['bbox','source-geojson','designated-area-centroid','designated-area-centroids'] LOOP
+        geometry_v := CASE method_v
+            WHEN 'bbox' THEN ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))',4326)
+            WHEN 'designated-area-centroids' THEN ST_GeomFromText('MULTIPOINT((0 0),(1 1))',4326)
+            ELSE ST_GeomFromText('POINT(0 0)',4326) END;
+        INSERT INTO core.hazard_geometries(hazard_id,geometry_key,source_release_id,geom,geometry_method,confidence)
+        SELECT id,'provider-'||method_v,source_release_id,geometry_v,method_v,0.5
+        FROM core.hazard_events WHERE source_record_id='w5-flood';
+    END LOOP;
+    IF NOT EXISTS (SELECT 1 FROM core.hazard_geometries WHERE geometry_method='designated-area-centroids'
+        AND ST_AsGeoJSON(geom)::jsonb->>'type'='MultiPoint' AND ST_NumGeometries(geom)=2) THEN
+        RAISE EXCEPTION 'FEMA MultiPoint not preserved';
+    END IF;
+END $$;
+SELECT pg_temp.expect_failure($q$UPDATE core.hazard_geometries SET geom='SRID=4326;MULTIPOINT EMPTY' WHERE geometry_method='designated-area-centroids'$q$,'23514','ck_hazard_geometries_geom');
+SELECT pg_temp.expect_failure($q$UPDATE core.hazard_geometries SET geom='SRID=4326;MULTIPOINT((0 0),(181 0))' WHERE geometry_method='designated-area-centroids'$q$,'23514','ck_hazard_geometries_geom');
