@@ -8,6 +8,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
 const osmRoute = JSON.parse(await readFile(
   resolve(root, "../data/sample/osm-houston-downtown/expected-route.json"), "utf8"));
+const routePlannerMockResponse = JSON.parse(await readFile(
+  resolve(root, "../contracts/examples/route-comparison.json"),
+  "utf8",
+));
 const routePlannerOptions = routePlannerStops
   .map((stop) => `<option value="${stop.id}">${stop.label}</option>`)
   .join("");
@@ -210,6 +214,40 @@ await writeFile(
         padding-top: 10px;
       }
 
+      .route-geometry {
+        margin: 14px 0 0;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 6px;
+        padding: 10px;
+        background: #0d151b;
+      }
+
+      .route-geometry svg {
+        display: block;
+        width: 100%;
+        height: 180px;
+      }
+
+      .route-geometry path {
+        fill: none;
+        stroke: #64c8ad;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .route-geometry path.safest-route {
+        stroke: #e5ad55;
+        stroke-width: 3;
+        stroke-dasharray: 9 7;
+      }
+
+      .route-geometry figcaption {
+        margin-top: 6px;
+        color: #9fb0bc;
+        font-size: 13px;
+      }
+
       code {
         color: #bcd2f4;
         overflow-wrap: anywhere;
@@ -304,7 +342,20 @@ await writeFile(
             </label>
             <button type="submit">Preview route</button>
           </form>
-          <p id="route-preview">Mock mode is ready.</p>
+          <p id="route-preview">Choose endpoints and press Preview route.</p>
+          <div class="route" aria-live="polite">
+            <p id="route-preview-shortest">Shortest metrics appear here.</p>
+            <p id="route-preview-safest">Safer-route trade-off appears here.</p>
+          </div>
+          <figure class="route-geometry">
+            <svg viewBox="0 0 640 220" role="img" aria-labelledby="route-geometry-caption">
+              <path id="route-geometry-path" d=""></path>
+              <path id="route-safest-geometry-path" class="safest-route" d=""></path>
+            </svg>
+            <figcaption id="route-geometry-caption">
+              Ordered API GeoJSON geometry; no road shape is invented in the browser.
+            </figcaption>
+          </figure>
         </article>
 
         <article class="panel wide">
@@ -327,9 +378,15 @@ await writeFile(
     </main>
 
     <script type="module">
-      import { previewRoute } from "./route-planner.js";
+      import {
+        compareRouteVariants,
+        previewRoute,
+        routeGeometriesToSvgPaths,
+        validateRouteComparisonResponse,
+      } from "./route-planner.js";
 
       const API_URL = ${jsonForHtml(apiUrl)};
+      const ROUTE_MOCK_RESPONSE = ${jsonForHtml(routePlannerMockResponse)};
       const statusEl = document.querySelector("#status");
       const apiUrlEl = document.querySelector("#api-url");
       apiUrlEl.textContent = API_URL;
@@ -343,18 +400,52 @@ await writeFile(
 
       const originSelect = document.querySelector("#route-origin");
       const destinationSelect = document.querySelector("#route-destination");
-      destinationSelect.value = "new-orleans";
+      const routeGeometryPath = document.querySelector("#route-geometry-path");
+      const safestGeometryPath = document.querySelector("#route-safest-geometry-path");
+      const routePreviewShortest = document.querySelector("#route-preview-shortest");
+      const routePreviewSafest = document.querySelector("#route-preview-safest");
+      destinationSelect.value = "zone-east";
+
+      function renderRouteGeometry(shortestGeometry, safestGeometry = null) {
+        const [shortestPath, safestPath] = routeGeometriesToSvgPaths([
+          shortestGeometry,
+          safestGeometry,
+        ]);
+        routeGeometryPath.setAttribute("d", shortestPath);
+        routeGeometryPath.hidden = !shortestPath;
+        safestGeometryPath.setAttribute("d", safestPath);
+        safestGeometryPath.hidden = !safestPath;
+      }
 
       document.querySelector("#route-planner").addEventListener("submit", (event) => {
         event.preventDefault();
-        const route = previewRoute(originSelect.value, destinationSelect.value);
+        const route = previewRoute(
+          originSelect.value,
+          destinationSelect.value,
+          ROUTE_MOCK_RESPONSE,
+        );
         const preview = document.querySelector("#route-preview");
         if (route.status !== "ready") {
           preview.textContent = route.message;
+          routePreviewShortest.textContent = "Shortest route unavailable.";
+          routePreviewSafest.textContent = "Safer route unavailable.";
+          renderRouteGeometry(null);
           return;
         }
+        const comparison = compareRouteVariants(route.shortest, route.safest);
         preview.textContent =
-          formatNumber.format(route.distanceM) + " m across " + route.edgeCount + " mock edges";
+          formatNumber.format(route.shortest.distanceM)
+          + " m across " + route.shortest.edgeCount
+          + " ordered edges · graph " + route.graphVersion;
+        routePreviewShortest.textContent =
+          "Shortest · " + formatNumber.format(route.shortest.distanceM)
+          + " m · weighted risk " + Math.round(route.shortest.weightedRisk * 100) + "%";
+        routePreviewSafest.textContent = comparison.available
+          ? "Safer · +" + formatNumber.format(comparison.distanceDeltaM)
+            + " m · risk reduction "
+            + Math.round(comparison.weightedRiskReductionPercent) + "%"
+          : comparison.reason;
+        renderRouteGeometry(route.shortest.geometry, route.safest.geometry);
       });
 
       async function getJson(path, options) {
@@ -410,6 +501,7 @@ await writeFile(
           '<span>' + hazard.type + '</span><span class="tag">' + Math.round(hazard.severity * 100) + '% severity</span>'
         ));
 
+        validateRouteComparisonResponse(routes);
         document.querySelector("#shortest").textContent =
           formatNumber.format(routes.shortest.distance_m) + " m, risk " + Math.round(routes.shortest.weighted_risk * 100) + "%";
         document.querySelector("#safest").textContent = routes.safest.status === "unavailable"

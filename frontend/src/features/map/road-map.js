@@ -1,5 +1,16 @@
 export const emptyCollection = () => ({ type: "FeatureCollection", features: [] });
 
+const INT64_MIN = -(2n ** 63n);
+const INT64_MAX = (2n ** 63n) - 1n;
+
+function isInt64String(value) {
+  if (typeof value !== "string" || !/^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/.test(value)) {
+    return false;
+  }
+  const parsed = BigInt(value);
+  return parsed >= INT64_MIN && parsed <= INT64_MAX;
+}
+
 function line(geometry) {
   if (geometry?.type !== "LineString" || !Array.isArray(geometry.coordinates)
       || geometry.coordinates.length < 2 || geometry.coordinates.some((p) =>
@@ -18,8 +29,7 @@ export function validateRoads(data) {
   const ids = new Set();
   for (const feature of data.features) {
     // String IDs preserve database bigint values beyond JavaScript's safe integer range.
-    if (feature?.type !== "Feature" || typeof feature.properties?.edge_id !== "string"
-        || !/^[1-9][0-9]*$/.test(feature.properties.edge_id)
+    if (feature?.type !== "Feature" || !isInt64String(feature.properties?.edge_id)
         || ids.has(feature.properties.edge_id)) throw new Error("Invalid or duplicate road ID");
     ids.add(feature.properties.edge_id);
     line(feature.geometry);
@@ -35,13 +45,16 @@ export function routeCollection(response, graphVersion) {
   if (response.shortest === null) return emptyCollection();
   if (!response.shortest || response.shortest.status !== "ok"
       || !Array.isArray(response.shortest.edge_ids)
-      || response.shortest.edge_ids.some((id) => typeof id !== "string" || !/^[1-9][0-9]*$/.test(id))
+      || response.shortest.edge_ids.some((id) => !isInt64String(id))
       || !Number.isFinite(response.shortest.distance_m)
       || response.shortest.distance_m < 0) throw new Error("Invalid route response");
   const geometry = response.shortest.geometry;
   // A zero-edge same-node route is a valid empty path, not an invented line.
-  if (response.shortest.distance_m === 0 && response.shortest.edge_ids?.length === 0
-      && geometry === null) return emptyCollection();
+  if (response.shortest.distance_m === 0) {
+    if (response.shortest.edge_ids.length === 0 && geometry === null) return emptyCollection();
+    throw new Error("Invalid zero-length route response");
+  }
+  if (response.shortest.edge_ids.length === 0) throw new Error("Invalid route response");
   return { type: "FeatureCollection", features: [
     { type: "Feature", properties: {}, geometry: line(geometry) },
   ] };

@@ -46,7 +46,7 @@ CREATE TABLE core.hazard_geometries (
         REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT,
     CONSTRAINT uq_hazard_geometries_key UNIQUE (hazard_id, geometry_key),
     CONSTRAINT ck_hazard_geometries_key CHECK (geometry_key ~ '[^[:space:]]'),
-    CONSTRAINT ck_hazard_geometries_method CHECK (geometry_method IN ('source', 'fixture', 'buffer')),
+    CONSTRAINT ck_hazard_geometries_method CHECK (geometry_method IN ('source', 'fixture', 'buffer', 'bbox', 'source-geojson', 'designated-area-centroid', 'designated-area-centroids')),
     CONSTRAINT ck_hazard_geometries_parameters CHECK (jsonb_typeof(geometry_parameters) = 'object'),
     CONSTRAINT ck_hazard_geometries_buffer CHECK (geometry_method <> 'buffer' OR
         CASE WHEN jsonb_typeof(geometry_parameters->'radius_m') = 'number'
@@ -55,7 +55,7 @@ CREATE TABLE core.hazard_geometries (
             ELSE false END),
     CONSTRAINT ck_hazard_geometries_confidence CHECK (confidence BETWEEN 0 AND 1),
     CONSTRAINT ck_hazard_geometries_geom CHECK (
-        GeometryType(geom) IN ('POINT', 'LINESTRING', 'MULTIPOLYGON')
+        GeometryType(geom) IN ('POINT', 'MULTIPOINT', 'LINESTRING', 'POLYGON', 'MULTIPOLYGON')
         AND ST_NDims(geom) = 2 AND NOT ST_IsEmpty(geom) AND ST_IsValid(geom)
         AND ST_XMin(Box3D(geom)) >= -180 AND ST_XMax(Box3D(geom)) <= 180
         AND ST_YMin(Box3D(geom)) >= -90 AND ST_YMax(Box3D(geom)) <= 90)

@@ -1,0 +1,13 @@
+{
+  "data_pack": "dev-mini",
+  "origin": {
+    "lat": 29.75,
+    "lon": -95.4
+  },
+  "destination": {
+    "lat": 29.75,
+    "lon": -95.34
+  },
+  "risk_lambda": 2,
+  "scenario_id": null
+}

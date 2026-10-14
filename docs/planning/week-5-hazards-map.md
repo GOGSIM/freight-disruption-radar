@@ -59,7 +59,7 @@ Loader сохраняет query string; при ошибке нет автома�
 - detail: `{id,type,severity,start_at,end_at,source,geometry_method,confidence}`;
 - `id` — string; geometry — GeoJSON Point/LineString/Polygon/MultiPolygon;
 - timestamps с timezone; end_at nullable. Frontend также умеет показывать nullable
-  severity из DB draft, но текущий backend пока требует числовое значение.
+  severity из DB draft, и list/detail REST-модели допускают явный null для неизвестной severity.
 
 Один list item сейчас содержит одну geometry; detail описывает её метод/confidence.
 Для нескольких геометрий одного события DB draft требует согласованного расширения

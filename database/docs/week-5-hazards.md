@@ -92,3 +92,19 @@ psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/migrated_hazar
 пустой БД, review №1/№3 и тест ETL-idempotency. Общую demo-БД использовать нельзя:
 транзакция не откатывает изменения sequence. NOAA/FEMA ingest и GDACS adapter — №3;
 spatial impacts и подсчёт affected freight относятся к W6.
+
+## Исправления ревью 2026-10-14
+
+Миграция `202610140001` создаёт hazard-таблицы после W4; downgrade удаляет
+геометрии, события и типы в обратном порядке зависимостей. SQL в миграции
+зафиксирован отдельно от изменяемого reference DDL.
+
+Поддерживаются provider methods: `bbox`, `source-geojson`,
+`designated-area-centroid`, `designated-area-centroids`, а также `source`,
+`fixture`, `buffer`. Geometry принимает Point, MultiPoint, LineString,
+Polygon, MultiPolygon. Для buffer по-прежнему требуется MultiPolygon и
+положительный radius_m. MultiPoint отображается точечным слоем MapLibre.
+
+Миграция и reference/migrated SQL проверены на отдельном PostgreSQL/PostGIS.
+Совместимость vocabulary и геометрий не означает готовый импорт в core:
+интеграцию ETL/API и SQLAlchemy metadata необходимо согласовать с №3.

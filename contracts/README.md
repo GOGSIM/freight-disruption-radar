@@ -11,8 +11,17 @@ Python ↔ C++ batch-граница для дорожного графа заф�
 зафиксированы в [`graph-loader-v0.md`](graph-loader-v0.md) и реализованы в
 `cpp-router/src/graph_loader.cpp`.
 
-W5 HazardLayer использует существующие list/detail fixtures без изменения REST
-моделей. Адаптер и ограничения текущего single-geometry контракта описаны в
+W5 HazardLayer использует list/detail fixtures. В ответах HazardListItem и
+HazardDetailResponse поле severity обязательно, но допускает null (тяжесть неизвестна),
+либо число от 0 до 1. Это соответствует nullable severity в core.hazard_events;
+UI отображает null как Unknown, не подменяя нулём. Адаптер и ограничения текущего single-geometry контракта описаны в
 [`week-5-hazards-map.md`](../docs/planning/week-5-hazards-map.md).
 `database/queries/hazard_features.sql` — reference GeoJSON export для review;
 он не заменяет действующий Pydantic/OpenAPI контракт.
+
+Публичный shortest-path result и стабильные статусы определены в
+[`route-result-v0.md`](route-result-v0.md).
+Week 5–6 risk metrics, risk field и A* correctness boundary описаны в
+[`route-result-v1.md`](route-result-v1.md). Текущий pybind payload находится в
+`examples/route-result.json`; исторический v0 сохранён отдельно как
+`examples/route-result-v0.json`.
