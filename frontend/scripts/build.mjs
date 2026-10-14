@@ -12,6 +12,11 @@ const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.contain
 const routeRiskLambda = validateRiskLambda(Number(process.env.VITE_ROUTE_RISK_LAMBDA ?? "2"));
 const osmRoute = JSON.parse(await readFile(
   resolve(root, "../data/sample/osm-houston-downtown/expected-route.json"), "utf8"));
+const routeRequest = process.env.VITE_MAP_ROUTE_REQUEST
+  ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
+  : { data_pack: osmRoute.data_pack, origin_node_id: osmRoute.origin_node_id,
+    destination_node_id: osmRoute.destination_node_id, risk_lambda: routeRiskLambda };
+validateRiskLambda(routeRequest.risk_context?.risk_lambda ?? routeRequest.risk_lambda);
 const routePlannerMockResponse = JSON.parse(await readFile(
   resolve(root, "../contracts/examples/route-comparison.json"),
   "utf8",
@@ -485,12 +490,7 @@ await writeFile(
             signal,
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
-            body: JSON.stringify(${jsonForHtml({
-              data_pack: osmRoute.data_pack,
-              origin_node_id: osmRoute.origin_node_id,
-              destination_node_id: osmRoute.destination_node_id,
-              risk_lambda: routeRiskLambda,
-            })}),
+            body: JSON.stringify(${jsonForHtml(routeRequest)}),
           }),
         ]);
         if (current !== loadGeneration) return;
@@ -571,11 +571,6 @@ const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
 const mapConfig = { mode: mapMode };
 if (mapMode === "api") {
-  const routeRequest = process.env.VITE_MAP_ROUTE_REQUEST
-    ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
-    : { data_pack: osmRoute.data_pack, origin_node_id: osmRoute.origin_node_id,
-      destination_node_id: osmRoute.destination_node_id, risk_lambda: routeRiskLambda };
-  validateRiskLambda(routeRequest.risk_context?.risk_lambda ?? routeRequest.risk_lambda);
   Object.assign(mapConfig, {
     roadsUrl: process.env.VITE_MAP_ROADS_URL
       ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(osmRoute.data_pack)}`,
