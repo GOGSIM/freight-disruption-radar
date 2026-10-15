@@ -499,7 +499,7 @@ await writeFile(
           '<span>' + item.name + '</span><span>' + formatNumber.format(item.tonnage) + ' t</span>'
         ));
         setRows("#hazards", hazards.map((hazard) =>
-          '<span>' + hazard.type + '</span><span class="tag">' + Math.round(hazard.severity * 100) + '% severity</span>'
+          '<span>' + hazard.type + '</span><span class="tag">' + (hazard.severity === null ? 'Unknown' : Math.round(hazard.severity * 100) + '%') + ' severity</span>'
         ));
 
         validateRouteComparisonResponse(routes);
