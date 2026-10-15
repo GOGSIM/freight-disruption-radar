@@ -52,6 +52,23 @@ export function validateRiskRouteRequest(request) {
     throw new TypeError("risk_lambda must be inside risk_context");
   }
   validateRiskLambda(context.risk_lambda === undefined ? 2 : context.risk_lambda);
+  for (const endpoint of ["origin", "destination"]) {
+    const nodeId = request[`${endpoint}_node_id`];
+    const coordinate = request[endpoint];
+    const hasNodeId = nodeId != null;
+    const hasCoordinate = coordinate != null;
+    if (hasNodeId === hasCoordinate) {
+      throw new TypeError(`${endpoint} requires exactly one of node ID or coordinates`);
+    }
+    if (hasNodeId && !isInt64String(nodeId)) {
+      throw new TypeError(`${endpoint}_node_id must be a canonical signed int64 string`);
+    }
+    if (hasCoordinate && (typeof coordinate !== "object" || Array.isArray(coordinate)
+        || !Number.isFinite(coordinate.lat) || coordinate.lat < -90 || coordinate.lat > 90
+        || !Number.isFinite(coordinate.lon) || coordinate.lon < -180 || coordinate.lon > 180)) {
+      throw new TypeError(`${endpoint} coordinates require finite latitude [-90, 90] and longitude [-180, 180]`);
+    }
+  }
   return request;
 }
 

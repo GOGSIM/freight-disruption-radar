@@ -50,3 +50,21 @@ test("production build shares nested default and custom risk contexts with dashb
     assert.match(result.stderr, /risk_context/);
   }
 });
+
+test("production build rejects malformed endpoints before generating route views", () => {
+  for (const endpoint of ["origin", "destination"]) {
+    const withoutEndpoint = { ...fixture };
+    delete withoutEndpoint[endpoint];
+    const cases = [
+      withoutEndpoint,
+      { ...withoutEndpoint, [`${endpoint}_node_id`]: "01" },
+      { ...fixture, [endpoint]: { lat: 91, lon: 0 } },
+      { ...fixture, [`${endpoint}_node_id`]: "1" },
+    ];
+    for (const request of cases) {
+      const result = build({ VITE_MAP_ROUTE_REQUEST: JSON.stringify(request) });
+      assert.notEqual(result.status, 0, `${endpoint}: malformed request must fail the build`);
+      assert.match(result.stderr, new RegExp(endpoint));
+    }
+  }
+});

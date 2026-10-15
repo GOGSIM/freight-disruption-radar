@@ -4,6 +4,10 @@ The dashboard and API map send the same `RouteCompareRequest`. The request puts
 `hazard_id`, `impact_version`, optional `model_version`, and `risk_lambda` inside
 `risk_context`, as required by the backend merged from PR #15. A top-level
 `risk_lambda` or an incomplete context fails frontend build validation.
+For each of `origin` and `destination`, build validation also requires exactly
+one mode: a canonical signed int64 node ID string, or an object with finite
+numeric `lat` in [-90, 90] and `lon` in [-180, 180]. Missing or ambiguous
+endpoints fail the build before either screen can send the request.
 
 ## Default demonstration
 

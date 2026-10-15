@@ -71,6 +71,53 @@ test("risk route requests reject legacy placement and incomplete context", () =>
   assert.equal(validateRiskRouteRequest(custom), custom);
 });
 
+test("custom route endpoints require exactly one coordinate or node mode on each side", () => {
+  const request = buildRouteRequest("zone-west", "zone-east");
+  for (const endpoint of ["origin", "destination"]) {
+    const other = { ...request };
+    delete other[endpoint];
+    assert.throws(() => validateRiskRouteRequest(other), new RegExp(endpoint));
+    assert.throws(() => validateRiskRouteRequest({ ...other, [endpoint]: null }), new RegExp(endpoint));
+    assert.throws(() => validateRiskRouteRequest({ ...request, [`${endpoint}_node_id`]: "1" }),
+      new RegExp(endpoint));
+    for (const nodeId of ["-9223372036854775808", "-1", "0", "9223372036854775807"]) {
+      const mixed = { ...other, [endpoint]: null, [`${endpoint}_node_id`]: nodeId };
+      assert.equal(validateRiskRouteRequest(mixed), mixed);
+    }
+    assert.equal(validateRiskRouteRequest({ ...request, [`${endpoint}_node_id`]: null }).data_pack, "dev-mini");
+  }
+});
+
+test("custom route node IDs reject noncanonical and out-of-range values", () => {
+  const request = buildRouteRequest("zone-west", "zone-east");
+  for (const endpoint of ["origin", "destination"]) {
+    const nodeRequest = { ...request };
+    delete nodeRequest[endpoint];
+    for (const nodeId of ["", "01", "-01", "-0", "+1", " 1", "1.0", "1e2", "abc", 1,
+      "-9223372036854775809", "9223372036854775808"]) {
+      assert.throws(() => validateRiskRouteRequest({ ...nodeRequest, [`${endpoint}_node_id`]: nodeId }),
+        new RegExp(`${endpoint}_node_id`), `${endpoint}: ${nodeId}`);
+    }
+  }
+});
+
+test("custom route coordinates validate shape, numeric type and WGS84 limits", () => {
+  const request = buildRouteRequest("zone-west", "zone-east");
+  for (const endpoint of ["origin", "destination"]) {
+    for (const coordinate of [[], [0, 0], "0,0", {}, { lat: 0 }, { lon: 0 },
+      { lat: "0", lon: 0 }, { lat: 0, lon: true }, { lat: NaN, lon: 0 },
+      { lat: 0, lon: Infinity }, { lat: -90.001, lon: 0 }, { lat: 90.001, lon: 0 },
+      { lat: 0, lon: -180.001 }, { lat: 0, lon: 180.001 }]) {
+      assert.throws(() => validateRiskRouteRequest({ ...request, [endpoint]: coordinate }),
+        new RegExp(endpoint));
+    }
+    for (const coordinate of [{ lat: -90, lon: -180 }, { lat: 90, lon: 180 }, { lat: 0, lon: 0 }]) {
+      const valid = { ...request, [endpoint]: coordinate };
+      assert.equal(validateRiskRouteRequest(valid), valid);
+    }
+  }
+});
+
 test("route planner consumes the versioned mock response", () => {
   const route = previewRoute("zone-west", "zone-east", fixture);
 
