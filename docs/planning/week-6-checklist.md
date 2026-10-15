@@ -1,54 +1,37 @@
-# Week 6 — участник №1: локальный учебный этап
+# Week 6 — participant 1
 
-Дата: 2026-10-13. Рабочая копия: `week-3`; на момент записи активна ветка
-`week-5`, файлы W6 ещё не закоммичены. Не отправлять их как готовый W5.
+Updated 2026-10-15. Branch `week-6`, PR #16. W5 review fixes merged,
+including MultiPoint, provider methods and nullable severity API responses.
 
-## Подтверждено скриншотами выполнения пользователя
+## Implemented
 
-- [x] Учебные дороги и событие сохранены в `freight_w6`.
-- [x] `analytics.affected_roads` поддерживает intersects и dwithin в метрах.
-- [x] Сохранены отдельные версии: 1 ребро / 1113,19 м и 2 ребра / 2226,39 м.
-- [x] Панель показывает оба результата из локальной БД.
+- [x] Alembic revision 202610150001: impact runs, snapshot-aware impacts FKs,
+  calculation function and atomic saved-result refresh.
+- [x] Both intersects and dwithin; duplicate geometries do not duplicate edges.
+- [x] Versioned method/radius, snapshot identity, completed zero-result runs.
+- [x] GET /api/v1/impacts reads DATABASE_URL, no synthetic fallback on failure.
+- [x] Main frontend build includes impacts page, dashboard link and API URL config.
+- [x] Local static server no longer depends on Postgres.app, viet or port 5433.
+- [x] SQL tests and migration rollback/upgrade included in CI.
+- [x] W5 merge resolves the previously reported contracts/README.md conflict.
 
-## Файлы и запуск
+## Local verification
 
-Сервер: Postgres.app, localhost:5433, роль viet, БД freight_w6.
-Не путать с PostgreSQL на 5432 или ранее выключенными временными кластерами.
-Порядок учебных установщиков: `w6_learning_demo.sql`, `w6_save_impacts.sql`,
-`w6_install_calculation.sql`, `w6_save_both_methods.sql`. Повторять установку
-при уже работающей панели не требуется.
+- PostGIS migrated_impacts: PASS (both methods, graph isolation, repeated refresh,
+  zero hits, atomic failure, removal of stale saved rows).
+- W6 downgrade to W5: impact table absent; re-upgrade and SQL: PASS.
+- W2/W4 DB tests: 7 passed.
+- Actual saved-summary DB query and Pydantic response validation: PASS.
+- API/contract tests: 10 passed; frontend existing suite: 40 passed; build passed.
+- Old learning saved-result check was previously confirmed by user screenshot;
+  it is separate from the new migrated schema.
 
-Запуск панели из корня рабочей копии:
+## Remaining team acceptance
 
-```sh
-python3 scripts/serve_w6_panel.py
-```
+- [ ] Confirm the new GitHub CI run and reviewer approval.
+- [ ] Run real NOAA/FEMA/GDACS + selected road snapshot through the shared pipeline.
+- [ ] Coordinate integration with routing Week 7 (separate branch).
 
-Адрес: http://127.0.0.1:8766. Остановка: Ctrl+C. «Обновить из базы» перечитывает
-результаты, но не запускает пространственный расчёт.
-
-Новая проверка без изменения данных, из корня рабочей копии:
-
-```sh
-"/Applications/Postgres.app/Contents/Versions/18/bin/psql" -X -h localhost -p 5433 -U viet -d freight_w6 -v ON_ERROR_STOP=1 -f database/tests/check_w6_saved.sql
-```
-
-- [ ] Выполнить новую проверку сохранённых результатов (пока не запускалась).
-- [ ] Проверить повторный расчёт, несколько геометрий, пустой результат и неверные параметры в отдельной тестовой БД.
-- [ ] Выделить переносимую reference-схему; согласовать миграцию Alembic с №3.
-- [ ] Согласовать API: событие, снимок графа, версия метода, радиус, время расчёта,
-  список рёбер, количество и полная длина, различие «нет расчёта» и «0 рёбер».
-- [ ] Встроить панель в основную сборку frontend и подключить командный API.
-- [ ] Проверить на реальных данных и оформить ветку/PR по правилам команды.
-
-## Объяснение для защиты
-
-«Определяем дороги, пересекающие территорию события или расположенные рядом.
-Сохраняем связи события с дорожными рёбрами и версией метода. Панель показывает
-число рёбер и их полную длину. На учебном примере пересечение даёт одну дорогу,
-а радиус 1200 м — две. Данные вымышленные; интеграция с основным приложением
-и реальными источниками ещё предстоит».
-
-Не складывать результаты разных методов. Длина направленных рёбер не равна
-длине уникальных физических дорог; пересечение не доказывает закрытие дороги
-или потерю груза. Полный командный W6 DoD этим этапом не закрыт.
+The API exposes summaries of saved runs, not a full edge export or automatic ETL
+scheduler. Complete team W6 acceptance on real data is not claimed by synthetic tests.
+See database/docs/week-6-calculation.md for setup and the old learning DB boundary.

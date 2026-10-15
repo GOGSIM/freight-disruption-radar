@@ -284,3 +284,18 @@ class DemoStateWriteResponse(BaseModel):
     status: Literal["ok"]
     data_pack_count: int
     hazard_count: int
+
+
+class ImpactSummary(BaseModel):
+    run_id: str
+    event: str
+    hazard_id: str
+    network_release_id: str
+    graph_version: str
+    impact_version: str
+    method: Literal["intersects", "dwithin"]
+    buffer_m: float = Field(ge=0)
+    computed_at: datetime
+    provenance_kind: Literal["external", "synthetic"]
+    affected_edges: int = Field(ge=0)
+    length_m: float = Field(ge=0)

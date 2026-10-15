@@ -21,6 +21,7 @@ from backend.app.routing import (
     road_feature_collection,
 )
 from backend.app.schemas import (
+    ImpactSummary,
     DataPackResponse,
     DemoStateRequest,
     DemoStateWriteResponse,
@@ -201,3 +202,14 @@ def risk_prediction() -> RiskPredictionResponse:
     if row is not None:
         return RiskPredictionResponse.model_validate(row)
     return RiskPredictionResponse.model_validate(load_example("risk-prediction.json"))
+
+
+@router.get("/impacts", response_model=list[ImpactSummary])
+def impacts(limit: int = Query(default=100, ge=1, le=200)):
+    if not db.is_configured():
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        return db.list_impacts(limit)
+    except Exception:
+        logger.exception("Impact summaries could not be read")
+        raise HTTPException(status_code=503, detail="Impact results unavailable") from None

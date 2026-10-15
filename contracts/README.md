@@ -25,3 +25,10 @@ Week 5–6 risk metrics, risk field и A* correctness boundary описаны в
 [`route-result-v1.md`](route-result-v1.md). Текущий pybind payload находится в
 `examples/route-result.json`; исторический v0 сохранён отдельно как
 `examples/route-result-v0.json`.
+
+W6: `GET /api/v1/impacts?limit=100` uses `ImpactSummary` in Pydantic.
+It returns newest saved run summaries (maximum 200), string IDs, graph/release,
+method/radius/version, calculation timestamp, event provenance, count and full
+length. Empty list is distinct from a completed run with zero edges. Database
+unavailability returns 503, never mock impacts. Setup and persistence semantics:
+[`week-6-calculation.md`](../database/docs/week-6-calculation.md).
