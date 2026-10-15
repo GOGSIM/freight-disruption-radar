@@ -23,7 +23,9 @@ db = [
     "sqlalchemy>=2.0",
 ]
 ml = [
+    "joblib>=1.4",
     "scikit-learn>=1.7",
+    "xgboost>=3.0",
 ]
 test = [
     "pytest>=8.0",

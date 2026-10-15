@@ -1,0 +1,28 @@
+{
+  "config_version": "week-6-7-v1",
+  "random_state": 42,
+  "models": {
+    "logistic_regression": {
+      "C": 1.0,
+      "class_weight": "balanced",
+      "max_iter": 1000,
+      "solver": "liblinear"
+    },
+    "random_forest": {
+      "n_estimators": 300,
+      "min_samples_leaf": 2,
+      "class_weight": "balanced_subsample",
+      "n_jobs": 1
+    },
+    "xgboost": {
+      "objective": "binary:logistic",
+      "eval_metric": "logloss",
+      "n_estimators": 300,
+      "max_depth": 4,
+      "learning_rate": 0.05,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "n_jobs": 1
+    }
+  }
+}

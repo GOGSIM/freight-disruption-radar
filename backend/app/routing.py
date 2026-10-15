@@ -22,6 +22,7 @@ from etl.providers.road_graph import (
     RoadNodeRecord,
     load_road_graph_snapshot,
 )
+from ml.inference.service import RiskContextMismatch, RiskPredictionBatch
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_PACKS = {
@@ -87,6 +88,35 @@ class RouterRegistry:
             entry.graph = _build_router_graph(entry.snapshot)
         return dict(entry.graph.shortest_path(source, target))
 
+    def compare_with_risk(
+        self,
+        data_pack: str,
+        source: int,
+        target: int,
+        overlay: dict[int, float],
+        risk_lambda: float,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        entry = self.entry_for(data_pack)
+        known_edges = {edge.edge_id for edge in entry.snapshot.edges}
+        unknown_edges = sorted(set(overlay).difference(known_edges))
+        if unknown_edges:
+            raise ValueError(f"risk overlay contains unknown edge IDs: {unknown_edges}")
+        if any(not math.isfinite(value) or not 0.0 <= value <= 1.0 for value in overlay.values()):
+            raise ValueError("risk overlay probabilities must be finite and within [0, 1]")
+        if entry.graph is None:
+            entry.graph = _build_router_graph(entry.snapshot)
+        shortest_method = getattr(entry.graph, "shortest_path_with_risk", None)
+        safest_method = getattr(entry.graph, "risk_aware_path", None)
+        if shortest_method is None or safest_method is None:
+            raise RouterBindingUnavailable(
+                "freight_router_py does not expose the Week 7 risk overlay contract"
+            )
+        edge_ids = sorted(overlay)
+        probabilities = [overlay[edge_id] for edge_id in edge_ids]
+        shortest = dict(shortest_method(source, target, edge_ids, probabilities))
+        safest = dict(safest_method(source, target, edge_ids, probabilities, risk_lambda))
+        return shortest, safest
+
 
 def build_router_registry() -> RouterRegistry:
     return RouterRegistry.from_data_packs()
@@ -96,6 +126,7 @@ def compare_shortest_route(
     request: RouteCompareRequest,
     *,
     registry: RouterRegistry | None = None,
+    risk_service: Any | None = None,
 ) -> RouteComparisonResponse:
     registry = registry or build_router_registry()
     entry = registry.entry_for(request.data_pack)
@@ -110,21 +141,68 @@ def compare_shortest_route(
         explicit_node_id=request.destination_node_id,
         coordinate=request.destination,
     )
-    route = registry.shortest_path(request.data_pack, origin_node_id, destination_node_id)
-    if route["status"] in {"invalid_source", "invalid_target", "unreachable"}:
-        raise ValueError(
-            f"Route status {route['status']}: {origin_node_id} -> {destination_node_id}"
+    prediction: RiskPredictionBatch | None = None
+    if request.risk_context is None:
+        route = registry.shortest_path(request.data_pack, origin_node_id, destination_node_id)
+        _require_route(route, origin_node_id, destination_node_id)
+        shortest = _variant_from_route(snapshot, route)
+        safest = RouteVariant(
+            status="unavailable", reason="risk-aware routing requires risk_context"
         )
+        risk_version = RISK_VERSIONS[request.data_pack]
+    else:
+        if risk_service is None:
+            raise RouterBindingUnavailable("risk service is not configured")
+        prediction = risk_service.predict(
+            data_pack=request.data_pack,
+            hazard_id=request.risk_context.hazard_id,
+            graph_version=snapshot.graph_version,
+            impact_version=request.risk_context.impact_version,
+            model_version=request.risk_context.model_version,
+        )
+        expected_context = (
+            request.data_pack,
+            request.risk_context.hazard_id,
+            snapshot.graph_version,
+            request.risk_context.impact_version,
+        )
+        actual_context = (
+            prediction.data_pack,
+            prediction.hazard_id,
+            prediction.graph_version,
+            prediction.impact_version,
+        )
+        if actual_context != expected_context:
+            detail = (
+                f"risk prediction context mismatch: expected={expected_context}, "
+                f"actual={actual_context}"
+            )
+            raise RiskContextMismatch(detail)
+        shortest_route, safest_route = registry.compare_with_risk(
+            request.data_pack,
+            origin_node_id,
+            destination_node_id,
+            prediction.overlay(),
+            request.risk_context.risk_lambda,
+        )
+        _require_route(shortest_route, origin_node_id, destination_node_id)
+        _require_route(safest_route, origin_node_id, destination_node_id)
+        shortest = _variant_from_route(snapshot, shortest_route)
+        safest = _variant_from_route(snapshot, safest_route)
+        risk_version = prediction.model_version
+    return RouteComparisonResponse(
+        shortest=shortest,
+        safest=safest,
+        graph_version=snapshot.graph_version,
+        risk_version=risk_version,
+    )
+
+
+def _require_route(route: dict[str, Any], source: int, target: int) -> None:
+    if route["status"] in {"invalid_source", "invalid_target", "unreachable"}:
+        raise ValueError(f"Route status {route['status']}: {source} -> {target}")
     if route["status"] != "ok":
         raise ValueError(f"Unexpected router status: {route['status']}")
-
-    variant = _variant_from_route(snapshot, route)
-    return RouteComparisonResponse(
-        shortest=variant,
-        safest=RouteVariant(status="unavailable", reason="risk-aware routing starts in Week 6/7"),
-        graph_version=snapshot.graph_version,
-        risk_version=RISK_VERSIONS[request.data_pack],
-    )
 
 
 def road_feature_collection(
@@ -230,8 +308,14 @@ def _variant_from_route(snapshot: RoadGraphSnapshot, route: dict[str, Any]) -> R
     edges = {edge.edge_id: edge for edge in snapshot.edges}
     edge_ids = [int(edge_id) for edge_id in route["edges"]]
     route_edges = [edges[edge_id] for edge_id in edge_ids]
-    route_risk = _distance_weighted_risk(route_edges)
-    max_risk = round(max((edge.fixture_risk for edge in route_edges), default=0.0), 6)
+    route_risk = route.get("weighted_risk")
+    if route_risk is None:
+        route_risk = _distance_weighted_risk(route_edges)
+    max_risk = route.get("max_edge_risk")
+    if max_risk is None:
+        max_risk = max((edge.fixture_risk for edge in route_edges), default=0.0)
+    route_risk = round(float(route_risk), 6)
+    max_risk = round(float(max_risk), 6)
     geometry = _route_geometry(snapshot, edge_ids)
     return RouteVariant(
         status="ok",

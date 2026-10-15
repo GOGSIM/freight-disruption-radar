@@ -121,6 +121,40 @@ class RiskPredictionResponse(BaseModel):
     top_factors: list[RiskFactorContribution]
 
 
+class RiskPredictRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    data_pack: str = Field(min_length=1)
+    hazard_id: str = Field(min_length=1)
+    impact_version: str = Field(min_length=1)
+    model_version: str | None = None
+
+
+class EdgeRiskPredictionResponse(BaseModel):
+    edge_id: str
+    probability: float = Field(ge=0.0, le=1.0, allow_inf_nan=False)
+
+    @field_validator("edge_id")
+    @classmethod
+    def validate_edge_id(cls, value: str) -> str:
+        if not re.fullmatch(r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)", value):
+            raise ValueError("edge_id must be a canonical signed decimal string")
+        if not -(2**63) <= int(value) <= 2**63 - 1:
+            raise ValueError("edge_id exceeds signed 64-bit range")
+        return value
+
+
+class RiskPredictResponse(BaseModel):
+    hazard_id: str
+    data_pack: str
+    graph_version: str
+    impact_version: str
+    feature_schema_version: str
+    model_version: str
+    predicted_at: datetime
+    edge_risks: list[EdgeRiskPredictionResponse]
+
+
 class LineStringGeometry(BaseModel):
     type: Literal["LineString"]
     coordinates: list[tuple[float, float]]
@@ -198,6 +232,15 @@ class Coordinate(BaseModel):
     lon: float = Field(ge=-180.0, le=180.0)
 
 
+class RiskRouteContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hazard_id: str = Field(min_length=1)
+    impact_version: str = Field(min_length=1)
+    model_version: str | None = None
+    risk_lambda: float = Field(default=2.0, ge=0.0, allow_inf_nan=False)
+
+
 class RouteCompareRequest(BaseModel):
     """Week 4 route comparison request.
 
@@ -212,6 +255,7 @@ class RouteCompareRequest(BaseModel):
     destination_node_id: str | None = None
     origin: Coordinate | None = None
     destination: Coordinate | None = None
+    risk_context: RiskRouteContext | None = None
 
     @model_validator(mode="after")
     def require_one_endpoint_mode_per_side(self) -> RouteCompareRequest:

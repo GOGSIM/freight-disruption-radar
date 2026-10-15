@@ -27,7 +27,7 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          files = list(Path('contracts/examples').glob('*.json')) + list(Path('data/sample/dev-mini').glob('*.json'))
+          files = list(Path('contracts/examples').glob('*.json')) + list(Path('data/sample/dev-mini').rglob('*.json'))
           for p in files:
               json.loads(p.read_text(encoding='utf-8'))
               print('OK', p)
@@ -53,7 +53,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install Python dependencies
-        run: python -m pip install fastapi httpx2 "pydantic>=2.13" PyYAML pytest
+        run: >
+          python -m pip install fastapi httpx2 "pydantic>=2.13" PyYAML pytest
+          "joblib>=1.4" "scikit-learn>=1.7" "xgboost>=3.0"
       - name: Compile Python packages
         run: python -m compileall backend etl ml scripts
       - name: Run bootstrap checks
@@ -62,6 +64,18 @@ jobs:
           python scripts/smoke_test.py
       - name: Run Python tests
         run: python -m pytest -q
+      - name: Exercise Week 6-7 ML CLI
+        run: |
+          python -m ml.cli build-features \
+            --input data/sample/dev-mini/ml/historical-source-v1.jsonl \
+            --output /tmp/risk-features.jsonl
+          python -m ml.cli audit-leakage \
+            --dataset /tmp/risk-features.jsonl \
+            --report /tmp/leakage.json
+          python -m ml.cli compare \
+            --dataset /tmp/risk-features.jsonl \
+            --artifact-dir /tmp/model-artifact \
+            --report /tmp/model-comparison.json
 
   cpp-bootstrap:
     runs-on: ubuntu-latest

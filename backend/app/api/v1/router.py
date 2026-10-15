@@ -31,9 +31,16 @@ from backend.app.schemas import (
     HazardListItem,
     RegionResponse,
     RiskPredictionResponse,
+    RiskPredictRequest,
+    RiskPredictResponse,
     RoadFeatureCollection,
     RouteCompareRequest,
     RouteComparisonResponse,
+)
+from ml.inference.service import (
+    RiskContextMismatch,
+    RiskEntityNotFound,
+    RiskServiceUnavailable,
 )
 
 router = APIRouter(prefix="/api/v1")
@@ -168,14 +175,25 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
 def compare_routes(payload: RouteCompareRequest, request: Request) -> RouteComparisonResponse:
     try:
-        return compare_shortest_route(payload, registry=request.app.state.router_registry)
+        return compare_shortest_route(
+            payload,
+            registry=request.app.state.router_registry,
+            risk_service=request.app.state.risk_service,
+        )
     except RouterBindingUnavailable as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
-    except UnknownDataPack as exc:
+    except (UnknownDataPack, RiskEntityNotFound) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except RiskServiceUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except RiskContextMismatch as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -213,3 +231,26 @@ def impacts(limit: int = Query(default=100, ge=1, le=200)):
     except Exception:
         logger.exception("Impact summaries could not be read")
         raise HTTPException(status_code=503, detail="Impact results unavailable") from None
+
+
+@router.post("/risk/predict", response_model=RiskPredictResponse)
+def predict_risk(payload: RiskPredictRequest, request: Request) -> RiskPredictResponse:
+    try:
+        entry = request.app.state.router_registry.entry_for(payload.data_pack)
+        prediction = request.app.state.risk_service.predict(
+            data_pack=payload.data_pack,
+            hazard_id=payload.hazard_id,
+            graph_version=entry.snapshot.graph_version,
+            impact_version=payload.impact_version,
+            model_version=payload.model_version,
+        )
+        return RiskPredictResponse.model_validate(prediction.model_dump(mode="json"))
+    except (UnknownDataPack, RiskEntityNotFound) as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except RiskServiceUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except RiskContextMismatch as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
