@@ -11,12 +11,27 @@ Python ↔ C++ batch-граница для дорожного графа заф�
 зафиксированы в [`graph-loader-v0.md`](graph-loader-v0.md) и реализованы в
 `cpp-router/src/graph_loader.cpp`.
 
+W5 HazardLayer использует list/detail fixtures. В ответах HazardListItem и
+HazardDetailResponse поле severity обязательно, но допускает null (тяжесть неизвестна),
+либо число от 0 до 1. Это соответствует nullable severity в core.hazard_events;
+UI отображает null как Unknown, не подменяя нулём. Адаптер и ограничения текущего single-geometry контракта описаны в
+[`week-5-hazards-map.md`](../docs/planning/week-5-hazards-map.md).
+`database/queries/hazard_features.sql` — reference GeoJSON export для review;
+он не заменяет действующий Pydantic/OpenAPI контракт.
+
 Публичный shortest-path result и стабильные статусы определены в
 [`route-result-v0.md`](route-result-v0.md).
 Week 5–6 risk metrics, risk field и A* correctness boundary описаны в
 [`route-result-v1.md`](route-result-v1.md). Текущий pybind payload находится в
 `examples/route-result.json`; исторический v0 сохранён отдельно как
 `examples/route-result-v0.json`.
+
+Demo-state also requires the severity field but accepts explicit null for unknown
+severity, both GET and PUT (DemoHazardInput). New demo installations use the updated
+`database/supabase_demo.sql`. Existing `app.hazards` installations must apply
+`database/upgrade_demo_nullable_severity.sql` before sending nullable severity.
+This is a separate legacy app schema; the core W5 Alembic migration already allows null.
+
 Week 7 risk-aware objective, shortest/safest comparison и граница
 model-risk → native router зафиксированы в
 [`route-result-v2.md`](route-result-v2.md).

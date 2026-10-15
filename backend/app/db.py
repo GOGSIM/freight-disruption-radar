@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.app.settings import psycopg_database_url
 
-EXPECTED_ALEMBIC_VERSION = "202610120001"
+EXPECTED_ALEMBIC_VERSION = "202610140001"
 FOUNDATION_TABLES = (
     "meta.data_sources",
     "meta.dataset_releases",
@@ -18,6 +18,9 @@ FOUNDATION_TABLES = (
     "core.road_nodes",
     "core.road_edges",
     "core.zone_connectors",
+    "core.hazard_types",
+    "core.hazard_events",
+    "core.hazard_geometries",
 )
 
 
@@ -284,7 +287,7 @@ def ready_status() -> dict[str, Any]:
         "missing_tables": missing_tables,
         "has_road_mode": has_road_mode,
         "postgis_version": postgis_version,
-        "error": None if ok else "Database foundation is not at the expected Week 4 state",
+        "error": None if ok else "Database foundation is not at the expected Week 5 state",
     }
 
 

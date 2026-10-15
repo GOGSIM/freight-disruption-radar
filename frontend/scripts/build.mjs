@@ -511,7 +511,7 @@ await writeFile(
           '<span>' + item.name + '</span><span>' + formatNumber.format(item.tonnage) + ' t</span>'
         ));
         setRows("#hazards", hazards.map((hazard) =>
-          '<span>' + hazard.type + '</span><span class="tag">' + Math.round(hazard.severity * 100) + '% severity</span>'
+          '<span>' + hazard.type + '</span><span class="tag">' + (hazard.severity === null ? 'Unknown' : Math.round(hazard.severity * 100) + '%') + ' severity</span>'
         ));
 
         validateRouteComparisonResponse(routes);
@@ -556,6 +556,10 @@ for (const [source, target] of [
   ["src/features/map/map.html", "map.html"],
   ["src/features/map/map-page.js", "map-page.js"],
   ["src/features/map/road-map.js", "road-map.js"],
+  ["src/features/hazards/hazard-map.js", "hazard-map.js"],
+  ["../contracts/examples/hazards-preview.json", "hazards-preview.json"],
+  ["../contracts/examples/hazard-detail-preview.json", "hazard-detail-preview.json"],
+  ["../data/sample/dev-mini/freight_zones.geojson", "freight-zones.geojson"],
   ["../contracts/examples/roads-preview.json", "roads-preview.json"],
   ["../contracts/examples/route-comparison.json", "route-comparison.json"],
   ["node_modules/maplibre-gl/dist/maplibre-gl.mjs", "maplibre-gl.mjs"],
@@ -572,6 +576,8 @@ if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must b
 const mapConfig = { mode: mapMode };
 if (mapMode === "api") {
   Object.assign(mapConfig, {
+    hazardsUrl: process.env.VITE_MAP_HAZARDS_URL ?? `${apiUrl}/hazards`,
+    hazardDetailUrl: process.env.VITE_MAP_HAZARD_DETAIL_URL ?? `${apiUrl}/hazards/{id}`,
     roadsUrl: process.env.VITE_MAP_ROADS_URL
       ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(routeRequest.data_pack)}`,
     routeUrl: process.env.VITE_MAP_ROUTE_URL ?? `${apiUrl}/routes/compare`,

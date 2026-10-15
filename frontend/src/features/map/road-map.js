@@ -119,11 +119,15 @@ export function routeCollection(response, graphVersion) {
 
 export function collectionBounds(collection) {
   let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
-  for (const feature of collection.features) {
-    for (const [lon, lat] of feature.geometry.coordinates) {
+  function visit(coordinates) {
+    if (typeof coordinates[0] === "number") {
+      const [lon, lat] = coordinates;
       west = Math.min(west, lon); east = Math.max(east, lon);
       south = Math.min(south, lat); north = Math.max(north, lat);
-    }
+    } else coordinates.forEach(visit);
+  }
+  for (const feature of collection.features) {
+    visit(feature.geometry.coordinates);
   }
   return west === Infinity ? null : [[west, south], [east, north]];
 }
@@ -162,8 +166,9 @@ export function setLayerVisible(map, name, visible) {
 }
 
 // Injected loaders keep preview fixtures and API transport outside map rendering.
-export function createMapController(map, loaders, report) {
+export function createMapController(map, loaders, report, overlayFeatures = () => []) {
   let generation = 0;
+  let disposed = false;
   let active;
   let roads = emptyCollection();
   let route = emptyCollection();
@@ -173,10 +178,12 @@ export function createMapController(map, loaders, report) {
     map.getSource("route").setData(route);
   }
   function fit() {
-    const bounds = collectionBounds({ features: [...roads.features, ...route.features] });
+    if (disposed) return;
+    const bounds = collectionBounds({ features: [...roads.features, ...route.features, ...overlayFeatures()] });
     if (bounds) map.fitBounds(bounds, { padding: 55, maxZoom: 14, duration: 0 });
   }
   async function reload() {
+    if (disposed) return;
     const current = ++generation;
     active?.abort();
     active = new AbortController();
@@ -226,7 +233,7 @@ export function createMapController(map, loaders, report) {
       report({ state: "error", message: `${error.message}. Retry loading.`, graphVersion: roads.graph_version });
     }
   }
-  return { reload, fit, dispose() { generation++; active?.abort(); } };
+  return { reload, fit, dispose() { disposed = true; generation++; active?.abort(); } };
 }
 
 export function makeLoaders(config, fetcher = fetch) {

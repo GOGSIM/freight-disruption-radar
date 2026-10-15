@@ -232,6 +232,20 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: python -m pytest backend/tests/test_db_foundation.py backend/tests/test_db_roads.py -q
+      - name: Check Week 5 reference and migrated SQL
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated
+        run: |
+          docker exec freight-db createdb -U freight hazards_reference
+          docker exec freight-db createdb -U freight hazards_migrated
+          docker cp database freight-db:/tmp/database
+          docker exec freight-db psql -U freight -d hazards_reference -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/reference_hazards.sql
+          alembic upgrade head
+          docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_hazards.sql
+          alembic downgrade -1
+          docker exec freight-db psql -U freight -d hazards_migrated -Atc "SELECT to_regclass('core.hazard_events') IS NULL" | grep -x t
+          alembic upgrade head
+          docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_hazards.sql
       - name: Check downgrade and repeat upgrade
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
