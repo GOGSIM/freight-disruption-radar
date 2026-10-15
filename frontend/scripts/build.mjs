@@ -281,6 +281,7 @@ await writeFile(
       <header>
         <div>
           <h1>Freight Disruption Radar</h1>
+          <p><a href="./impacts.html" style="color:#89d7c6">Road impacts →</a></p>
           <p><a href="./analytics.html" style="color:#89d7c6">Open Freight Analytics preview →</a></p>
           <p><a href="./map.html" style="color:#89d7c6">Open road network & route map →</a></p>
           <p>Live demo connected to the Yandex Serverless Containers API.</p>
@@ -541,6 +542,8 @@ for (const [source, target] of [
   ["src/features/freight/analytics.js", "analytics.js"],
   ["../contracts/examples/freight-flows-preview.json", "freight-flows-preview.json"],
   ["src/features/map/map.html", "map.html"],
+  ["src/features/impacts/impacts.html", "impacts.html"],
+  ["src/features/impacts/impacts.js", "impacts.js"],
   ["src/features/map/map-page.js", "map-page.js"],
   ["src/features/map/road-map.js", "road-map.js"],
   ["src/features/hazards/hazard-map.js", "hazard-map.js"],
@@ -575,3 +578,5 @@ if (mapMode === "api") {
   });
 }
 await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");
+
+await writeFile(resolve(root, "dist/impacts-config.json"), JSON.stringify({url: process.env.VITE_IMPACTS_URL ?? `${apiUrl}/impacts`}));
