@@ -21,6 +21,35 @@ class AppTests(unittest.TestCase):
 
         self.client = TestClient(create_app())
 
+    def test_demo_state_preserves_unknown_severity_on_get_and_put(self) -> None:
+        from backend.app.fixtures import load_example
+        payload = load_example("demo-state.json")
+        payload["hazards"][0]["severity"] = None
+        with patch("backend.app.db.is_configured", return_value=True), patch(
+            "backend.app.db.demo_state", return_value=payload
+        ):
+            response = self.client.get("/api/v1/demo-state")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["hazards"][0]["severity"])
+        with patch.dict(os.environ, {"ADMIN_TOKEN": "test-only"}), patch(
+            "backend.app.db.is_configured", return_value=True
+        ), patch("backend.app.db.replace_demo_state", return_value={
+            "data_pack_count": len(payload["data_packs"]),
+            "hazard_count": len(payload["hazards"]),
+        }) as write:
+            response = self.client.put("/api/v1/demo-state", json=payload,
+                                       headers={"X-Admin-Token": "test-only"})
+            self.assertEqual(response.status_code, 200)
+            self.assertIsNone(write.call_args.args[0]["hazards"][0]["severity"])
+            for invalid in (-0.1, 1.1):
+                payload["hazards"][0]["severity"] = invalid
+                self.assertEqual(self.client.put("/api/v1/demo-state", json=payload,
+                    headers={"X-Admin-Token": "test-only"}).status_code, 422)
+            del payload["hazards"][0]["severity"]
+            self.assertEqual(self.client.put("/api/v1/demo-state", json=payload,
+                headers={"X-Admin-Token": "test-only"}).status_code, 422)
+            self.assertEqual(write.call_count, 1)
+
     def test_health_live(self) -> None:
         response = self.client.get("/health/live")
 

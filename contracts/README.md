@@ -25,3 +25,9 @@ Week 5–6 risk metrics, risk field и A* correctness boundary описаны в
 [`route-result-v1.md`](route-result-v1.md). Текущий pybind payload находится в
 `examples/route-result.json`; исторический v0 сохранён отдельно как
 `examples/route-result-v0.json`.
+
+Demo-state also requires the severity field but accepts explicit null for unknown
+severity, both GET and PUT (DemoHazardInput). New demo installations use the updated
+`database/supabase_demo.sql`. Existing `app.hazards` installations must apply
+`database/upgrade_demo_nullable_severity.sql` before sending nullable severity.
+This is a separate legacy app schema; the core W5 Alembic migration already allows null.

@@ -262,7 +262,7 @@ class RoadFeatureCollection(BaseModel):
 class DemoHazardInput(BaseModel):
     id: str
     type: str
-    severity: float = Field(ge=0.0, le=1.0)
+    severity: float | None = Field(ge=0.0, le=1.0)
     start_at: datetime
     end_at: datetime | None = None
     geometry: dict[str, Any]
