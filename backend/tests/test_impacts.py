@@ -30,3 +30,19 @@ def test_impacts_empty_and_completed_zero_run():
             response = client.get('/api/v1/impacts')
             assert response.status_code == 200
             assert response.json() == [record]
+
+
+def test_impact_metrics_reject_nonfinite_and_negative_values():
+    import pytest
+    from pydantic import ValidationError
+    from backend.app.schemas import ImpactSummary
+    record = dict(run_id='1', event='flood', hazard_id='1', network_release_id='2',
+                  graph_version='v1', impact_version='v1', method='intersects', buffer_m=0,
+                  computed_at='2026-10-15T00:00:00Z', provenance_kind='synthetic',
+                  affected_edges=0, length_m=0)
+    for field in ('buffer_m', 'length_m'):
+        for value in (float('nan'), float('inf'), float('-inf'), -1):
+            with pytest.raises(ValidationError):
+                ImpactSummary.model_validate({**record, field: value})
+        for value in (0, 1.25):
+            assert getattr(ImpactSummary.model_validate({**record, field: value}), field) == value

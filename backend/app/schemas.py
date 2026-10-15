@@ -262,7 +262,7 @@ class RoadFeatureCollection(BaseModel):
 class DemoHazardInput(BaseModel):
     id: str
     type: str
-    severity: float = Field(ge=0.0, le=1.0)
+    severity: float | None = Field(ge=0.0, le=1.0)
     start_at: datetime
     end_at: datetime | None = None
     geometry: dict[str, Any]
@@ -294,8 +294,8 @@ class ImpactSummary(BaseModel):
     graph_version: str
     impact_version: str
     method: Literal["intersects", "dwithin"]
-    buffer_m: float = Field(ge=0)
+    buffer_m: float = Field(ge=0, allow_inf_nan=False)
     computed_at: datetime
     provenance_kind: Literal["external", "synthetic"]
     affected_edges: int = Field(ge=0)
-    length_m: float = Field(ge=0)
+    length_m: float = Field(ge=0, allow_inf_nan=False)

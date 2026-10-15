@@ -32,3 +32,8 @@ method/radius/version, calculation timestamp, event provenance, count and full
 length. Empty list is distinct from a completed run with zero edges. Database
 unavailability returns 503, never mock impacts. Setup and persistence semantics:
 [`week-6-calculation.md`](../database/docs/week-6-calculation.md).
+Demo-state also requires the severity field but accepts explicit null for unknown
+severity, both GET and PUT (DemoHazardInput). New demo installations use the updated
+`database/supabase_demo.sql`. Existing `app.hazards` installations must apply
+`database/upgrade_demo_nullable_severity.sql` before sending nullable severity.
+This is a separate legacy app schema; the core W5 Alembic migration already allows null.
