@@ -8,7 +8,11 @@ BEGIN
     EXCEPTION WHEN OTHERS THEN
         GET STACKED DIAGNOSTICS actual_state = RETURNED_SQLSTATE,
             actual_constraint = CONSTRAINT_NAME;
-        IF actual_state = wanted_state AND actual_constraint = wanted_constraint THEN
+        -- RESTRICT deletes report foreign_key_violation on PostgreSQL 16
+        -- and restrict_violation on PostgreSQL 18. Keep the exact FK check.
+        IF (actual_state = wanted_state
+            OR (wanted_state = '23001' AND actual_state = '23503'))
+            AND actual_constraint = wanted_constraint THEN
             RETURN;
         END IF;
         RAISE EXCEPTION 'Unexpected failure: % / %, expected % / %',

@@ -27,7 +27,7 @@ create table if not exists app.freight_summary_commodities (
 create table if not exists app.hazards (
   id text primary key,
   type text not null,
-  severity double precision not null check (severity >= 0 and severity <= 1),
+  severity double precision check (severity >= 0 and severity <= 1),
   start_at timestamptz not null,
   end_at timestamptz,
   source text not null default 'api',
@@ -35,6 +35,9 @@ create table if not exists app.hazards (
   confidence double precision not null default 1 check (confidence >= 0 and confidence <= 1),
   geometry jsonb not null
 );
+
+-- Align existing demo-state installations with the nullable hazard API contract.
+alter table app.hazards alter column severity drop not null;
 
 create table if not exists app.hazard_exposures (
   hazard_id text primary key references app.hazards(id) on delete cascade,
