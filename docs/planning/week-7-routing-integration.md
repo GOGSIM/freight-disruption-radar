@@ -1,0 +1,47 @@
+# Week 7 — participant 2: frontend request integration
+
+The dashboard and API map send the same `RouteCompareRequest`. The request puts
+`hazard_id`, `impact_version`, optional `model_version`, and `risk_lambda` inside
+`risk_context`, as required by the backend merged from PR #15. A top-level
+`risk_lambda` or an incomplete context fails frontend build validation.
+
+## Default demonstration
+
+The default request is the synthetic `dev-mini` west-to-east route from
+`contracts/examples/route-request.json`. Its hazard and impact identities match
+`data/sample/dev-mini/ml/risk-features-v1.json`. Both screens label this dataset
+as synthetic. `VITE_ROUTE_RISK_LAMBDA` sets its lambda (default `2`; `0` is valid).
+
+The backend still needs a trained model artifact and a matching feature source:
+configure `MODEL_ROOT`, `RISK_MODEL_VERSION`, and `RISK_FEATURES_PATH` according
+to the participant 3 ML documentation. If they are unavailable, the API reports
+the error explicitly. A valid frontend request cannot supply missing model data.
+Synthetic inputs test the integration; they do not establish the real-data Week 7 DoD.
+
+## Real OSM or another configured dataset
+
+Set `VITE_MAP_ROUTE_REQUEST` to a complete JSON request before building. Use the
+hazard, impact and model identities actually available for that graph. For example,
+in PowerShell, replace the context values with your feature export's identifiers:
+
+```powershell
+$env:VITE_MAP_ROUTE_REQUEST = '{"data_pack":"osm-houston-downtown","origin_node_id":"8719227769","destination_node_id":"10038109778","risk_context":{"hazard_id":"YOUR_HAZARD_ID","impact_version":"YOUR_IMPACT_VERSION","risk_lambda":2}}'
+cd frontend
+npm run build
+```
+
+The explicit context is preserved, including `risk_lambda: 0` and optional
+`model_version`. The map's default roads URL uses this request's `data_pack`.
+`VITE_MAP_ROADS_URL` remains available for a custom endpoint. The dev-mini hazard
+must not be reused with the OSM graph: the bundled feature export does not contain
+OSM features. Do not put secrets in frontend build configuration.
+
+## Conflict resolution and verification
+
+The merge from `main` preserves its risk-predict and risk-overlay documentation,
+backend inference service and ML pipeline. The Week 7 route-result link occurs
+once in `contracts/README.md`.
+
+Regression checks cover the emitted dashboard request and map config for default,
+zero-lambda and custom OSM contexts, rejection of legacy placement, REST schema
+validation, and the native shortest/safest path reached by the default request.

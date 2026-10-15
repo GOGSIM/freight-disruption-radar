@@ -11,6 +11,7 @@ import {
   routePlannerStops,
   validateRouteComparisonResponse,
   validateRiskLambda,
+  validateRiskRouteRequest,
 } from "../src/features/routing/route-planner.js";
 
 const fixture = JSON.parse(await readFile(
@@ -29,13 +30,22 @@ test("route planner exposes dev-mini zone endpoints", () => {
   );
 });
 
-test("route planner builds the Week 3 coordinate request", () => {
+test("route planner builds a nested risk context matching the dev-mini feature source", async () => {
   assert.deepEqual(buildRouteRequest("zone-west", "zone-east"), requestFixture);
+  const source = JSON.parse(await readFile(new URL(
+    "../../data/sample/dev-mini/ml/risk-features-v1.json", import.meta.url), "utf8"));
+  const hazard = source.hazards.find((row) => row.data_pack === requestFixture.data_pack
+    && row.hazard_id === requestFixture.risk_context.hazard_id);
+  assert.ok(hazard.calculations.some((row) => row.status === "ready"
+    && row.graph_version === "dev-mini-v1"
+    && row.impact_version === requestFixture.risk_context.impact_version));
+  assert.equal(Object.hasOwn(requestFixture, "risk_lambda"), false);
+  assert.equal(validateRiskRouteRequest(requestFixture), requestFixture);
 });
 
 test("route planner parameterizes and validates risk_lambda", () => {
-  assert.equal(buildRouteRequest("zone-west", "zone-east", 0).risk_lambda, 0);
-  assert.equal(buildRouteRequest("zone-west", "zone-east", 3.5).risk_lambda, 3.5);
+  assert.equal(buildRouteRequest("zone-west", "zone-east", 0).risk_context.risk_lambda, 0);
+  assert.equal(buildRouteRequest("zone-west", "zone-east", 3.5).risk_context.risk_lambda, 3.5);
   assert.equal(validateRiskLambda(2), 2);
   for (const value of [-1, Number.NaN, Number.POSITIVE_INFINITY, "2", null]) {
     assert.throws(
@@ -43,6 +53,22 @@ test("route planner parameterizes and validates risk_lambda", () => {
       /risk_lambda/,
     );
   }
+});
+
+test("risk route requests reject legacy placement and incomplete context", () => {
+  const request = buildRouteRequest("zone-west", "zone-east");
+  assert.throws(() => validateRiskRouteRequest({ ...request, risk_lambda: 2 }), /inside risk_context/);
+  for (const risk_context of [null, {}, { hazard_id: "x" },
+    { hazard_id: " ", impact_version: "v1" },
+    { hazard_id: "x", impact_version: "v1", risk_lambda: null },
+    { hazard_id: "x", impact_version: "v1", risk_lambda: -1 },
+    { hazard_id: "x", impact_version: "v1", unknown: true }]) {
+    assert.throws(() => validateRiskRouteRequest({ ...request, risk_context }));
+  }
+  const custom = { data_pack: "osm-houston-downtown", origin_node_id: "1", destination_node_id: "2",
+    risk_context: { hazard_id: "real-hazard", impact_version: "real-impact-v2",
+      model_version: "model-v3", risk_lambda: 0 } };
+  assert.equal(validateRiskRouteRequest(custom), custom);
 });
 
 test("route planner consumes the versioned mock response", () => {

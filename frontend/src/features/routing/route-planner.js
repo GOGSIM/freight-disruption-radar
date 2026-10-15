@@ -15,6 +15,11 @@ const stopsById = new Map(routePlannerStops.map((stop) => [stop.id, stop]));
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = (2n ** 63n) - 1n;
 const RISK_COMPARISON_EPSILON = 1e-6;
+// Matches the committed dev-mini feature export, not the real OSM snapshot.
+const DEV_MINI_RISK_CONTEXT = Object.freeze({
+  hazard_id: "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
+  impact_version: "intersects-v1",
+});
 
 function getStop(stopId) {
   const stop = stopsById.get(stopId);
@@ -31,6 +36,25 @@ export function validateRiskLambda(riskLambda) {
   return riskLambda;
 }
 
+export function validateRiskRouteRequest(request) {
+  const nonblank = (value) => typeof value === "string" && value.trim().length > 0;
+  const context = request?.risk_context;
+  if (!nonblank(request?.data_pack) || !context || typeof context !== "object"
+      || Array.isArray(context) || !nonblank(context.hazard_id)
+      || !nonblank(context.impact_version)
+      || (context.model_version != null && !nonblank(context.model_version))
+      || Object.keys(context).some((key) => ![
+        "hazard_id", "impact_version", "model_version", "risk_lambda",
+      ].includes(key))) {
+    throw new TypeError("Route request requires a valid risk_context with hazard_id and impact_version");
+  }
+  if (Object.hasOwn(request, "risk_lambda")) {
+    throw new TypeError("risk_lambda must be inside risk_context");
+  }
+  validateRiskLambda(context.risk_lambda === undefined ? 2 : context.risk_lambda);
+  return request;
+}
+
 export function buildRouteRequest(originId, destinationId, riskLambda = 2) {
   const origin = getStop(originId);
   const destination = getStop(destinationId);
@@ -38,7 +62,7 @@ export function buildRouteRequest(originId, destinationId, riskLambda = 2) {
     data_pack: "dev-mini",
     origin: { ...origin.coordinate },
     destination: { ...destination.coordinate },
-    risk_lambda: validateRiskLambda(riskLambda),
+    risk_context: { ...DEV_MINI_RISK_CONTEXT, risk_lambda: validateRiskLambda(riskLambda) },
     scenario_id: null,
   };
 }

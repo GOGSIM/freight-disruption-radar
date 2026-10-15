@@ -275,16 +275,20 @@ test("API adapter sends explicit POST request and never falls back to mock", asy
   const fetcher = async (...args) => { calls.push(args); return { ok: true, json: async () => response }; };
   const config = { mode: "api", roadsUrl: "/roads", routeUrl: "/routes/compare",
     request: { data_pack: "osm-houston-downtown", origin_node_id: "1", destination_node_id: "2",
-      risk_lambda: 2 } };
+      risk_context: { hazard_id: "real-hazard", impact_version: "intersects-v1", risk_lambda: 2 } } };
   const loaders = makeLoaders(config, fetcher);
   await loaders.roads(); await loaders.route();
   assert.equal(calls[1][1].method, "POST");
   assert.deepEqual(JSON.parse(calls[1][1].body), config.request);
   assert.throws(() => makeLoaders({ mode: "api" }));
-  assert.throws(() => makeLoaders({ ...config, request: { ...config.request, risk_lambda: -1 } }),
-    /risk_lambda/);
-  assert.throws(() => makeLoaders({ ...config, request: { ...config.request, risk_lambda: "2" } }),
-    /risk_lambda/);
+  for (const risk_lambda of [-1, "2", null, Infinity]) {
+    assert.throws(() => makeLoaders({ ...config, request: { ...config.request,
+      risk_context: { ...config.request.risk_context, risk_lambda } } }), /risk_lambda/);
+  }
+  assert.throws(() => makeLoaders({ ...config, request: { ...config.request, risk_context: null } }),
+    /risk_context/);
+  assert.throws(() => makeLoaders({ ...config, request: { ...config.request, risk_lambda: 2 } }),
+    /inside risk_context/);
   const nestedRequest = { data_pack: "dev-mini", origin_node_id: "1", destination_node_id: "6",
     risk_context: { hazard_id: "hazard-1", impact_version: "v1", risk_lambda: 0 } };
   const nested = makeLoaders({ ...config, request: nestedRequest }, fetcher);

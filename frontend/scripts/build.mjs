@@ -4,19 +4,17 @@ import { fileURLToPath } from "node:url";
 
 import {
   routePlannerStops,
+  buildRouteRequest,
+  validateRiskRouteRequest,
   validateRiskLambda,
 } from "../src/features/routing/route-planner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
 const routeRiskLambda = validateRiskLambda(Number(process.env.VITE_ROUTE_RISK_LAMBDA ?? "2"));
-const osmRoute = JSON.parse(await readFile(
-  resolve(root, "../data/sample/osm-houston-downtown/expected-route.json"), "utf8"));
-const routeRequest = process.env.VITE_MAP_ROUTE_REQUEST
+const routeRequest = validateRiskRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST
   ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
-  : { data_pack: osmRoute.data_pack, origin_node_id: osmRoute.origin_node_id,
-    destination_node_id: osmRoute.destination_node_id, risk_lambda: routeRiskLambda };
-validateRiskLambda(routeRequest.risk_context?.risk_lambda ?? routeRequest.risk_lambda);
+  : buildRouteRequest("zone-west", "zone-east", routeRiskLambda));
 const routePlannerMockResponse = JSON.parse(await readFile(
   resolve(root, "../contracts/examples/route-comparison.json"),
   "utf8",
@@ -292,7 +290,9 @@ await writeFile(
           <h1>Freight Disruption Radar</h1>
           <p><a href="./analytics.html" style="color:#89d7c6">Open Freight Analytics preview →</a></p>
           <p><a href="./map.html" style="color:#89d7c6">Open road network & route map →</a></p>
-          <p>Live demo connected to the Yandex Serverless Containers API.</p>
+          <p>${routeRequest.data_pack === "dev-mini"
+            ? "API route comparison uses the synthetic dev-mini graph and risk features."
+            : "API route comparison uses the configured data pack."}</p>
         </div>
         <div class="status" id="status">Connecting...</div>
       </header>
@@ -573,7 +573,7 @@ const mapConfig = { mode: mapMode };
 if (mapMode === "api") {
   Object.assign(mapConfig, {
     roadsUrl: process.env.VITE_MAP_ROADS_URL
-      ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(osmRoute.data_pack)}`,
+      ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(routeRequest.data_pack)}`,
     routeUrl: process.env.VITE_MAP_ROUTE_URL ?? `${apiUrl}/routes/compare`,
     request: routeRequest,
   });

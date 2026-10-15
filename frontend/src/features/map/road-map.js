@@ -242,7 +242,15 @@ export function makeLoaders(config, fetcher = fetch) {
   if (config.mode !== "api" || !config.roadsUrl || !config.routeUrl || !config.request) {
     throw new Error("Map API configuration is incomplete");
   }
-  const riskLambda = config.request.risk_context?.risk_lambda ?? config.request.risk_lambda;
+  const context = config.request.risk_context;
+  const nonblank = (value) => typeof value === "string" && value.trim().length > 0;
+  if (!context || !nonblank(context.hazard_id) || !nonblank(context.impact_version)) {
+    throw new Error("Map route request requires risk_context with hazard_id and impact_version");
+  }
+  if (Object.hasOwn(config.request, "risk_lambda")) {
+    throw new Error("Map route risk_lambda must be inside risk_context");
+  }
+  const riskLambda = context.risk_lambda === undefined ? 2 : context.risk_lambda;
   if (!Number.isFinite(riskLambda) || riskLambda < 0) {
     throw new Error("Map route request requires a finite non-negative risk_lambda");
   }

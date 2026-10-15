@@ -15,12 +15,13 @@ from backend.app.schemas import (
     HazardListItem,
     RegionResponse,
     RiskPredictionResponse,
+    RiskPredictRequest,
+    RiskPredictResponse,
     RoadFeatureProperties,
     RouteCompareRequest,
     RouteComparisonResponse,
     RouteVariant,
 )
-
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "contracts" / "examples"
@@ -40,7 +41,10 @@ class ContractSchemaTests(unittest.TestCase):
             "hazards.json": TypeAdapter(list[HazardListItem]),
             "regions.json": TypeAdapter(list[RegionResponse]),
             "risk-prediction.json": RiskPredictionResponse,
+            "risk-predict-request.json": RiskPredictRequest,
+            "risk-predict-response.json": RiskPredictResponse,
             "route-comparison.json": RouteComparisonResponse,
+            "route-request.json": RouteCompareRequest,
         }
 
         for filename, contract in cases.items():
@@ -50,6 +54,15 @@ class ContractSchemaTests(unittest.TestCase):
                     contract.validate_python(payload)
                 else:
                     contract.model_validate(payload)
+
+    def test_default_frontend_request_keeps_risk_context_after_rest_validation(self) -> None:
+        payload = self.load("route-request.json")
+        request = RouteCompareRequest.model_validate(payload)
+        self.assertIsNotNone(request.risk_context)
+        self.assertEqual(request.risk_context.risk_lambda, 2)
+        self.assertEqual(request.risk_context.hazard_id, payload["risk_context"]["hazard_id"])
+        self.assertEqual(request.risk_context.impact_version, payload["risk_context"]["impact_version"])
+        self.assertNotIn("risk_lambda", payload)
 
     def test_route_contract_accepts_canonical_signed_int64_ids(self) -> None:
         for edge_id in (

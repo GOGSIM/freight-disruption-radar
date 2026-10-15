@@ -7,7 +7,7 @@ ENV PYTHONPATH=/app/cpp-router/build
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential cmake \
+    && apt-get install -y --no-install-recommends build-essential cmake libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir \
@@ -17,6 +17,9 @@ RUN pip install --no-cache-dir \
     "pydantic>=2.13" \
     "pybind11>=3.0" \
     "numpy>=2.0" \
+    "joblib>=1.4" \
+    "scikit-learn>=1.7" \
+    "xgboost>=3.0" \
     "sqlalchemy>=2.0" \
     "PyYAML>=6.0" \
     "uvicorn[standard]>=0.35"
@@ -27,6 +30,7 @@ COPY cpp-router ./cpp-router
 COPY data/sample ./data/sample
 COPY etl ./etl
 COPY migrations ./migrations
+COPY ml ./ml
 COPY alembic.ini ./alembic.ini
 
 RUN cmake -S cpp-router -B cpp-router/build \
