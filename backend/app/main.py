@@ -22,10 +22,12 @@ def create_app():
 
     from backend.app import db
     from backend.app.api.v1.router import router as v1_router
+    from backend.app.risk import build_risk_service
     from backend.app.routing import build_router_registry
 
     app = FastAPI(title="Freight Disruption Radar", version="0.0.0")
     app.state.router_registry = build_router_registry()
+    app.state.risk_service = build_risk_service()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
