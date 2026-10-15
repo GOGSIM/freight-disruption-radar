@@ -1,0 +1,15 @@
+{
+  "hazard_id": "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
+  "data_pack": "dev-mini",
+  "graph_version": "dev-mini-v1",
+  "impact_version": "intersects-v1",
+  "feature_schema_version": "risk-features-v1",
+  "model_version": "logistic_regression-risk-features-v1-example",
+  "predicted_at": "2026-09-15T15:00:00Z",
+  "edge_risks": [
+    {
+      "edge_id": "103",
+      "probability": 0.81
+    }
+  ]
+}

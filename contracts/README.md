@@ -31,3 +31,15 @@ severity, both GET and PUT (DemoHazardInput). New demo installations use the upd
 `database/supabase_demo.sql`. Existing `app.hazards` installations must apply
 `database/upgrade_demo_nullable_severity.sql` before sending nullable severity.
 This is a separate legacy app schema; the core W5 Alembic migration already allows null.
+
+Week 7 risk-aware objective, shortest/safest comparison и граница
+model-risk → native router зафиксированы в
+[`route-result-v2.md`](route-result-v2.md).
+
+`examples/risk-predict-request.json` и `examples/risk-predict-response.json` фиксируют пакетный
+Week 6–7 REST-контракт edge-risk inference. Клиент передаёт только идентичность набора, hazard и
+impact/model versions; готовые признаки от клиента запрещены.
+
+Request-scoped Python → C++ overlay зафиксирован в
+[`risk-overlay-v1.md`](risk-overlay-v1.md). Несовместимость или отсутствие требуемых native-методов
+приводит к явному `503`, а не к Python fallback.

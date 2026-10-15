@@ -3,10 +3,18 @@ from __future__ import annotations
 import os
 import unittest
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend.app import settings
+from ml.inference.service import (
+    EdgeRiskPrediction,
+    RiskEntityNotFound,
+    RiskFeaturesUnavailable,
+    RiskPredictionBatch,
+    UnavailableRiskService,
+)
 
 try:
     from fastapi.testclient import TestClient
@@ -19,6 +27,9 @@ class AppTests(unittest.TestCase):
     def setUp(self) -> None:
         from backend.app.main import create_app
 
+        database_url = patch("backend.app.db.psycopg_database_url", return_value=None)
+        database_url.start()
+        self.addCleanup(database_url.stop)
         self.client = TestClient(create_app())
 
     def test_demo_state_preserves_unknown_severity_on_get_and_put(self) -> None:
@@ -79,6 +90,7 @@ class AppTests(unittest.TestCase):
             "/api/v1/routes/compare",
             "/api/v1/roads",
             "/api/v1/risk/prediction",
+            "/api/v1/risk/predict",
         }
 
         self.assertTrue(expected_paths.issubset(paths))
@@ -190,6 +202,124 @@ class AppTests(unittest.TestCase):
         self.assertEqual(payload["edge_ids"], [])
         self.assertEqual(payload["distance_m"], 0.0)
         self.assertIsNone(payload["geometry"])
+
+    def test_batch_risk_prediction_uses_loaded_service_and_string_edge_ids(self) -> None:
+        class FakeRiskService:
+            def predict(self, **kwargs: object) -> RiskPredictionBatch:
+                return RiskPredictionBatch(
+                    hazard_id=str(kwargs["hazard_id"]),
+                    data_pack=str(kwargs["data_pack"]),
+                    graph_version=str(kwargs["graph_version"]),
+                    impact_version=str(kwargs["impact_version"]),
+                    feature_schema_version="risk-features-v1",
+                    model_version="logistic-regression-test-v1",
+                    predicted_at=datetime(2026, 10, 13, tzinfo=UTC),
+                    edge_risks=[EdgeRiskPrediction(edge_id="103", probability=0.8125)],
+                )
+
+        self.client.app.state.risk_service = FakeRiskService()
+        response = self.client.post(
+            "/api/v1/risk/predict",
+            json={
+                "data_pack": "dev-mini",
+                "hazard_id": "dev-mini:noaa:test",
+                "impact_version": "intersects-v1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["edge_risks"], [{"edge_id": "103", "probability": 0.8125}])
+
+    def test_batch_risk_prediction_rejects_client_supplied_features(self) -> None:
+        response = self.client.post(
+            "/api/v1/risk/predict",
+            json={
+                "data_pack": "dev-mini",
+                "hazard_id": "dev-mini:noaa:test",
+                "impact_version": "intersects-v1",
+                "features": {"hazard_severity": 1.0},
+            },
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_batch_risk_prediction_without_artifact_is_explicit_503(self) -> None:
+        self.client.app.state.risk_service = UnavailableRiskService("artifact not configured")
+
+        response = self.client.post(
+            "/api/v1/risk/predict",
+            json={
+                "data_pack": "dev-mini",
+                "hazard_id": "dev-mini:noaa:test",
+                "impact_version": "intersects-v1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("artifact not configured", response.json()["detail"])
+
+    def test_batch_risk_prediction_returns_404_for_unknown_hazard(self) -> None:
+        class UnknownHazardService:
+            def predict(self, **_kwargs: object) -> RiskPredictionBatch:
+                raise RiskEntityNotFound("unknown hazard: dev-mini:noaa:unknown")
+
+        self.client.app.state.risk_service = UnknownHazardService()
+        response = self.client.post(
+            "/api/v1/risk/predict",
+            json={
+                "data_pack": "dev-mini",
+                "hazard_id": "dev-mini:noaa:unknown",
+                "impact_version": "intersects-v1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("unknown hazard", response.json()["detail"])
+
+    def test_batch_risk_prediction_returns_503_when_features_are_not_ready(self) -> None:
+        class PendingFeaturesService:
+            def predict(self, **_kwargs: object) -> RiskPredictionBatch:
+                raise RiskFeaturesUnavailable("feature calculation has not started")
+
+        self.client.app.state.risk_service = PendingFeaturesService()
+        response = self.client.post(
+            "/api/v1/risk/predict",
+            json={
+                "data_pack": "dev-mini",
+                "hazard_id": "dev-mini:fema:DR-4700-TX",
+                "impact_version": "intersects-v1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("has not started", response.json()["detail"])
+
+    def test_batch_risk_prediction_allows_completed_empty_result(self) -> None:
+        class EmptyReadyService:
+            def predict(self, **kwargs: object) -> RiskPredictionBatch:
+                return RiskPredictionBatch(
+                    hazard_id=str(kwargs["hazard_id"]),
+                    data_pack=str(kwargs["data_pack"]),
+                    graph_version=str(kwargs["graph_version"]),
+                    impact_version=str(kwargs["impact_version"]),
+                    feature_schema_version="risk-features-v1",
+                    model_version="logistic-regression-test-v1",
+                    predicted_at=datetime(2026, 10, 13, tzinfo=UTC),
+                    edge_risks=[],
+                )
+
+        self.client.app.state.risk_service = EmptyReadyService()
+        response = self.client.post(
+            "/api/v1/risk/predict",
+            json={
+                "data_pack": "dev-mini",
+                "hazard_id": "dev-mini:gdacs:TC-2026-0001",
+                "impact_version": "intersects-v1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["edge_risks"], [])
 
     def test_unknown_route_data_pack_returns_404_without_fixture_fallback(self) -> None:
         response = self.client.post(
