@@ -55,3 +55,12 @@ either `ok` or a fully specified `unavailable` variant. A missing or null
 `safest` reports an error and clears route geometry while retaining valid roads.
 Native endpoint parsing rejects bool, floating-point and out-of-range IDs;
 signed int64 and integer `__index__` objects remain supported.
+
+Probability and lambda parsing uses an explicit real-scalar allowlist, not an
+open-ended float conversion. Regression checks cover Python/NumPy booleans,
+complex and datetime/timedelta values, nested 0-D/size-one arrays, object arrays,
+masked values, custom conversion hooks, input-precision bounds and native graph
+reuse after rejection. Valid Python and NumPy integer/floating scalars remain
+supported in both overlay methods; NumPy arrays remain valid outer 1-D batches.
+Both views also require nonblank string `risk_version` metadata before accepting
+routes, with previous route geometry cleared on failure.

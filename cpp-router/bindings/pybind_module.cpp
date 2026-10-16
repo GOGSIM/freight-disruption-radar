@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -94,26 +95,88 @@ freight_router::Graph graph_from_snapshot_arrays(
     return freight_router::build_graph(snapshot);
 }
 
-std::int64_t exact_int64(const py::handle& value, const char* name) {
-    if (PyBool_Check(value.ptr()) || !PyIndex_Check(value.ptr())) {
-        throw py::value_error(std::string{name} + " must be an exact signed integer");
+class NumericInput {
+public:
+    NumericInput() {
+        const py::module_ numpy = py::module_::import("numpy");
+        numpy_bool_ = numpy.attr("bool_");
+        numpy_real_ = py::make_tuple(numpy.attr("integer"), numpy.attr("floating"));
+        // timedelta64 inherits from numpy.integer but is not a real probability.
+        numpy_timedelta_ = numpy.attr("timedelta64");
     }
-    PyObject* indexed = PyNumber_Index(value.ptr());
-    if (indexed == nullptr) {
-        PyErr_Clear();
-        throw py::value_error(std::string{name} + " must be an exact signed integer");
+
+    [[nodiscard]] std::int64_t exact_int64(const py::handle& value, const char* name) const {
+        if (PyBool_Check(value.ptr()) || py::isinstance(value, numpy_bool_)
+            || py::isinstance<py::array>(value) || !PyIndex_Check(value.ptr())) {
+            throw py::value_error(std::string{name} + " must be an exact signed integer");
+        }
+        PyObject* indexed = PyNumber_Index(value.ptr());
+        if (indexed == nullptr) {
+            PyErr_Clear();
+            throw py::value_error(std::string{name} + " must be an exact signed integer");
+        }
+        const py::object exact_integer = py::reinterpret_steal<py::object>(indexed);
+        const long long parsed = PyLong_AsLongLong(exact_integer.ptr());
+        if (PyErr_Occurred() != nullptr) {
+            PyErr_Clear();
+            throw py::value_error(std::string{name} + " must fit signed int64");
+        }
+        return static_cast<std::int64_t>(parsed);
     }
-    const py::object exact_integer = py::reinterpret_steal<py::object>(indexed);
-    const long long parsed = PyLong_AsLongLong(exact_integer.ptr());
-    if (PyErr_Occurred() != nullptr) {
-        PyErr_Clear();
-        throw py::value_error(std::string{name} + " must fit signed int64");
+
+    [[nodiscard]] double nonnegative_real_scalar(
+        const py::handle& value,
+        const char* name,
+        double upper_bound = std::numeric_limits<double>::infinity()
+    ) const {
+        // Positively accept real scalar types, not arbitrary __float__/__index__
+        // implementations. Arrays (even 0-D or size-one), booleans and complex
+        // values must never reach a potentially lossy numeric conversion.
+        if (PyBool_Check(value.ptr())
+            || (!PyFloat_Check(value.ptr()) && !PyLong_Check(value.ptr())
+                && !py::isinstance(value, numpy_real_))
+            || py::isinstance(value, numpy_timedelta_)) {
+            throw py::value_error(std::string{name} + " must be a real number");
+        }
+        // Compare in the input's precision before narrowing longdouble to double
+        // (and probabilities to float32). Otherwise e.g. 1 + eps may become 1.
+        const py::int_ zero{0};
+        const py::float_ upper{upper_bound};
+        const int below_zero = PyObject_RichCompareBool(value.ptr(), zero.ptr(), Py_LT);
+        if (below_zero < 0) {
+            PyErr_Clear();
+            throw py::value_error(std::string{name} + " must be a real number");
+        }
+        const int above_upper = PyObject_RichCompareBool(value.ptr(), upper.ptr(), Py_GT);
+        if (above_upper < 0) {
+            PyErr_Clear();
+            throw py::value_error(std::string{name} + " must be a real number");
+        }
+        if (below_zero || above_upper) {
+            throw py::value_error(std::string{name} + " is outside its allowed range");
+        }
+        const double parsed = PyLong_Check(value.ptr())
+            ? PyLong_AsDouble(value.ptr())
+            : PyFloat_AsDouble(value.ptr());
+        if (PyErr_Occurred() != nullptr) {
+            PyErr_Clear();
+            throw py::value_error(std::string{name} + " must be a finite real number");
+        }
+        if (!std::isfinite(parsed)) {
+            throw py::value_error(std::string{name} + " must be a finite real number");
+        }
+        return parsed;
     }
-    return static_cast<std::int64_t>(parsed);
-}
+
+private:
+    py::object numpy_bool_;
+    py::object numpy_real_;
+    py::object numpy_timedelta_;
+};
 
 freight_router::RiskField risk_field_from_arrays(
     const freight_router::Graph& graph,
+    const NumericInput& input,
     const py::sequence& edge_ids,
     const py::sequence& probabilities
 ) {
@@ -133,34 +196,16 @@ freight_router::RiskField risk_field_from_arrays(
 
     std::unordered_map<freight_router::EdgeId, float> overrides;
     overrides.reserve(static_cast<std::size_t>(size));
-    const py::module_ numpy = py::module_::import("numpy");
-    const py::object numpy_bool = numpy.attr("bool_");
-    const py::object numpy_complex = numpy.attr("complexfloating");
     for (py::ssize_t index = 0; index < size; ++index) {
         const py::object edge_value = edge_ids[index];
-        const freight_router::EdgeId edge_id = exact_int64(edge_value, "risk edge ID");
+        const freight_router::EdgeId edge_id = input.exact_int64(edge_value, "risk edge ID");
 
         const py::object probability_value = probabilities[index];
-        // NumPy scalar __float__ can accept booleans or discard an imaginary part.
-        // Reject these types before invoking any numeric conversion.
-        if (PyBool_Check(probability_value.ptr())
-            || PyComplex_Check(probability_value.ptr())
-            || py::isinstance(probability_value, numpy_bool)
-            || py::isinstance(probability_value, numpy_complex)) {
-            throw py::value_error("risk probability must be a real number");
-        }
-        const double parsed_probability = PyFloat_AsDouble(probability_value.ptr());
-        if (PyErr_Occurred() != nullptr) {
-            PyErr_Clear();
-            throw py::value_error("risk probability must be a real number");
-        }
+        const double parsed_probability = input.nonnegative_real_scalar(
+            probability_value, "risk probability", 1.0
+        );
         if (!graph.contains_edge(edge_id)) {
             throw py::value_error("risk overlay contains an unknown edge ID");
-        }
-        if (!std::isfinite(parsed_probability)
-            || parsed_probability < 0.0
-            || parsed_probability > 1.0) {
-            throw py::value_error("risk probability must be finite and within zero and one");
         }
         if (!overrides.emplace(edge_id, static_cast<float>(parsed_probability)).second) {
             throw py::value_error("risk overlay contains a duplicate edge ID");
@@ -202,8 +247,9 @@ public:
         const py::object& source_value,
         const py::object& target_value
     ) const {
-        const auto source = exact_int64(source_value, "source node ID");
-        const auto target = exact_int64(target_value, "target node ID");
+        const NumericInput input;
+        const auto source = input.exact_int64(source_value, "source node ID");
+        const auto target = input.exact_int64(target_value, "target node ID");
         return route_to_dict(freight_router::dijkstra_shortest_path(graph_, source, target));
     }
 
@@ -211,8 +257,9 @@ public:
         const py::object& source_value,
         const py::object& target_value
     ) const {
-        const auto source = exact_int64(source_value, "source node ID");
-        const auto target = exact_int64(target_value, "target node ID");
+        const NumericInput input;
+        const auto source = input.exact_int64(source_value, "source node ID");
+        const auto target = input.exact_int64(target_value, "target node ID");
         return route_to_dict(freight_router::astar_shortest_path(graph_, source, target));
     }
 
@@ -222,10 +269,11 @@ public:
         const py::sequence& edge_ids,
         const py::sequence& probabilities
     ) const {
-        const auto source = exact_int64(source_value, "source node ID");
-        const auto target = exact_int64(target_value, "target node ID");
+        const NumericInput input;
+        const auto source = input.exact_int64(source_value, "source node ID");
+        const auto target = input.exact_int64(target_value, "target node ID");
         const freight_router::RiskField risk_field = risk_field_from_arrays(
-            graph_, edge_ids, probabilities
+            graph_, input, edge_ids, probabilities
         );
         return route_to_dict(
             freight_router::dijkstra_shortest_path(graph_, source, target, risk_field)
@@ -237,12 +285,14 @@ public:
         const py::object& target_value,
         const py::sequence& edge_ids,
         const py::sequence& probabilities,
-        double risk_lambda
+        const py::object& risk_lambda_value
     ) const {
-        const auto source = exact_int64(source_value, "source node ID");
-        const auto target = exact_int64(target_value, "target node ID");
+        const NumericInput input;
+        const auto source = input.exact_int64(source_value, "source node ID");
+        const auto target = input.exact_int64(target_value, "target node ID");
+        const double risk_lambda = input.nonnegative_real_scalar(risk_lambda_value, "risk lambda");
         const freight_router::RiskField risk_field = risk_field_from_arrays(
-            graph_, edge_ids, probabilities
+            graph_, input, edge_ids, probabilities
         );
         return route_to_dict(
             freight_router::risk_aware_path(graph_, source, target, risk_field, risk_lambda)
