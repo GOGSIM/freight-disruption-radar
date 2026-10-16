@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.app.settings import psycopg_database_url
 
-EXPECTED_ALEMBIC_VERSION = "202610140001"
+EXPECTED_ALEMBIC_VERSION = "202610150001"
 FOUNDATION_TABLES = (
     "meta.data_sources",
     "meta.dataset_releases",
@@ -18,6 +18,8 @@ FOUNDATION_TABLES = (
     "core.road_nodes",
     "core.road_edges",
     "core.zone_connectors",
+    "analytics.impact_runs",
+    "analytics.hazard_road_impacts",
     "core.hazard_types",
     "core.hazard_events",
     "core.hazard_geometries",
@@ -287,7 +289,7 @@ def ready_status() -> dict[str, Any]:
         "missing_tables": missing_tables,
         "has_road_mode": has_road_mode,
         "postgis_version": postgis_version,
-        "error": None if ok else "Database foundation is not at the expected Week 5 state",
+        "error": None if ok else "Database foundation is not at the expected Week 6 state",
     }
 
 
@@ -448,3 +450,23 @@ def replace_demo_state(payload: dict[str, Any]) -> dict[str, int]:
             )
 
     return {"data_pack_count": len(data_packs), "hazard_count": len(hazards)}
+
+
+def list_impacts(limit: int = 100) -> list[dict[str, Any]]:
+    """Saved run summaries, including completed calculations with zero hits."""
+    return _fetch_all(
+        """
+        SELECT r.id::text AS run_id, h.source_record_id AS event,
+               r.hazard_id::text, r.network_release_id::text, r.graph_version,
+               r.impact_version, r.method, r.buffer_m, r.computed_at,
+               s.provenance_kind,
+               count(i.edge_id)::int AS affected_edges,
+               coalesce(sum(i.full_edge_length_m),0)::double precision AS length_m
+        FROM (SELECT * FROM analytics.impact_runs ORDER BY computed_at DESC,id DESC LIMIT %s) r
+        JOIN core.hazard_events h ON h.id=r.hazard_id
+        JOIN meta.dataset_releases s ON s.id=h.source_release_id
+        LEFT JOIN analytics.hazard_road_impacts i ON i.run_id=r.id
+        GROUP BY r.id,h.source_record_id,r.hazard_id,r.network_release_id,r.graph_version,
+                 r.impact_version,r.method,r.buffer_m,r.computed_at,s.provenance_kind
+        ORDER BY r.computed_at DESC,r.id DESC
+        """, (limit,))

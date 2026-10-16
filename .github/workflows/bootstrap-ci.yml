@@ -231,7 +231,7 @@ jobs:
       - name: Run Week 2 and Week 4 DB tests
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
-        run: python -m pytest backend/tests/test_db_foundation.py backend/tests/test_db_roads.py -q
+        run: python -m pytest backend/tests/test_db_foundation.py backend/tests/test_db_roads.py backend/tests/test_impacts_db.py -q
       - name: Check Week 5 reference and migrated SQL
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated
@@ -242,10 +242,19 @@ jobs:
           docker exec freight-db psql -U freight -d hazards_reference -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/reference_hazards.sql
           alembic upgrade head
           docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_hazards.sql
-          alembic downgrade -1
+          alembic downgrade 202610120001
           docker exec freight-db psql -U freight -d hazards_migrated -Atc "SELECT to_regclass('core.hazard_events') IS NULL" | grep -x t
           alembic upgrade head
           docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_hazards.sql
+      - name: Check Week 6 migrated impacts and rollback
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated
+        run: |
+          docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_impacts.sql
+          alembic downgrade 202610140001
+          docker exec freight-db psql -U freight -d hazards_migrated -Atc "SELECT to_regclass('analytics.hazard_road_impacts') IS NULL" | grep -x t
+          alembic upgrade head
+          docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_impacts.sql
       - name: Check downgrade and repeat upgrade
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
