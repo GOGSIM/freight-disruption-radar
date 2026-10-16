@@ -162,7 +162,7 @@ function validateVariant(variant, allowUnavailable = false) {
 
 export function validateRouteComparisonResponse(response) {
   if (!response || typeof response.graph_version !== "string" || !response.graph_version
-      || typeof response.risk_version !== "string" || !response.risk_version) {
+      || typeof response.risk_version !== "string" || !response.risk_version.trim()) {
     throw new TypeError("Invalid route comparison metadata");
   }
   validateVariant(response.shortest);

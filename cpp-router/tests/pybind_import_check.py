@@ -108,6 +108,36 @@ def main() -> int:
         )
     )
     expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103], [True]))
+    # NumPy bool/complex scalars can implement lossy __float__ conversions.
+    # Validate both entry points, ndarray dtypes, object arrays and scalar lists.
+    for invalid_probability in (
+        np.bool_(True), np.bool_(False),
+        complex(0.5, 7), complex(0.5, 0),
+        np.complex64(0.5 + 7j), np.complex128(0.5 + 7j),
+        np.clongdouble(0.5 + 7j), np.complex128(0.5 + 0j),
+    ):
+        for probabilities in (
+            [invalid_probability],
+            np.asarray([invalid_probability]),
+            np.asarray([invalid_probability], dtype=object),
+        ):
+            expect_value_error(
+                lambda: router.shortest_path_with_risk(1, 6, [103], probabilities),
+                "risk probability must be a real number",
+            )
+            expect_value_error(
+                lambda: router.risk_aware_path(1, 6, [103], probabilities, 2.0),
+                "risk probability must be a real number",
+            )
+    for real_type in (float, np.float16, np.float32, np.float64, np.longdouble):
+        for probabilities in ([real_type(0.5)], np.asarray([0.5], dtype=real_type)):
+            assert router.shortest_path_with_risk(1, 6, [103], probabilities) == (
+                router.shortest_path_with_risk(1, 6, [103], [0.5])
+            )
+            assert router.risk_aware_path(1, 6, [103], probabilities, 2.0) == (
+                router.risk_aware_path(1, 6, [103], [0.5], 2.0)
+            )
+    assert router.shortest_path(1, 6) == result
     expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103], [1.00000001]))
     expect_value_error(
         lambda: router.shortest_path_with_risk(1, 6, [(2**63)], [0.1])

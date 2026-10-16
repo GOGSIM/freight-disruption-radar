@@ -133,12 +133,20 @@ freight_router::RiskField risk_field_from_arrays(
 
     std::unordered_map<freight_router::EdgeId, float> overrides;
     overrides.reserve(static_cast<std::size_t>(size));
+    const py::module_ numpy = py::module_::import("numpy");
+    const py::object numpy_bool = numpy.attr("bool_");
+    const py::object numpy_complex = numpy.attr("complexfloating");
     for (py::ssize_t index = 0; index < size; ++index) {
         const py::object edge_value = edge_ids[index];
         const freight_router::EdgeId edge_id = exact_int64(edge_value, "risk edge ID");
 
         const py::object probability_value = probabilities[index];
-        if (PyBool_Check(probability_value.ptr())) {
+        // NumPy scalar __float__ can accept booleans or discard an imaginary part.
+        // Reject these types before invoking any numeric conversion.
+        if (PyBool_Check(probability_value.ptr())
+            || PyComplex_Check(probability_value.ptr())
+            || py::isinstance(probability_value, numpy_bool)
+            || py::isinstance(probability_value, numpy_complex)) {
             throw py::value_error("risk probability must be a real number");
         }
         const double parsed_probability = PyFloat_AsDouble(probability_value.ptr());

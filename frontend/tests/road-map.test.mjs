@@ -88,7 +88,7 @@ test("explicit unavailable, legacy unreachable and same-node results", () => {
     assert.equal(routeCollection({ ...shortestOnly, shortest }, roads.graph_version).features.length, 0);
   }
   assert.equal(routeCollection({
-    graph_version: roads.graph_version,
+    ...response,
     shortest: { status: "ok", distance_m: 0, edge_ids: [], weighted_risk: 0,
       max_edge_risk: 0, geometry: null },
     safest: { status: "ok", distance_m: 0, edge_ids: [], weighted_risk: 0,
@@ -97,7 +97,7 @@ test("explicit unavailable, legacy unreachable and same-node results", () => {
   assert.throws(() => routeCollection({ ...response, safest: { ...unavailable, reason: "" } },
     roads.graph_version), /unavailable/);
   assert.throws(() => routeCollection({
-    graph_version: roads.graph_version,
+    ...response,
     shortest: null,
     safest: { status: "ok", distance_m: 0, edge_ids: [], weighted_risk: 0,
       max_edge_risk: 0, geometry: null },
@@ -153,6 +153,40 @@ test("missing safest clears previous route geometry and reports an error while p
   assert.match(states.at(-1).message, /safest/);
   assert.equal(map.sources.route.data.features.length, 0);
   assert.equal(map.sources.roads.data.features.length, roads.features.length);
+});
+
+test("map and dashboard reject missing, blank or non-string risk snapshot metadata", async () => {
+  const { validateRouteComparisonResponse } = await import("../src/features/routing/route-planner.js");
+  const map = fakeMap(); installLayers(map); const states = [];
+  let payload = response;
+  const controller = createMapController(map, {
+    roads: async () => roads, route: async () => payload,
+  }, (state) => states.push(state));
+  for (const riskVersion of [undefined, null, "", " \t", 7, false, [], {}]) {
+    payload = response;
+    await controller.reload();
+    assert.equal(states.at(-1).state, "ready");
+    assert.equal(map.sources.route.data.features.length, 2);
+
+    payload = { ...response, risk_version: riskVersion };
+    if (riskVersion === undefined) delete payload.risk_version;
+    assert.throws(() => routeCollection(payload, roads.graph_version), /risk.*version/i);
+    assert.throws(() => validateRouteComparisonResponse(payload), /metadata/);
+    assert.throws(() => routeCollection({ ...payload, shortest: null, safest: {
+      status: "unavailable", edge_ids: [], distance_m: null, weighted_risk: null,
+      max_edge_risk: null, geometry: null, reason: "unreachable",
+    } }, roads.graph_version), /risk.*version/i);
+    await controller.reload();
+    assert.equal(states.at(-1).state, "error");
+    assert.match(states.at(-1).message, /risk.*version/i);
+    assert.equal(states.at(-1).riskVersion, undefined);
+    assert.equal(map.sources.route.data.features.length, 0);
+    assert.equal(map.sources.roads.data.features.length, roads.features.length);
+  }
+  payload = response;
+  await controller.reload();
+  assert.equal(states.at(-1).state, "ready");
+  assert.equal(states.at(-1).riskVersion, response.risk_version);
 });
 
 test("shortest and safest use independent solid and dashed layers", () => {

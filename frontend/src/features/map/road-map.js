@@ -43,6 +43,9 @@ export function routeCollection(response, graphVersion) {
   if (!response || response.graph_version !== graphVersion) {
     throw new Error("Roads and route belong to different graph versions");
   }
+  if (typeof response.risk_version !== "string" || !response.risk_version.trim()) {
+    throw new Error("Invalid route risk version metadata");
+  }
 
   function featureFor(variant, name, { allowUnavailable = false } = {}) {
     if (variant === undefined || variant === null) {
