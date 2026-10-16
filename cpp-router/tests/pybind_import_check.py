@@ -81,12 +81,14 @@ def main() -> int:
     )
     assert numpy_safest == safest
 
-    def expect_value_error(callable_object) -> None:
+    def expect_value_error(callable_object, message: str | None = None) -> None:
         try:
             callable_object()
-        except ValueError:
+        except ValueError as error:
+            if message is not None:
+                assert message in str(error), str(error)
             return
-        raise AssertionError("invalid risk overlay input must raise ValueError")
+        raise AssertionError("invalid native input must raise ValueError")
 
     expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103], []))
     expect_value_error(lambda: router.shortest_path_with_risk(1, 6, [103, 103], [0.1, 0.2]))
@@ -142,6 +144,61 @@ def main() -> int:
     )
     assert boundary_result["edges"] == [-1, 0]
     assert boundary_result["weighted_risk"] == 0.5
+
+    class IndexValue:
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+        def __index__(self) -> int:
+            return self.value
+
+    class InvalidIndex:
+        def __index__(self):
+            return "not an integer"
+
+    class RaisingIndex:
+        def __index__(self):
+            raise RuntimeError("invalid index implementation")
+
+    # Include nodes 0 and 1: bool must fail type validation, not merely node lookup.
+    endpoint_args = (
+        "endpoint-types", "endpoint-types-v1", 1,
+        [0, 1, 2], [0.0, 0.0, 0.0], [0.0, 0.1, 0.2],
+        [1, 2], [0, 1], [1, 2], [1.0, 1.0], [0.0, 0.0],
+    )
+    endpoint_router = freight_router_py.RouterGraph(*endpoint_args)
+    endpoint_calls = (
+        endpoint_router.shortest_path,
+        endpoint_router.astar_path,
+        lambda source, target: endpoint_router.shortest_path_with_risk(source, target, [], []),
+        lambda source, target: endpoint_router.risk_aware_path(source, target, [], [], 2.0),
+        lambda source, target: freight_router_py.shortest_path_from_snapshot(*endpoint_args, source, target),
+        lambda source, target: freight_router_py.astar_path_from_snapshot(*endpoint_args, source, target),
+    )
+    for call in endpoint_calls:
+        expected_route = call(0, 2)
+        assert expected_route["nodes"] == [0, 1, 2]
+        assert call(np.int64(0), np.int32(2)) == expected_route
+        assert call(IndexValue(0), IndexValue(2)) == expected_route
+        assert call(IndexValue(999), 2)["status"] == "invalid_source"
+        assert call(0, IndexValue(999))["status"] == "invalid_target"
+        for invalid_endpoint in (
+            True, False, 0.0, "0", None, 2**63, -(2**63) - 1,
+            InvalidIndex(), RaisingIndex(), object(),
+        ):
+            expect_value_error(lambda: call(invalid_endpoint, 2), "source node ID")
+            expect_value_error(lambda: call(0, invalid_endpoint), "target node ID")
+        assert call(0, 2) == expected_route
+
+    for call in (
+        boundary_router.shortest_path,
+        boundary_router.astar_path,
+        lambda source, target: boundary_router.shortest_path_with_risk(source, target, [], []),
+        lambda source, target: boundary_router.risk_aware_path(source, target, [], [], 2.0),
+    ):
+        assert call(IndexValue(-(2**63)), np.int64(2**63 - 1))["edges"] == [-1, 0]
+        assert call(np.int64(0), IndexValue(2**63 - 1))["edges"] == [0]
+
     same_node = freight_router_py.shortest_path_from_snapshot(
         "dev-mini",
         "dev-mini-v1",

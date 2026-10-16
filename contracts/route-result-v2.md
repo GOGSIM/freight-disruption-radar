@@ -162,6 +162,12 @@ different path.
 
 ## Python ownership and integration boundary
 
+Python endpoints are parsed before conversion to native `NodeId`. They must be
+exact integers in the signed int64 range; Python `bool`, floats and strings are
+rejected with `ValueError`. Integer objects implementing `__index__`, including
+NumPy integer scalars, are supported without floating-point conversion. The
+same parser validates overlay edge IDs and the legacy shortest/A* entry points.
+
 The route search and both optimization objectives are native C++ behavior.
 Python owns orchestration, model invocation, endpoint resolution, ordered
 geometry lookup, REST serialization, and error mapping. It must call the

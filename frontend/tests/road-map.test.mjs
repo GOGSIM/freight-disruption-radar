@@ -61,9 +61,7 @@ test("rejects invalid coordinates, duplicate IDs, and mismatched snapshots", () 
   }
 });
 
-test("shortest-only, unavailable, unreachable and same-node results", () => {
-  const shortestOnly = { graph_version: roads.graph_version, shortest: response.shortest };
-  assert.equal(routeCollection(shortestOnly, roads.graph_version).features.length, 1);
+test("explicit unavailable, legacy unreachable and same-node results", () => {
   const unavailable = {
     status: "unavailable",
     edge_ids: [],
@@ -73,6 +71,7 @@ test("shortest-only, unavailable, unreachable and same-node results", () => {
     geometry: null,
     reason: "risk overlay unavailable",
   };
+  const shortestOnly = { ...response, safest: unavailable };
   assert.deepEqual(
     routeCollection({ ...response, safest: unavailable }, roads.graph_version).features
       .map((feature) => feature.properties.variant),
@@ -125,6 +124,35 @@ test("shortest-only, unavailable, unreachable and same-node results", () => {
       geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] },
     },
   }, roads.graph_version), /route response/);
+});
+
+test("map and dashboard both reject missing or null safest instead of hiding a broken comparison", async () => {
+  const { validateRouteComparisonResponse } = await import("../src/features/routing/route-planner.js");
+  for (const safest of [undefined, null]) {
+    const invalid = { ...response, safest };
+    if (safest === undefined) delete invalid.safest;
+    assert.throws(() => routeCollection(invalid, roads.graph_version), /safest/);
+    assert.throws(() => validateRouteComparisonResponse(invalid));
+    assert.throws(() => routeCollection({ ...invalid, shortest: null }, roads.graph_version), /safest/);
+  }
+});
+
+test("missing safest clears previous route geometry and reports an error while preserving roads", async () => {
+  const map = fakeMap(); installLayers(map); const states = [];
+  let payload = response;
+  const controller = createMapController(map, {
+    roads: async () => roads, route: async () => payload,
+  }, (state) => states.push(state));
+  await controller.reload();
+  assert.equal(states.at(-1).state, "ready");
+  assert.equal(map.sources.route.data.features.length, 2);
+  payload = { ...response };
+  delete payload.safest;
+  await controller.reload();
+  assert.equal(states.at(-1).state, "error");
+  assert.match(states.at(-1).message, /safest/);
+  assert.equal(map.sources.route.data.features.length, 0);
+  assert.equal(map.sources.roads.data.features.length, roads.features.length);
 });
 
 test("shortest and safest use independent solid and dashed layers", () => {

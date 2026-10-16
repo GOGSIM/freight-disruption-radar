@@ -49,3 +49,9 @@ once in `contracts/README.md`.
 Regression checks cover the emitted dashboard request and map config for default,
 zero-lambda and custom OSM contexts, rejection of legacy placement, REST schema
 validation, and the native shortest/safest path reached by the default request.
+
+The map requires an explicit `safest` variant, matching the dashboard contract:
+either `ok` or a fully specified `unavailable` variant. A missing or null
+`safest` reports an error and clears route geometry while retaining valid roads.
+Native endpoint parsing rejects bool, floating-point and out-of-range IDs;
+signed int64 and integer `__index__` objects remain supported.

@@ -94,6 +94,24 @@ freight_router::Graph graph_from_snapshot_arrays(
     return freight_router::build_graph(snapshot);
 }
 
+std::int64_t exact_int64(const py::handle& value, const char* name) {
+    if (PyBool_Check(value.ptr()) || !PyIndex_Check(value.ptr())) {
+        throw py::value_error(std::string{name} + " must be an exact signed integer");
+    }
+    PyObject* indexed = PyNumber_Index(value.ptr());
+    if (indexed == nullptr) {
+        PyErr_Clear();
+        throw py::value_error(std::string{name} + " must be an exact signed integer");
+    }
+    const py::object exact_integer = py::reinterpret_steal<py::object>(indexed);
+    const long long parsed = PyLong_AsLongLong(exact_integer.ptr());
+    if (PyErr_Occurred() != nullptr) {
+        PyErr_Clear();
+        throw py::value_error(std::string{name} + " must fit signed int64");
+    }
+    return static_cast<std::int64_t>(parsed);
+}
+
 freight_router::RiskField risk_field_from_arrays(
     const freight_router::Graph& graph,
     const py::sequence& edge_ids,
@@ -117,23 +135,7 @@ freight_router::RiskField risk_field_from_arrays(
     overrides.reserve(static_cast<std::size_t>(size));
     for (py::ssize_t index = 0; index < size; ++index) {
         const py::object edge_value = edge_ids[index];
-        if (PyBool_Check(edge_value.ptr()) || !PyIndex_Check(edge_value.ptr())) {
-            throw py::value_error("risk edge ID must be an exact signed integer");
-        }
-        PyObject* indexed = PyNumber_Index(edge_value.ptr());
-        if (indexed == nullptr) {
-            PyErr_Clear();
-            throw py::value_error("risk edge ID must be an exact signed integer");
-        }
-        const py::object exact_integer = py::reinterpret_steal<py::object>(indexed);
-        const long long parsed_edge_id = PyLong_AsLongLong(exact_integer.ptr());
-        if (PyErr_Occurred() != nullptr) {
-            PyErr_Clear();
-            throw py::value_error("risk edge ID must fit signed int64");
-        }
-        const freight_router::EdgeId edge_id = static_cast<freight_router::EdgeId>(
-            parsed_edge_id
-        );
+        const freight_router::EdgeId edge_id = exact_int64(edge_value, "risk edge ID");
 
         const py::object probability_value = probabilities[index];
         if (PyBool_Check(probability_value.ptr())) {
@@ -189,25 +191,31 @@ public:
           )) {}
 
     [[nodiscard]] py::dict shortest_path(
-        freight_router::NodeId source,
-        freight_router::NodeId target
+        const py::object& source_value,
+        const py::object& target_value
     ) const {
+        const auto source = exact_int64(source_value, "source node ID");
+        const auto target = exact_int64(target_value, "target node ID");
         return route_to_dict(freight_router::dijkstra_shortest_path(graph_, source, target));
     }
 
     [[nodiscard]] py::dict astar_path(
-        freight_router::NodeId source,
-        freight_router::NodeId target
+        const py::object& source_value,
+        const py::object& target_value
     ) const {
+        const auto source = exact_int64(source_value, "source node ID");
+        const auto target = exact_int64(target_value, "target node ID");
         return route_to_dict(freight_router::astar_shortest_path(graph_, source, target));
     }
 
     [[nodiscard]] py::dict shortest_path_with_risk(
-        freight_router::NodeId source,
-        freight_router::NodeId target,
+        const py::object& source_value,
+        const py::object& target_value,
         const py::sequence& edge_ids,
         const py::sequence& probabilities
     ) const {
+        const auto source = exact_int64(source_value, "source node ID");
+        const auto target = exact_int64(target_value, "target node ID");
         const freight_router::RiskField risk_field = risk_field_from_arrays(
             graph_, edge_ids, probabilities
         );
@@ -217,12 +225,14 @@ public:
     }
 
     [[nodiscard]] py::dict risk_aware_path(
-        freight_router::NodeId source,
-        freight_router::NodeId target,
+        const py::object& source_value,
+        const py::object& target_value,
         const py::sequence& edge_ids,
         const py::sequence& probabilities,
         double risk_lambda
     ) const {
+        const auto source = exact_int64(source_value, "source node ID");
+        const auto target = exact_int64(target_value, "target node ID");
         const freight_router::RiskField risk_field = risk_field_from_arrays(
             graph_, edge_ids, probabilities
         );
@@ -247,8 +257,8 @@ py::dict shortest_path_from_snapshot(
     const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_to,
     const py::array_t<double, py::array::c_style | py::array::forcecast>& edge_distance,
     const py::array_t<float, py::array::c_style | py::array::forcecast>& edge_base_risk,
-    freight_router::NodeId source,
-    freight_router::NodeId target
+    const py::object& source,
+    const py::object& target
 ) {
     const RouterGraph graph{
         data_pack_id,
@@ -278,8 +288,8 @@ py::dict astar_path_from_snapshot(
     const py::array_t<freight_router::NodeId, py::array::c_style | py::array::forcecast>& edge_to,
     const py::array_t<double, py::array::c_style | py::array::forcecast>& edge_distance,
     const py::array_t<float, py::array::c_style | py::array::forcecast>& edge_base_risk,
-    freight_router::NodeId source,
-    freight_router::NodeId target
+    const py::object& source,
+    const py::object& target
 ) {
     const RouterGraph graph{
         data_pack_id,

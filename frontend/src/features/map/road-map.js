@@ -44,9 +44,8 @@ export function routeCollection(response, graphVersion) {
     throw new Error("Roads and route belong to different graph versions");
   }
 
-  function featureFor(variant, name, { allowMissing = false, allowUnavailable = false } = {}) {
+  function featureFor(variant, name, { allowUnavailable = false } = {}) {
     if (variant === undefined || variant === null) {
-      if (allowMissing) return null;
       throw new Error(`Invalid ${name} route response`);
     }
     if (variant.status === "unavailable") {
@@ -93,7 +92,6 @@ export function routeCollection(response, graphVersion) {
       throw new Error("Safest route cannot exist without a shortest route");
     }
     const safest = featureFor(response.safest, "safest", {
-      allowMissing: true,
       allowUnavailable: true,
     });
     if (safest) throw new Error("Safest route cannot exist without a shortest route");
@@ -102,7 +100,6 @@ export function routeCollection(response, graphVersion) {
 
   const shortest = featureFor(response.shortest, "shortest");
   const safest = featureFor(response.safest, "safest", {
-    allowMissing: true,
     allowUnavailable: true,
   });
   if (!shortest && safest) {
