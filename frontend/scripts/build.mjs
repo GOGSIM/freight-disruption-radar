@@ -11,7 +11,8 @@ import {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
-const routeRiskLambda = validateRiskLambda(Number(process.env.VITE_ROUTE_RISK_LAMBDA ?? "2"));
+const rawRouteRiskLambda = process.env.VITE_ROUTE_RISK_LAMBDA?.trim();
+const routeRiskLambda = validateRiskLambda(Number(rawRouteRiskLambda || "2"));
 const routeRequest = validateRiskRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST
   ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
   : buildRouteRequest("zone-west", "zone-east", routeRiskLambda));
@@ -482,7 +483,9 @@ await writeFile(
         activeLoad = new AbortController();
         const { signal } = activeLoad;
         statusEl.textContent = "Loading...";
-        const [packs, summary, hazards, risk, routes] = await Promise.all([
+        document.querySelector("#shortest").textContent = "Loading route…";
+        document.querySelector("#safest").textContent = "Loading route…";
+        const [packs, summary, hazards, risk, routeResult] = await Promise.all([
           getJson("/data-packs", { signal }),
           getJson("/freight/summary", { signal }),
           getJson("/hazards", { signal }),
@@ -492,7 +495,10 @@ await writeFile(
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
             body: JSON.stringify(${jsonForHtml(routeRequest)}),
-          }),
+          }).then(validateRouteComparisonResponse).then(
+            (value) => ({ value }),
+            (error) => ({ error }),
+          ),
         ]);
         if (current !== loadGeneration) return;
 
@@ -515,7 +521,13 @@ await writeFile(
           '<span>' + hazard.type + '</span><span class="tag">' + (hazard.severity === null ? 'Unknown' : Math.round(hazard.severity * 100) + '%') + ' severity</span>'
         ));
 
-        validateRouteComparisonResponse(routes);
+        if (routeResult.error) {
+          document.querySelector("#shortest").textContent = "Route unavailable: " + routeResult.error.message;
+          document.querySelector("#safest").textContent = "Route unavailable: " + routeResult.error.message;
+          statusEl.textContent = "API online · routing unavailable";
+          return;
+        }
+        const routes = routeResult.value;
         document.querySelector("#shortest").textContent =
           formatNumber.format(routes.shortest.distance_m) + " m, risk " + Math.round(routes.shortest.weighted_risk * 100) + "%";
         document.querySelector("#safest").textContent = routes.safest.status === "unavailable"
@@ -576,7 +588,9 @@ for (const [source, target] of [
 
 const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
-const mapConfig = { mode: mapMode };
+const mapConfig = { mode: mapMode, routeContext: mapMode === "preview"
+  ? buildRouteRequest("zone-west", "zone-east").risk_context
+  : routeRequest.risk_context };
 if (mapMode === "api") {
   Object.assign(mapConfig, {
     hazardsUrl: process.env.VITE_MAP_HAZARDS_URL ?? `${apiUrl}/hazards`,

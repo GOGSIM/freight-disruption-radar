@@ -15,6 +15,8 @@ The default request is the synthetic `dev-mini` west-to-east route from
 `contracts/examples/route-request.json`. Its hazard and impact identities match
 `data/sample/dev-mini/ml/risk-features-v1.json`. Both screens label this dataset
 as synthetic. `VITE_ROUTE_RISK_LAMBDA` sets its lambda (default `2`; `0` is valid).
+Unset, empty and whitespace-only environment values use `2`; an explicit `0`
+still disables the risk penalty. Other invalid numeric values fail the build.
 
 The backend still needs a trained model artifact and a matching feature source:
 configure `MODEL_ROOT`, `RISK_MODEL_VERSION`, and `RISK_FEATURES_PATH` according
@@ -64,3 +66,14 @@ reuse after rejection. Valid Python and NumPy integer/floating scalars remain
 supported in both overlay methods; NumPy arrays remain valid outer 1-D batches.
 Both views also require nonblank string `risk_version` metadata before accepting
 routes, with previous route geometry cleared on failure.
+
+The dashboard handles route transport/schema errors independently from the
+other API cards: freight, hazards, data packs and prediction remain visible,
+while route metrics show unavailability rather than stale results. Refresh can
+recover, and a late response from an older refresh cannot replace current data.
+
+The map shows the fixed route's `hazard_id` and `impact_version` separately from
+the model's `risk_version`. Event selection changes details only; it does not
+recalculate routes, as the UI explicitly states. API provenance comes from the
+submitted request; preview provenance always belongs to the bundled route
+fixture, even when a custom API request was supplied at build time.

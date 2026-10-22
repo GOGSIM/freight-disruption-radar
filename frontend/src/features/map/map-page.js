@@ -16,6 +16,9 @@ try {
   const response = await fetch("./map-config.json");
   if (!response.ok) throw new Error("Map configuration unavailable");
   const config = await response.json();
+  const routeContext = config.mode === "api" ? config.request?.risk_context : config.routeContext;
+  document.querySelector("#route-hazard-id").textContent = routeContext?.hazard_id ?? "Unavailable";
+  document.querySelector("#route-impact-version").textContent = routeContext?.impact_version ?? "Unavailable";
   document.querySelector("#data-mode").textContent = config.mode === "preview"
     ? "Synthetic dev-mini preview · not a real OSM route"
     : config.request?.data_pack === "dev-mini"

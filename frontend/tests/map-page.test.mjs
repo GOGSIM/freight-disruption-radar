@@ -5,7 +5,7 @@ import vm from "node:vm";
 import * as roads from "../src/features/map/road-map.js";
 import * as hazards from "../src/features/hazards/hazard-map.js";
 
-test("map entrypoint keeps W5 overlays and independent W7 route controls after merge", async () => {
+for (const mode of ["preview", "api"]) test(`map entrypoint preserves overlays and fixed route context in ${mode}`, async () => {
   const html = await readFile(new URL("../src/features/map/map.html", import.meta.url), "utf8");
   class Element {
     children = []; dataset = {}; handlers = {}; textContent = ""; value = "";
@@ -34,7 +34,12 @@ test("map entrypoint keeps W5 overlays and independent W7 route controls after m
     queryRenderedFeatures() { return []; }
     remove() {}
   }
-  const fixtures = { "./map-config.json": { mode: "preview" } };
+  const context = { hazard_id: mode === "preview" ? "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD" : "api-hazard",
+    impact_version: mode === "preview" ? "intersects-v1" : "api-impact-v2" };
+  const fixtures = { "./map-config.json": { mode, routeContext: context,
+    request: { risk_context: context }, roadsUrl: "./roads-preview.json",
+    routeUrl: "./route-comparison.json", hazardsUrl: "./hazards-preview.json",
+    hazardDetailUrl: "./hazard-detail-preview.json?id={id}" } };
   for (const name of ["roads-preview.json", "route-comparison.json", "hazards-preview.json",
     "hazard-detail-preview.json", "freight-flows-preview.json"]) {
     fixtures[`./${name}`] = JSON.parse(await readFile(new URL(
@@ -42,6 +47,7 @@ test("map entrypoint keeps W5 overlays and independent W7 route controls after m
   }
   fixtures["./freight-zones.geojson"] = JSON.parse(await readFile(new URL(
     "../../data/sample/dev-mini/freight_zones.geojson", import.meta.url), "utf8"));
+  fixtures["./hazards-preview.json"].push({ ...fixtures["./hazards-preview.json"][0], id: "other-event" });
   const source = (await readFile(new URL("../src/features/map/map-page.js", import.meta.url), "utf8"))
     .replace(/^import[\s\S]*?from "\.\/road-map\.js";\r?\n/, "")
     .replace(/^import[\s\S]*?from "\.\/hazard-map\.js";\r?\n/, "")
@@ -60,10 +66,19 @@ test("map entrypoint keeps W5 overlays and independent W7 route controls after m
   map.handlers.load();
   await new Promise(setImmediate);
   assert.equal(elements["map-status"].dataset.state, "ready", elements["map-status"].textContent);
-  for (const sourceId of ["roads", "route", "hazards", "freight"]) {
+  for (const sourceId of ["roads", "route", "hazards", ...(mode === "preview" ? ["freight"] : [])]) {
     assert.ok(map.sources[sourceId].data.features.length > 0, sourceId);
   }
   assert.equal(map.sources.route.data.features.length, 2);
+  assert.equal(elements["route-hazard-id"].textContent, context.hazard_id);
+  assert.equal(elements["route-impact-version"].textContent, context.impact_version);
+  const routeData = map.sources.route.data;
+  elements["hazard-select"].handlers.change({ target: { value: fixtures["./hazards-preview.json"][1].id } });
+  await new Promise(setImmediate);
+  assert.equal(map.sources.route.data, routeData);
+  assert.equal(elements["route-hazard-id"].textContent, context.hazard_id);
+  assert.equal(elements["route-impact-version"].textContent, context.impact_version);
+  assert.match(html, /Selecting a hazard changes event details only/);
   assert.deepEqual(map.bounds.at(-1), roads.collectionBounds({ features: Object.values(map.sources)
     .flatMap((source) => source.data.features) }));
   elements["safest-route-toggle"].handlers.change({ target: { checked: false } });
