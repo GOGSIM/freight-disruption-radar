@@ -22,12 +22,12 @@ def test_native_assignments_are_idempotent_and_exposure_deduplicates():
             with patch('scripts.assign_od_routes.connect',shared_connection):
                 assert assign_routes(release,'w7-native','cpp-v1',release)==1
                 assert assign_routes(release,'w7-native','cpp-v1',release)==1
-            assert conn.execute("SELECT count(*) AS n FROM analytics.od_route_assignments WHERE assignment_version='cpp-v1'").fetchone()['n']==1
+            assert conn.execute("SELECT count(*) AS n FROM analytics.od_route_assignments WHERE assignment_version='cpp-v1' AND network_release_id=%s", (release,)).fetchone()['n']==1
             result=conn.execute("SELECT e.* FROM analytics.impact_runs r CROSS JOIN LATERAL "
                 "analytics.freight_exposure(r.id,%s,'cpp-v1','2026-01-01','2027-01-01') e "
-                "WHERE r.impact_version='native-v1'",(release,)).fetchone()
+                "WHERE r.impact_version='native-v1' AND r.network_release_id=%s",(release,release)).fetchone()
             assert result['exposed_flows']==2
             assert result['exposed_tonnage']==150
-            assert conn.execute("SELECT count(*) AS n FROM analytics.mv_edge_freight_load WHERE tonnage=150").fetchone()['n']==2
+            assert conn.execute("SELECT count(*) AS n FROM analytics.mv_edge_freight_load WHERE tonnage=150 AND network_release_id=%s", (release,)).fetchone()['n']==2
         finally:
             conn.rollback()

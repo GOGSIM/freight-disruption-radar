@@ -28,3 +28,10 @@ estimate prorated to event duration. Money is omitted to avoid mixing currencies
 The materialized view is partitioned by graph, assignment version, freight release,
 exact period and commodity. Refresh after successful route/freight ingestion.
 The live exposure endpoint does not depend on the materialized-view refresh state.
+
+W7 review addendum: migration 202610220001 seals a graph snapshot on its first
+assignment. Nodes, edges and connectors then reject INSERT/UPDATE/DELETE for that
+snapshot. Assignments and route edges are append-only: a path must be inserted in
+the assignment creation transaction. A different path requires a new assignment
+version. Legacy assignments are sealed by the migration. TRUNCATE is rejected;
+owner-level trigger disabling/DDL is outside the application integrity boundary.

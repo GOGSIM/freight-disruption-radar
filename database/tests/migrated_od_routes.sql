@@ -49,23 +49,23 @@ BEGIN
  run:=analytics.refresh_impacts(hz,rel,'other','other-impact','intersects',0);
  SELECT * INTO STRICT x FROM analytics.freight_exposure(run,rel,'baseline-v1','2026-01-01','2027-01-01');
  IF x.assigned_flows<>0 OR x.exposed_flows<>0 THEN RAISE EXCEPTION 'Snapshot isolation broken'; END IF;
- -- Constraints must catch gaps, wrong length and disconnected/reversed paths.
+ -- Existing routes cannot be edited, even into another valid path.
  BEGIN
   UPDATE analytics.od_route_edges SET sequence_no=3 WHERE assignment_id=a AND sequence_no=1;
   RAISE EXCEPTION 'Gap accepted';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Route sequence must be contiguous from zero' THEN RAISE; END IF; END;
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Saved route edges are immutable; create a new assignment version' THEN RAISE; END IF; END;
  BEGIN
   UPDATE analytics.od_route_assignments SET distance_m=123 WHERE id=a;
   RAISE EXCEPTION 'Wrong length accepted';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Route distance differs from sum of edge lengths' THEN RAISE; END IF; END;
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Saved assignment is immutable; create a new assignment version' THEN RAISE; END IF; END;
  BEGIN
   UPDATE analytics.od_route_edges SET edge_id=2 WHERE assignment_id=a AND sequence_no=0;
   RAISE EXCEPTION 'Disconnected path accepted';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Route edges do not form a directed path between connectors' THEN RAISE; END IF; END;
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Saved route edges are immutable; create a new assignment version' THEN RAISE; END IF; END;
  BEGIN
   UPDATE core.zone_connectors SET validated=false WHERE id=c1;
   RAISE EXCEPTION 'Connector mutation accepted';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Connector is used by a saved route; create a new graph version' THEN RAISE; END IF; END;
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Graph snapshot is sealed; create a new graph version' THEN RAISE; END IF; END;
  -- A completed zero-hit run is distinct from missing route coverage.
  UPDATE core.hazard_geometries SET geom=ST_Translate(geom,20,0) WHERE hazard_id=hz;
  run:=analytics.refresh_impacts(hz,rel,'w7','w7-impact','intersects',0);

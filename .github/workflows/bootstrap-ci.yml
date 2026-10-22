@@ -272,7 +272,7 @@ jobs:
           python -m pip install pybind11 numpy
           cmake -S cpp-router -B build/w7-native -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
           cmake --build build/w7-native --parallel 2
-          python -m pytest backend/tests/test_od_assignment_db.py -q
+          python -m pytest backend/tests/test_od_assignment_db.py backend/tests/test_route_immutability_db.py -q
       - name: Check downgrade and repeat upgrade
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
