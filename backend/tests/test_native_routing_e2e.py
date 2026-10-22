@@ -68,3 +68,45 @@ def test_unknown_data_pack_never_falls_back_to_fixture() -> None:
     )
     assert response.status_code == 404
 
+
+def test_default_frontend_request_reaches_native_risk_aware_routing() -> None:
+    """Exercise the REST request with committed synthetic features and native search.
+
+    Fixed inference probabilities isolate request wiring from model training.
+    This regression test is not a claim of real-data model acceptance.
+    """
+    from fastapi.testclient import TestClient
+
+    from backend.app.main import create_app
+    from ml.inference.service import JsonFeatureRepository, RiskModelService
+
+    class FixedProbabilityBundle:
+        model_version = "frontend-request-test-v1"
+        feature_schema_version = "risk-features-v1"
+
+        def predict_probabilities(self, rows):
+            return [0.95 for _row in rows]
+
+    root = Path(__file__).resolve().parents[2]
+    payload = json.loads((root / "contracts/examples/route-request.json").read_text(encoding="utf-8"))
+    app = create_app()
+    app.state.risk_service = RiskModelService(
+        FixedProbabilityBundle(),
+        JsonFeatureRepository(root / "data/sample/dev-mini/ml/risk-features-v1.json"),
+    )
+    with TestClient(app) as client:
+        response = client.post("/api/v1/routes/compare", json=payload)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["risk_version"] == "frontend-request-test-v1"
+        assert result["shortest"]["edge_ids"] == ["101", "103", "105"]
+        assert result["safest"]["status"] == "ok"
+        assert result["safest"]["edge_ids"] == ["107", "109", "111"]
+        assert result["safest"]["weighted_risk"] < result["shortest"]["weighted_risk"]
+
+        payload["risk_context"]["risk_lambda"] = 0
+        response = client.post("/api/v1/routes/compare", json=payload)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["safest"] == result["shortest"]
+

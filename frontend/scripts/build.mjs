@@ -2,12 +2,20 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { routePlannerStops } from "../src/features/routing/route-planner.js";
+import {
+  routePlannerStops,
+  buildRouteRequest,
+  validateRiskRouteRequest,
+  validateRiskLambda,
+} from "../src/features/routing/route-planner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
-const osmRoute = JSON.parse(await readFile(
-  resolve(root, "../data/sample/osm-houston-downtown/expected-route.json"), "utf8"));
+const rawRouteRiskLambda = process.env.VITE_ROUTE_RISK_LAMBDA?.trim();
+const routeRiskLambda = validateRiskLambda(Number(rawRouteRiskLambda || "2"));
+const routeRequest = validateRiskRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST
+  ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
+  : buildRouteRequest("zone-west", "zone-east", routeRiskLambda));
 const routePlannerMockResponse = JSON.parse(await readFile(
   resolve(root, "../contracts/examples/route-comparison.json"),
   "utf8",
@@ -284,7 +292,9 @@ await writeFile(
           <p><a href="./impacts.html" style="color:#89d7c6">Road impacts →</a></p>
           <p><a href="./analytics.html" style="color:#89d7c6">Open Freight Analytics preview →</a></p>
           <p><a href="./map.html" style="color:#89d7c6">Open road network & route map →</a></p>
-          <p>Live demo connected to the Yandex Serverless Containers API.</p>
+          <p>${routeRequest.data_pack === "dev-mini"
+            ? "API route comparison uses the synthetic dev-mini graph and risk features."
+            : "API route comparison uses the configured data pack."}</p>
         </div>
         <div class="status" id="status">Connecting...</div>
       </header>
@@ -465,23 +475,32 @@ await writeFile(
         list.innerHTML = rows.map((row) => '<li class="row">' + row + '</li>').join("");
       }
 
+      let loadGeneration = 0;
+      let activeLoad = null;
       async function load() {
+        const current = ++loadGeneration;
+        activeLoad?.abort();
+        activeLoad = new AbortController();
+        const { signal } = activeLoad;
         statusEl.textContent = "Loading...";
-        const [packs, summary, hazards, risk, routes] = await Promise.all([
-          getJson("/data-packs"),
-          getJson("/freight/summary"),
-          getJson("/hazards"),
-          getJson("/risk/prediction"),
+        document.querySelector("#shortest").textContent = "Loading route…";
+        document.querySelector("#safest").textContent = "Loading route…";
+        const [packs, summary, hazards, risk, routeResult] = await Promise.all([
+          getJson("/data-packs", { signal }),
+          getJson("/freight/summary", { signal }),
+          getJson("/hazards", { signal }),
+          getJson("/risk/prediction", { signal }),
           getJson("/routes/compare", {
+            signal,
             method: "POST",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
-            body: JSON.stringify(${jsonForHtml({
-              data_pack: osmRoute.data_pack,
-              origin_node_id: osmRoute.origin_node_id,
-              destination_node_id: osmRoute.destination_node_id,
-            })}),
-          }),
+            body: JSON.stringify(${jsonForHtml(routeRequest)}),
+          }).then(validateRouteComparisonResponse).then(
+            (value) => ({ value }),
+            (error) => ({ error }),
+          ),
         ]);
+        if (current !== loadGeneration) return;
 
         document.querySelector("#tonnage").textContent = formatNumber.format(summary.total_tonnage);
         document.querySelector("#value").textContent = formatCurrency.format(summary.total_value_usd);
@@ -502,7 +521,13 @@ await writeFile(
           '<span>' + hazard.type + '</span><span class="tag">' + (hazard.severity === null ? 'Unknown' : Math.round(hazard.severity * 100) + '%') + ' severity</span>'
         ));
 
-        validateRouteComparisonResponse(routes);
+        if (routeResult.error) {
+          document.querySelector("#shortest").textContent = "Route unavailable: " + routeResult.error.message;
+          document.querySelector("#safest").textContent = "Route unavailable: " + routeResult.error.message;
+          statusEl.textContent = "API online · routing unavailable";
+          return;
+        }
+        const routes = routeResult.value;
         document.querySelector("#shortest").textContent =
           formatNumber.format(routes.shortest.distance_m) + " m, risk " + Math.round(routes.shortest.weighted_risk * 100) + "%";
         document.querySelector("#safest").textContent = routes.safest.status === "unavailable"
@@ -512,17 +537,17 @@ await writeFile(
         statusEl.textContent = "API online";
       }
 
-      document.querySelector("#reload").addEventListener("click", () => {
-        load().catch((error) => {
-          statusEl.textContent = "API error";
-          console.error(error);
-        });
-      });
-
-      load().catch((error) => {
+      function reportLoadError(error) {
+        if (error.name === "AbortError") return;
         statusEl.textContent = "API error";
         console.error(error);
+      }
+
+      document.querySelector("#reload").addEventListener("click", () => {
+        load().catch(reportLoadError);
       });
+
+      load().catch(reportLoadError);
     </script>
   </body>
 </html>
@@ -563,18 +588,17 @@ for (const [source, target] of [
 
 const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
-const mapConfig = { mode: mapMode };
+const mapConfig = { mode: mapMode, routeContext: mapMode === "preview"
+  ? buildRouteRequest("zone-west", "zone-east").risk_context
+  : routeRequest.risk_context };
 if (mapMode === "api") {
   Object.assign(mapConfig, {
     hazardsUrl: process.env.VITE_MAP_HAZARDS_URL ?? `${apiUrl}/hazards`,
     hazardDetailUrl: process.env.VITE_MAP_HAZARD_DETAIL_URL ?? `${apiUrl}/hazards/{id}`,
     roadsUrl: process.env.VITE_MAP_ROADS_URL
-      ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(osmRoute.data_pack)}`,
+      ?? `${apiUrl}/roads?data_pack=${encodeURIComponent(routeRequest.data_pack)}`,
     routeUrl: process.env.VITE_MAP_ROUTE_URL ?? `${apiUrl}/routes/compare`,
-    request: process.env.VITE_MAP_ROUTE_REQUEST
-      ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
-      : { data_pack: osmRoute.data_pack, origin_node_id: osmRoute.origin_node_id,
-        destination_node_id: osmRoute.destination_node_id },
+    request: routeRequest,
   });
 }
 await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");

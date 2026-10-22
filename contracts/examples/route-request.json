@@ -8,6 +8,10 @@
     "lat": 29.75,
     "lon": -95.34
   },
-  "risk_lambda": 2,
+  "risk_context": {
+    "hazard_id": "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
+    "impact_version": "intersects-v1",
+    "risk_lambda": 2
+  },
   "scenario_id": null
 }

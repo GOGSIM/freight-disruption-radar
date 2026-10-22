@@ -15,6 +15,11 @@ const stopsById = new Map(routePlannerStops.map((stop) => [stop.id, stop]));
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = (2n ** 63n) - 1n;
 const RISK_COMPARISON_EPSILON = 1e-6;
+// Matches the committed dev-mini feature export, not the real OSM snapshot.
+const DEV_MINI_RISK_CONTEXT = Object.freeze({
+  hazard_id: "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
+  impact_version: "intersects-v1",
+});
 
 function getStop(stopId) {
   const stop = stopsById.get(stopId);
@@ -24,14 +29,57 @@ function getStop(stopId) {
   return stop;
 }
 
-export function buildRouteRequest(originId, destinationId) {
+export function validateRiskLambda(riskLambda) {
+  if (!Number.isFinite(riskLambda) || riskLambda < 0) {
+    throw new RangeError("risk_lambda must be a finite non-negative number");
+  }
+  return riskLambda;
+}
+
+export function validateRiskRouteRequest(request) {
+  const nonblank = (value) => typeof value === "string" && value.trim().length > 0;
+  const context = request?.risk_context;
+  if (!nonblank(request?.data_pack) || !context || typeof context !== "object"
+      || Array.isArray(context) || !nonblank(context.hazard_id)
+      || !nonblank(context.impact_version)
+      || (context.model_version != null && !nonblank(context.model_version))
+      || Object.keys(context).some((key) => ![
+        "hazard_id", "impact_version", "model_version", "risk_lambda",
+      ].includes(key))) {
+    throw new TypeError("Route request requires a valid risk_context with hazard_id and impact_version");
+  }
+  if (Object.hasOwn(request, "risk_lambda")) {
+    throw new TypeError("risk_lambda must be inside risk_context");
+  }
+  validateRiskLambda(context.risk_lambda === undefined ? 2 : context.risk_lambda);
+  for (const endpoint of ["origin", "destination"]) {
+    const nodeId = request[`${endpoint}_node_id`];
+    const coordinate = request[endpoint];
+    const hasNodeId = nodeId != null;
+    const hasCoordinate = coordinate != null;
+    if (hasNodeId === hasCoordinate) {
+      throw new TypeError(`${endpoint} requires exactly one of node ID or coordinates`);
+    }
+    if (hasNodeId && !isInt64String(nodeId)) {
+      throw new TypeError(`${endpoint}_node_id must be a canonical signed int64 string`);
+    }
+    if (hasCoordinate && (typeof coordinate !== "object" || Array.isArray(coordinate)
+        || !Number.isFinite(coordinate.lat) || coordinate.lat < -90 || coordinate.lat > 90
+        || !Number.isFinite(coordinate.lon) || coordinate.lon < -180 || coordinate.lon > 180)) {
+      throw new TypeError(`${endpoint} coordinates require finite latitude [-90, 90] and longitude [-180, 180]`);
+    }
+  }
+  return request;
+}
+
+export function buildRouteRequest(originId, destinationId, riskLambda = 2) {
   const origin = getStop(originId);
   const destination = getStop(destinationId);
   return {
     data_pack: "dev-mini",
     origin: { ...origin.coordinate },
     destination: { ...destination.coordinate },
-    risk_lambda: 2,
+    risk_context: { ...DEV_MINI_RISK_CONTEXT, risk_lambda: validateRiskLambda(riskLambda) },
     scenario_id: null,
   };
 }
@@ -114,11 +162,18 @@ function validateVariant(variant, allowUnavailable = false) {
 
 export function validateRouteComparisonResponse(response) {
   if (!response || typeof response.graph_version !== "string" || !response.graph_version
-      || typeof response.risk_version !== "string" || !response.risk_version) {
+      || typeof response.risk_version !== "string" || !response.risk_version.trim()) {
     throw new TypeError("Invalid route comparison metadata");
   }
   validateVariant(response.shortest);
   validateVariant(response.safest, true);
+  if ((response.safest.status ?? "ok") === "ok") {
+    const shortestIsZero = response.shortest.distance_m === 0;
+    const safestIsZero = response.safest.distance_m === 0;
+    if (shortestIsZero !== safestIsZero) {
+      throw new TypeError("Route variants disagree about a zero-length route");
+    }
+  }
   return response;
 }
 
@@ -153,8 +208,12 @@ export function compareRouteVariants(shortest, safest) {
       reason: safest.reason,
     };
   }
-  const distanceDeltaM = safest.distanceM - shortest.distanceM;
-  const riskReduction = shortest.weightedRisk - safest.weightedRisk;
+  const normalizeDelta = (value) => (
+    Math.abs(value) <= RISK_COMPARISON_EPSILON ? 0 : value
+  );
+  const distanceDeltaM = normalizeDelta(safest.distanceM - shortest.distanceM);
+  const riskReduction = normalizeDelta(shortest.weightedRisk - safest.weightedRisk);
+  const maxRiskReduction = normalizeDelta(shortest.maxEdgeRisk - safest.maxEdgeRisk);
   return {
     available: true,
     distanceDeltaM,
@@ -165,7 +224,7 @@ export function compareRouteVariants(shortest, safest) {
     weightedRiskReductionPercent: shortest.weightedRisk === 0
       ? 0
       : (riskReduction / shortest.weightedRisk) * 100,
-    maxRiskReduction: shortest.maxEdgeRisk - safest.maxEdgeRisk,
+    maxRiskReduction,
   };
 }
 

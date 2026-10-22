@@ -10,6 +10,8 @@ import {
   routeGeometryToSvgPath,
   routePlannerStops,
   validateRouteComparisonResponse,
+  validateRiskLambda,
+  validateRiskRouteRequest,
 } from "../src/features/routing/route-planner.js";
 
 const fixture = JSON.parse(await readFile(
@@ -28,8 +30,92 @@ test("route planner exposes dev-mini zone endpoints", () => {
   );
 });
 
-test("route planner builds the Week 3 coordinate request", () => {
+test("route planner builds a nested risk context matching the dev-mini feature source", async () => {
   assert.deepEqual(buildRouteRequest("zone-west", "zone-east"), requestFixture);
+  const source = JSON.parse(await readFile(new URL(
+    "../../data/sample/dev-mini/ml/risk-features-v1.json", import.meta.url), "utf8"));
+  const hazard = source.hazards.find((row) => row.data_pack === requestFixture.data_pack
+    && row.hazard_id === requestFixture.risk_context.hazard_id);
+  assert.ok(hazard.calculations.some((row) => row.status === "ready"
+    && row.graph_version === "dev-mini-v1"
+    && row.impact_version === requestFixture.risk_context.impact_version));
+  assert.equal(Object.hasOwn(requestFixture, "risk_lambda"), false);
+  assert.equal(validateRiskRouteRequest(requestFixture), requestFixture);
+});
+
+test("route planner parameterizes and validates risk_lambda", () => {
+  assert.equal(buildRouteRequest("zone-west", "zone-east", 0).risk_context.risk_lambda, 0);
+  assert.equal(buildRouteRequest("zone-west", "zone-east", 3.5).risk_context.risk_lambda, 3.5);
+  assert.equal(validateRiskLambda(2), 2);
+  for (const value of [-1, Number.NaN, Number.POSITIVE_INFINITY, "2", null]) {
+    assert.throws(
+      () => buildRouteRequest("zone-west", "zone-east", value),
+      /risk_lambda/,
+    );
+  }
+});
+
+test("risk route requests reject legacy placement and incomplete context", () => {
+  const request = buildRouteRequest("zone-west", "zone-east");
+  assert.throws(() => validateRiskRouteRequest({ ...request, risk_lambda: 2 }), /inside risk_context/);
+  for (const risk_context of [null, {}, { hazard_id: "x" },
+    { hazard_id: " ", impact_version: "v1" },
+    { hazard_id: "x", impact_version: "v1", risk_lambda: null },
+    { hazard_id: "x", impact_version: "v1", risk_lambda: -1 },
+    { hazard_id: "x", impact_version: "v1", unknown: true }]) {
+    assert.throws(() => validateRiskRouteRequest({ ...request, risk_context }));
+  }
+  const custom = { data_pack: "osm-houston-downtown", origin_node_id: "1", destination_node_id: "2",
+    risk_context: { hazard_id: "real-hazard", impact_version: "real-impact-v2",
+      model_version: "model-v3", risk_lambda: 0 } };
+  assert.equal(validateRiskRouteRequest(custom), custom);
+});
+
+test("custom route endpoints require exactly one coordinate or node mode on each side", () => {
+  const request = buildRouteRequest("zone-west", "zone-east");
+  for (const endpoint of ["origin", "destination"]) {
+    const other = { ...request };
+    delete other[endpoint];
+    assert.throws(() => validateRiskRouteRequest(other), new RegExp(endpoint));
+    assert.throws(() => validateRiskRouteRequest({ ...other, [endpoint]: null }), new RegExp(endpoint));
+    assert.throws(() => validateRiskRouteRequest({ ...request, [`${endpoint}_node_id`]: "1" }),
+      new RegExp(endpoint));
+    for (const nodeId of ["-9223372036854775808", "-1", "0", "9223372036854775807"]) {
+      const mixed = { ...other, [endpoint]: null, [`${endpoint}_node_id`]: nodeId };
+      assert.equal(validateRiskRouteRequest(mixed), mixed);
+    }
+    assert.equal(validateRiskRouteRequest({ ...request, [`${endpoint}_node_id`]: null }).data_pack, "dev-mini");
+  }
+});
+
+test("custom route node IDs reject noncanonical and out-of-range values", () => {
+  const request = buildRouteRequest("zone-west", "zone-east");
+  for (const endpoint of ["origin", "destination"]) {
+    const nodeRequest = { ...request };
+    delete nodeRequest[endpoint];
+    for (const nodeId of ["", "01", "-01", "-0", "+1", " 1", "1.0", "1e2", "abc", 1,
+      "-9223372036854775809", "9223372036854775808"]) {
+      assert.throws(() => validateRiskRouteRequest({ ...nodeRequest, [`${endpoint}_node_id`]: nodeId }),
+        new RegExp(`${endpoint}_node_id`), `${endpoint}: ${nodeId}`);
+    }
+  }
+});
+
+test("custom route coordinates validate shape, numeric type and WGS84 limits", () => {
+  const request = buildRouteRequest("zone-west", "zone-east");
+  for (const endpoint of ["origin", "destination"]) {
+    for (const coordinate of [[], [0, 0], "0,0", {}, { lat: 0 }, { lon: 0 },
+      { lat: "0", lon: 0 }, { lat: 0, lon: true }, { lat: NaN, lon: 0 },
+      { lat: 0, lon: Infinity }, { lat: -90.001, lon: 0 }, { lat: 90.001, lon: 0 },
+      { lat: 0, lon: -180.001 }, { lat: 0, lon: 180.001 }]) {
+      assert.throws(() => validateRiskRouteRequest({ ...request, [endpoint]: coordinate }),
+        new RegExp(endpoint));
+    }
+    for (const coordinate of [{ lat: -90, lon: -180 }, { lat: 90, lon: 180 }, { lat: 0, lon: 0 }]) {
+      const valid = { ...request, [endpoint]: coordinate };
+      assert.equal(validateRiskRouteRequest(valid), valid);
+    }
+  }
 });
 
 test("route planner consumes the versioned mock response", () => {
@@ -52,6 +138,22 @@ test("route comparison quantifies the safer mock trade-off", () => {
   assert.equal(comparison.distanceDeltaPercent, 20);
   assert.ok(comparison.weightedRiskReduction > 0);
   assert.ok(comparison.maxRiskReduction > 0);
+});
+
+test("route comparison clamps sub-micro deltas to zero", () => {
+  const route = previewRoute("zone-west", "zone-east", fixture);
+  const comparison = compareRouteVariants(route.shortest, {
+    ...route.safest,
+    distanceM: route.shortest.distanceM + 5e-7,
+    weightedRisk: route.shortest.weightedRisk - 5e-7,
+    maxEdgeRisk: route.shortest.maxEdgeRisk + 5e-7,
+  });
+
+  assert.equal(comparison.distanceDeltaM, 0);
+  assert.equal(comparison.distanceDeltaPercent, 0);
+  assert.equal(comparison.weightedRiskReduction, 0);
+  assert.equal(comparison.weightedRiskReductionPercent, 0);
+  assert.equal(comparison.maxRiskReduction, 0);
 });
 
 test("route planner projects API GeoJSON into the geometry preview", () => {
@@ -163,6 +265,10 @@ test("data refresh does not replace the explicit route preview", async () => {
 
   assert.ok(loadStart >= 0 && loadEnd > loadStart);
   assert.doesNotMatch(loadFunction, /renderRouteGeometry/);
+  assert.match(loadFunction, /const current = \+\+loadGeneration/);
+  assert.match(loadFunction, /activeLoad\?\.abort\(\)/);
+  assert.match(loadFunction, /if \(current !== loadGeneration\) return/);
+  assert.match(loadFunction, /getJson\("\/routes\/compare", \{\s+signal,/);
 });
 
 test("an unavailable preview clears metrics from the previous route", async () => {
@@ -207,16 +313,18 @@ test("route planner accepts a shortest-only Week 4 response", () => {
 });
 
 test("route planner accepts a zero route without invented geometry", () => {
+  const zeroVariant = {
+    status: "ok",
+    edge_ids: [],
+    distance_m: 0,
+    weighted_risk: 0,
+    max_edge_risk: 0,
+    geometry: null,
+  };
   const zeroRoute = {
     ...fixture,
-    shortest: {
-      status: "ok",
-      edge_ids: [],
-      distance_m: 0,
-      weighted_risk: 0,
-      max_edge_risk: 0,
-      geometry: null,
-    },
+    shortest: zeroVariant,
+    safest: zeroVariant,
   };
 
   assert.equal(validateRouteComparisonResponse(zeroRoute), zeroRoute);
@@ -230,6 +338,14 @@ test("route planner accepts a zero route without invented geometry", () => {
       },
     }),
     /zero-length/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({ ...zeroRoute, safest: fixture.safest }),
+    /disagree/,
+  );
+  assert.throws(
+    () => validateRouteComparisonResponse({ ...fixture, safest: zeroVariant }),
+    /disagree/,
   );
 });
 

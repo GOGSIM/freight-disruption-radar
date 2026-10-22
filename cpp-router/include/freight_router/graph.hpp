@@ -30,6 +30,7 @@ public:
     void add_node(Node node);
     void add_edge(Edge edge);
     [[nodiscard]] bool contains_node(NodeId id) const;
+    [[nodiscard]] bool contains_edge(EdgeId id) const;
     [[nodiscard]] const Node& node(NodeId id) const;
     [[nodiscard]] const std::vector<Edge>& outgoing_edges(NodeId id) const;
     [[nodiscard]] std::size_t node_count() const;

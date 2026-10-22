@@ -5,6 +5,7 @@
 #include <functional>
 #include <numbers>
 #include <queue>
+#include <stdexcept>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -15,6 +16,7 @@ namespace {
 enum class SearchAlgorithm {
     dijkstra,
     astar,
+    risk_aware,
 };
 
 double haversine_distance_m(const Node& from, const Node& to) {
@@ -42,7 +44,8 @@ RouteResult shortest_path(
     NodeId source,
     NodeId target,
     const RiskField& risk_field,
-    SearchAlgorithm algorithm
+    SearchAlgorithm algorithm,
+    double risk_lambda = 0.0
 ) {
     if (!graph.contains_node(source)) {
         return {RouteStatus::invalid_source, {}, {}, std::nullopt, std::nullopt, std::nullopt, 0};
@@ -55,7 +58,7 @@ RouteResult shortest_path(
     }
 
     const auto heuristic = [&](NodeId node) {
-        if (algorithm == SearchAlgorithm::dijkstra) {
+        if (algorithm != SearchAlgorithm::astar) {
             return 0.0;
         }
         return graph.heuristic_scale()
@@ -64,22 +67,22 @@ RouteResult shortest_path(
 
     using QueueEntry = std::tuple<double, double, NodeId>;
     std::priority_queue<QueueEntry, std::vector<QueueEntry>, std::greater<>> queue;
-    std::unordered_map<NodeId, double> distances;
+    std::unordered_map<NodeId, double> objective_costs;
     std::unordered_map<NodeId, NodeId> previous_nodes;
     std::unordered_map<NodeId, EdgeId> previous_edges;
     std::unordered_map<NodeId, double> previous_edge_distances;
     std::unordered_map<NodeId, float> previous_edge_risks;
     std::size_t expanded_nodes = 0;
 
-    distances.emplace(source, 0.0);
+    objective_costs.emplace(source, 0.0);
     queue.emplace(heuristic(source), 0.0, source);
 
     while (!queue.empty()) {
-        const auto [estimated_total, distance, node] = queue.top();
+        const auto [estimated_total, objective_cost, node] = queue.top();
         static_cast<void>(estimated_total);
         queue.pop();
 
-        if (distance != distances.at(node)) {
+        if (objective_cost != objective_costs.at(node)) {
             continue;
         }
         ++expanded_nodes;
@@ -88,23 +91,30 @@ RouteResult shortest_path(
         }
 
         for (const Edge& edge : graph.outgoing_edges(node)) {
-            const double candidate = distance + edge.distance_m;
-            const auto existing = distances.find(edge.to);
-            if (existing != distances.end() && candidate >= existing->second) {
+            const float active_risk = risk_field.risk_for(edge);
+            const double multiplier = algorithm == SearchAlgorithm::risk_aware
+                ? 1.0 + risk_lambda * static_cast<double>(active_risk)
+                : 1.0;
+            const double edge_cost = edge.distance_m * multiplier;
+            const double candidate = objective_cost + edge_cost;
+            if (!std::isfinite(edge_cost) || !std::isfinite(candidate)) {
+                throw std::invalid_argument("route objective cost must remain finite");
+            }
+            const auto existing = objective_costs.find(edge.to);
+            if (existing != objective_costs.end() && candidate >= existing->second) {
                 continue;
             }
 
-            distances[edge.to] = candidate;
+            objective_costs[edge.to] = candidate;
             previous_nodes[edge.to] = node;
             previous_edges[edge.to] = edge.id;
             previous_edge_distances[edge.to] = edge.distance_m;
-            previous_edge_risks[edge.to] = risk_field.risk_for(edge);
+            previous_edge_risks[edge.to] = active_risk;
             queue.emplace(candidate + heuristic(edge.to), candidate, edge.to);
         }
     }
 
-    const auto target_distance = distances.find(target);
-    if (target_distance == distances.end()) {
+    if (!objective_costs.contains(target)) {
         return {
             RouteStatus::unreachable,
             {},
@@ -118,13 +128,16 @@ RouteResult shortest_path(
 
     std::vector<NodeId> nodes{target};
     std::vector<EdgeId> edges;
+    double total_distance = 0.0;
     double risk_distance_sum = 0.0;
     double max_edge_risk = 0.0;
     NodeId current = target;
     while (current != source) {
         edges.push_back(previous_edges.at(current));
+        const double edge_distance = previous_edge_distances.at(current);
         const double edge_risk = previous_edge_risks.at(current);
-        risk_distance_sum += previous_edge_distances.at(current) * edge_risk;
+        total_distance += edge_distance;
+        risk_distance_sum += edge_distance * edge_risk;
         max_edge_risk = std::max(max_edge_risk, edge_risk);
         current = previous_nodes.at(current);
         nodes.push_back(current);
@@ -136,8 +149,8 @@ RouteResult shortest_path(
         RouteStatus::ok,
         std::move(nodes),
         std::move(edges),
-        target_distance->second,
-        risk_distance_sum / target_distance->second,
+        total_distance,
+        risk_distance_sum / total_distance,
         max_edge_risk,
         expanded_nodes,
     };
@@ -169,6 +182,35 @@ RouteResult astar_shortest_path(
     const RiskField& risk_field
 ) {
     return shortest_path(graph, source, target, risk_field, SearchAlgorithm::astar);
+}
+
+RouteResult risk_aware_path(
+    const Graph& graph,
+    NodeId source,
+    NodeId target,
+    double risk_lambda
+) {
+    return risk_aware_path(graph, source, target, RiskField{}, risk_lambda);
+}
+
+RouteResult risk_aware_path(
+    const Graph& graph,
+    NodeId source,
+    NodeId target,
+    const RiskField& risk_field,
+    double risk_lambda
+) {
+    if (!std::isfinite(risk_lambda) || risk_lambda < 0.0) {
+        throw std::invalid_argument("risk lambda must be finite and non-negative");
+    }
+    return shortest_path(
+        graph,
+        source,
+        target,
+        risk_field,
+        SearchAlgorithm::risk_aware,
+        risk_lambda
+    );
 }
 
 }

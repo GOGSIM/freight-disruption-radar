@@ -2,6 +2,8 @@ export const emptyCollection = () => ({ type: "FeatureCollection", features: [] 
 
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = (2n ** 63n) - 1n;
+const RISK_METRIC_EPSILON = 1e-6;
+const distanceFormat = new Intl.NumberFormat("en-US");
 
 function isInt64String(value) {
   if (typeof value !== "string" || !/^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/.test(value)) {
@@ -41,23 +43,78 @@ export function routeCollection(response, graphVersion) {
   if (!response || response.graph_version !== graphVersion) {
     throw new Error("Roads and route belong to different graph versions");
   }
-  // Shortest-only W4 responses do not need a safest route.
-  if (response.shortest === null) return emptyCollection();
-  if (!response.shortest || response.shortest.status !== "ok"
-      || !Array.isArray(response.shortest.edge_ids)
-      || response.shortest.edge_ids.some((id) => !isInt64String(id))
-      || !Number.isFinite(response.shortest.distance_m)
-      || response.shortest.distance_m < 0) throw new Error("Invalid route response");
-  const geometry = response.shortest.geometry;
-  // A zero-edge same-node route is a valid empty path, not an invented line.
-  if (response.shortest.distance_m === 0) {
-    if (response.shortest.edge_ids.length === 0 && geometry === null) return emptyCollection();
-    throw new Error("Invalid zero-length route response");
+  if (typeof response.risk_version !== "string" || !response.risk_version.trim()) {
+    throw new Error("Invalid route risk version metadata");
   }
-  if (response.shortest.edge_ids.length === 0) throw new Error("Invalid route response");
-  return { type: "FeatureCollection", features: [
-    { type: "Feature", properties: {}, geometry: line(geometry) },
-  ] };
+
+  function featureFor(variant, name, { allowUnavailable = false } = {}) {
+    if (variant === undefined || variant === null) {
+      throw new Error(`Invalid ${name} route response`);
+    }
+    if (variant.status === "unavailable") {
+      if (!allowUnavailable
+          || !Array.isArray(variant.edge_ids) || variant.edge_ids.length !== 0
+          || variant.distance_m !== null
+          || variant.weighted_risk !== null
+          || variant.max_edge_risk !== null
+          || variant.geometry !== null
+          || typeof variant.reason !== "string" || !variant.reason.trim()) {
+        throw new Error(`Invalid unavailable ${name} route response`);
+      }
+      return null;
+    }
+    if (variant.status !== "ok"
+        || !Array.isArray(variant.edge_ids)
+        || variant.edge_ids.some((id) => !isInt64String(id))
+        || !Number.isFinite(variant.distance_m) || variant.distance_m < 0
+        || !Number.isFinite(variant.weighted_risk)
+        || variant.weighted_risk < 0 || variant.weighted_risk > 1
+        || !Number.isFinite(variant.max_edge_risk)
+        || variant.max_edge_risk < 0 || variant.max_edge_risk > 1
+        || variant.weighted_risk > variant.max_edge_risk + RISK_METRIC_EPSILON) {
+      throw new Error(`Invalid ${name} route response`);
+    }
+    if (variant.distance_m === 0) {
+      if (variant.edge_ids.length === 0
+          && variant.weighted_risk === 0
+          && variant.max_edge_risk === 0
+          && variant.geometry === null) return null;
+      throw new Error(`Invalid zero-length ${name} route response`);
+    }
+    if (variant.edge_ids.length === 0) throw new Error(`Invalid ${name} route response`);
+    return {
+      type: "Feature",
+      properties: { variant: name },
+      geometry: line(variant.geometry),
+    };
+  }
+
+  // A null shortest result is the legacy unreachable representation.
+  if (response.shortest === null) {
+    if (response.safest?.status === "ok") {
+      throw new Error("Safest route cannot exist without a shortest route");
+    }
+    const safest = featureFor(response.safest, "safest", {
+      allowUnavailable: true,
+    });
+    if (safest) throw new Error("Safest route cannot exist without a shortest route");
+    return emptyCollection();
+  }
+
+  const shortest = featureFor(response.shortest, "shortest");
+  const safest = featureFor(response.safest, "safest", {
+    allowUnavailable: true,
+  });
+  if (!shortest && safest) {
+    throw new Error("Positive safest route cannot accompany a zero-length shortest route");
+  }
+  if (shortest && response.safest?.status === "ok" && !safest) {
+    throw new Error("Zero-length safest route cannot accompany a positive shortest route");
+  }
+  return {
+    type: "FeatureCollection",
+    features: [shortest, safest].filter(Boolean),
+  };
 }
 
 export function collectionBounds(collection) {
@@ -79,15 +136,31 @@ export function installLayers(map) {
   for (const id of ["roads", "route"]) map.addSource(id, { type: "geojson", data: emptyCollection() });
   map.addLayer({ id: "roads", source: "roads", type: "line",
     paint: { "line-color": "#7896ac", "line-width": 3, "line-opacity": 0.8 } });
-  map.addLayer({ id: "route-halo", source: "route", type: "line",
+  map.addLayer({ id: "shortest-route-halo", source: "route", type: "line",
+    filter: ["==", ["get", "variant"], "shortest"],
     paint: { "line-color": "#101e29", "line-width": 10 } });
-  map.addLayer({ id: "route", source: "route", type: "line",
+  map.addLayer({ id: "shortest-route", source: "route", type: "line",
+    filter: ["==", ["get", "variant"], "shortest"],
     layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#53e1b9", "line-width": 5 } });
+  map.addLayer({ id: "safest-route-halo", source: "route", type: "line",
+    filter: ["==", ["get", "variant"], "safest"],
+    paint: { "line-color": "#101e29", "line-width": 8, "line-dasharray": [2, 1.5] } });
+  map.addLayer({ id: "safest-route", source: "route", type: "line",
+    filter: ["==", ["get", "variant"], "safest"],
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#f4b860", "line-width": 4, "line-dasharray": [2, 1.5] } });
 }
 
 export function setLayerVisible(map, name, visible) {
-  for (const id of name === "route" ? ["route", "route-halo"] : ["roads"]) {
+  const layerGroups = {
+    roads: ["roads"],
+    shortest: ["shortest-route", "shortest-route-halo"],
+    safest: ["safest-route", "safest-route-halo"],
+    route: ["shortest-route", "shortest-route-halo", "safest-route", "safest-route-halo"],
+  };
+  if (!Object.hasOwn(layerGroups, name)) throw new Error(`Unknown map layer group: ${name}`);
+  for (const id of layerGroups[name]) {
     map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
   }
 }
@@ -132,10 +205,27 @@ export function createMapController(map, loaders, report, overlayFeatures = () =
       route = routeCollection(response, roads.graph_version);
       map.getSource("route").setData(route);
       fit();
-      report({ state: route.features.length ? "ready" : "empty",
-        message: route.features.length
-          ? `${roads.features.length} directed edges · ${response.shortest.distance_m.toLocaleString()} m route`
-          : "Roads loaded. No route line for these endpoints.", graphVersion: roads.graph_version });
+      const describeVariant = (name, variant) => {
+        if (!variant) return null;
+        if (variant.status === "unavailable") return `${name} unavailable: ${variant.reason}`;
+        return `${name} ${distanceFormat.format(variant.distance_m)} m · weighted risk ${(
+          variant.weighted_risk * 100
+        ).toFixed(1)}%`;
+      };
+      const descriptions = [
+        describeVariant("shortest", response.shortest),
+        describeVariant("safest", response.safest),
+      ].filter(Boolean);
+      const validZeroRoute = response.shortest?.status === "ok"
+        && response.shortest.distance_m === 0;
+      report({
+        state: route.features.length || validZeroRoute ? "ready" : "empty",
+        message: descriptions.length
+          ? `${roads.features.length} directed edges · ${descriptions.join(" · ")}`
+          : "Roads loaded. No route lines for these endpoints.",
+        graphVersion: roads.graph_version,
+        riskVersion: response.risk_version,
+      });
     } catch (error) {
       if (current !== generation) return;
       // Keep valid roads on route failure, but never retain a previous route.
@@ -158,6 +248,18 @@ export function makeLoaders(config, fetcher = fetch) {
   };
   if (config.mode !== "api" || !config.roadsUrl || !config.routeUrl || !config.request) {
     throw new Error("Map API configuration is incomplete");
+  }
+  const context = config.request.risk_context;
+  const nonblank = (value) => typeof value === "string" && value.trim().length > 0;
+  if (!context || !nonblank(context.hazard_id) || !nonblank(context.impact_version)) {
+    throw new Error("Map route request requires risk_context with hazard_id and impact_version");
+  }
+  if (Object.hasOwn(config.request, "risk_lambda")) {
+    throw new Error("Map route risk_lambda must be inside risk_context");
+  }
+  const riskLambda = context.risk_lambda === undefined ? 2 : context.risk_lambda;
+  if (!Number.isFinite(riskLambda) || riskLambda < 0) {
+    throw new Error("Map route request requires a finite non-negative risk_lambda");
   }
   return {
     roads: (signal) => json(config.roadsUrl, { signal, headers: { Accept: "application/json" } }),

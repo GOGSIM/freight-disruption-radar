@@ -18,7 +18,8 @@
     label { display: flex; align-items: center; gap: 10px; margin: 18px 0; }
     input { width: 18px; height: 18px; accent-color: #53e1b9; }
     .swatch { display: inline-block; width: 25px; border-top: 3px solid #7896ac; }
-    .route { border-color: #53e1b9; border-top-width: 5px; }
+    .shortest-route { border-color: #53e1b9; border-top-width: 5px; }
+    .safest-route { border-color: #f4b860; border-top-width: 4px; border-top-style: dashed; }
     .hazard { border-color: #f4ac61; } .freight { border-color: #64a8f1; }
     select { width: 100%; padding: 10px; background: #224656; color: white; border: 1px solid #477486; border-radius: 6px; font: inherit; }
     .event-card { margin-top: 20px; padding: 20px; border: 1px solid #34505f; border-radius: 12px; }
@@ -36,21 +37,22 @@
 <body>
 <main>
   <header>
-    <div><a href="./index.html">← Dashboard</a><h1>Freight, roads & hazards</h1><p id="data-mode">Loading data configuration…</p></div>
-    <span class="badge">Freight Disruption Radar / W5</span>
+    <div><a href="./index.html">← Dashboard</a><h1>Freight, roads, routes & hazards</h1><p id="data-mode">Loading data configuration…</p></div>
+    <span class="badge">Freight Disruption Radar / W7</span>
   </header>
   <section class="workspace" aria-label="Road map workspace">
     <aside>
       <h2>Map layers</h2>
       <label><input id="roads-toggle" type="checkbox" checked disabled><span class="swatch"></span>Road network</label>
-      <label><input id="route-toggle" type="checkbox" checked disabled><span class="swatch route"></span>Shortest route</label>
+      <label><input id="shortest-route-toggle" type="checkbox" checked disabled><span class="swatch shortest-route"></span>Shortest route</label>
+      <label><input id="safest-route-toggle" type="checkbox" checked disabled><span class="swatch safest-route"></span>Safest route</label>
       <label><input id="freight-toggle" type="checkbox" checked disabled><span class="swatch freight"></span>Freight zones</label>
       <label><input id="hazards-toggle" type="checkbox" checked disabled><span class="swatch hazard"></span>Hazards</label>
       <label for="hazard-select">Hazard event</label>
       <select id="hazard-select" disabled><option value="">Loading events…</option></select>
       <button id="fit" disabled>Fit to data</button>
       <button id="retry" disabled>Reload data</button>
-      <div class="detail"><p>Graph version</p><strong id="graph-version">—</strong><p>Distances are supplied by the routing result. Reverse edges may overlap on the map.</p></div>
+      <div class="detail"><p>Graph version</p><strong id="graph-version">—</strong><p>Risk version</p><strong id="risk-version">—</strong><p>Fixed route hazard ID</p><strong id="route-hazard-id">—</strong><p>Route impact version</p><strong id="route-impact-version">—</strong><p>Selecting a hazard changes event details only, not the route calculation context shown above.</p><p>Solid shows the shortest route; dashed shows the risk-aware route. Distances and risk metrics are supplied by the routing result.</p></div>
     </aside>
     <div id="map" role="region" aria-label="Interactive road and route map" aria-busy="true"></div>
   </section>

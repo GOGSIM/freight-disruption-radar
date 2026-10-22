@@ -50,3 +50,11 @@ impact/model versions; готовые признаки от клиента за�
 Request-scoped Python → C++ overlay зафиксирован в
 [`risk-overlay-v1.md`](risk-overlay-v1.md). Несовместимость или отсутствие требуемых native-методов
 приводит к явному `503`, а не к Python fallback.
+
+`examples/route-request.json` — стандартный учебный запрос frontend для `dev-mini`.
+Lambda передаётся только в `risk_context` вместе с `hazard_id` и `impact_version`;
+они соответствуют `data/sample/dev-mini/ml/risk-features-v1.json`. Для другого
+графа задайте полный `VITE_MAP_ROUTE_REQUEST` с контекстом его собственного
+feature source. Dashboard и карта отправляют один и тот же запрос; дороги
+по умолчанию загружаются для его `data_pack`. Настройка и ограничения описаны в
+[`week-7-routing-integration.md`](../docs/planning/week-7-routing-integration.md).
