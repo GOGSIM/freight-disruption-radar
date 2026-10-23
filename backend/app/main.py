@@ -113,7 +113,7 @@ def create_app():
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
         errors = [
             {"type": item["type"], "loc": list(item["loc"]), "msg": item["msg"]}
-            for item in exc.errors(include_url=False, include_context=False)
+            for item in exc.errors()
         ]
         return error_response(
             request,
