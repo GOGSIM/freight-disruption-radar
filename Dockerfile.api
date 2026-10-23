@@ -34,6 +34,7 @@ COPY database ./database
 COPY etl ./etl
 COPY migrations ./migrations
 COPY ml ./ml
+COPY scripts ./scripts
 COPY alembic.ini ./alembic.ini
 
 RUN python -m ml.cli build-features \

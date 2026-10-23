@@ -7,10 +7,90 @@ from pathlib import Path
 
 from backend.app.settings import psycopg_database_url
 from etl.providers.road_graph import RoadGraphProvider
+from scripts.assign_od_routes import assign_routes
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "data" / "sample" / "dev-mini" / "manifest.yaml"
 HAZARD_ID = "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD"
+ASSIGNMENT_VERSION = "dev-mini-shortest-v1"
+
+
+def seed_synthetic_freight(connection) -> int:
+    """Create one immutable, pre-event freight release on the dev-mini graph."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            insert into meta.data_sources(code,name)
+            values ('dev-mini-freight','Synthetic dev-mini freight')
+            on conflict (code) do update set name=excluded.name returning id
+        """)
+        source_id = cursor.fetchone()[0]
+        cursor.execute("""
+            insert into meta.dataset_releases
+                (id,source_id,provenance_kind,upstream_version,synthetic_key,
+                 spatial_scope,temporal_scope,schema_version)
+            values ((select coalesce(max(id),0)+1 from meta.dataset_releases),
+                    %s,'synthetic','local-v1','dev-mini-freight-v1',
+                    'dev-mini','2025','synthetic-freight-v1')
+            on conflict (source_id,provenance_kind,upstream_version,synthetic_key)
+            do update set spatial_scope=excluded.spatial_scope returning id
+        """, (source_id,))
+        release_id = cursor.fetchone()[0]
+        zones = {}
+        for code, lon, lat in (("origin", -95.4, 29.75),
+                               ("destination", -95.34, 29.75),
+                               ("middle", -95.38, 29.75),
+                               ("impact", -95.36, 29.75)):
+            cursor.execute("""
+                insert into core.freight_zones(source_release_id,source_record_id,name,geom)
+                values (%s,%s,%s,ST_Multi(ST_MakeEnvelope(%s,%s,%s,%s,4326)))
+                on conflict (source_release_id,source_record_id) do nothing
+            """, (release_id, code, code, lon-.001, lat-.001, lon+.001, lat+.001))
+            cursor.execute("""
+                select id from core.freight_zones
+                where source_release_id=%s and source_record_id=%s
+            """, (release_id, code))
+            zones[code] = cursor.fetchone()[0]
+        for code, node in (("origin", 1), ("destination", 6),
+                           ("middle", 2), ("impact", 3)):
+            cursor.execute("""
+                select road_node_id,source_release_id,status,validated
+                from core.zone_connectors
+                where zone_id=%s and network_release_id=1 and graph_version='dev-mini-v1'
+            """, (zones[code],))
+            saved = cursor.fetchone()
+            if saved is not None:
+                if tuple(saved) != (node, release_id, "resolved", True):
+                    raise ValueError(
+                        "Published dev-mini connector differs; use a new graph version"
+                    )
+                continue
+            cursor.execute("""
+                insert into core.zone_connectors
+                    (zone_id,source_release_id,network_release_id,graph_version,road_node_id,
+                     method,connector_distance_m,status,validated)
+                values (%s,%s,1,'dev-mini-v1',%s,'manual',0,'resolved',true)
+            """, (zones[code], release_id, node))
+        cursor.execute("select id from core.transport_modes where code='road'")
+        mode_id = cursor.fetchone()[0]
+        for code, name, origin, destination, tonnage, value in (
+            ("food", "Food", "origin", "destination", 90000, 144000000),
+            ("chem", "Chemicals", "middle", "impact", 60000, 96000000),
+        ):
+            cursor.execute("""
+                insert into core.commodities(code,name) values (%s,%s)
+                on conflict (code) do update set name=excluded.name returning id
+            """, (code, name))
+            commodity_id = cursor.fetchone()[0]
+            cursor.execute("""
+                insert into core.freight_flows
+                    (source_release_id,source_record_id,origin_zone_id,destination_zone_id,
+                     commodity_id,transport_mode_id,period_start,period_end,tonnage,
+                     monetary_value,currency_code,price_basis)
+                values (%s,%s,%s,%s,%s,%s,'2025-01-01','2026-01-01',%s,%s,'USD','synthetic')
+                on conflict (source_release_id,source_record_id) do nothing
+            """, (release_id, code, zones[origin], zones[destination],
+                  commodity_id, mode_id, tonnage, value))
+    return release_id
 
 
 def main() -> int:
@@ -104,10 +184,17 @@ def main() -> int:
             if cursor.fetchone()[0] != 1:
                 raise RuntimeError("existing dev demo freight seed was not applied")
 
+    with psycopg.connect(database_url) as connection:
+        freight_release_id = seed_synthetic_freight(connection)
+    assign_routes(road_provider.snapshot.network_release_id,
+                  road_provider.snapshot.graph_version,
+                  ASSIGNMENT_VERSION, freight_release_id)
+
     print(
         "MVP bootstrap ok: "
         f"graph={road_provider.snapshot.graph_version} "
-        f"hazard={HAZARD_ID} run={run_id} affected_edges={affected_edges}"
+        f"hazard={HAZARD_ID} run={run_id} affected_edges={affected_edges} "
+        f"freight_release={freight_release_id}"
     )
     return 0
 

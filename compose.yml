@@ -22,8 +22,8 @@ services:
       context: .
       dockerfile: Dockerfile.api
     environment:
-      DATABASE_URL: postgresql://freight:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
-      ALEMBIC_DATABASE_URL: postgresql+psycopg://freight:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-freight}:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
+      ALEMBIC_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-freight}:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
     depends_on:
       db:
         condition: service_healthy
@@ -42,7 +42,7 @@ services:
       context: .
       dockerfile: Dockerfile.api
     environment:
-      DATABASE_URL: postgresql://freight:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-freight}:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
       RISK_FEATURE_SOURCE: postgres
       RISK_ARTIFACT_DIR: /app/model-artifacts/synthetic-dev-mini
       ROUTING_GEOMETRY_SOURCE: file

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -53,9 +53,12 @@ def repository(*, hazards=None, runs=None, features=None, baseline=None):
         if baseline is not None
         else [
             {
+                "edge_id": 103,
                 "baseline_tonnage": 150000.0,
                 "baseline_value_usd": 240000000.0,
                 "commodity_count": 2,
+                "freight_release_id": 2,
+                "period_end": date(2026, 1, 1),
             }
         ],
     }
@@ -152,3 +155,46 @@ def test_ready_rows_preserve_full_identity_and_signed_int64_contract():
     assert row.impact_version == "intersects-v1"
     assert row.edge_id == "103"
     assert row.feature_schema_version == "risk-features-v1"
+    assert row.baseline_tonnage == 150000.0
+    assert row.source_release_ids == [1, 2]
+    assert row.freight_feature_at == datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def test_edge_without_assigned_freight_has_zero_baseline():
+    row = fetch(repository(features=[{
+        "edge_id": 104, "road_class": "synthetic", "edge_length_m": 1000.0,
+    }]))[0]
+    assert row.baseline_tonnage == 0.0
+    assert row.baseline_value_usd == 0.0
+    assert row.commodity_count == 0
+
+
+def test_duplicate_freight_edge_is_rejected():
+    baseline = {
+        "edge_id": 103, "baseline_tonnage": 10.0, "baseline_value_usd": 20.0,
+        "commodity_count": 1, "freight_release_id": 2,
+        "period_end": date(2026, 1, 1),
+    }
+    with pytest.raises(RiskContextMismatch, match="duplicate edge freight"):
+        fetch(repository(baseline=[baseline, baseline]))
+
+
+def test_freight_features_are_edge_specific_not_pack_totals():
+    baselines = [
+        {"edge_id": edge, "baseline_tonnage": tonnage,
+         "baseline_value_usd": value, "commodity_count": count,
+         "freight_release_id": 2, "period_end": date(2026, 1, 1)}
+        for edge, tonnage, value, count in (
+            (101, 90000.0, 144000000.0, 1),
+            (103, 150000.0, 240000000.0, 2),
+        )
+    ]
+    rows = fetch(repository(
+        baseline=baselines,
+        features=[
+            {"edge_id": edge, "road_class": "synthetic", "edge_length_m": 1000.0}
+            for edge in (101, 103)
+        ],
+    ))
+    assert [row.baseline_tonnage for row in rows] == [90000.0, 150000.0]
+    assert [row.commodity_count for row in rows] == [1, 2]

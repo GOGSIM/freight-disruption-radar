@@ -267,6 +267,104 @@
         "title": "EdgeRiskPredictionResponse",
         "type": "object"
       },
+      "ExposureCommodity": {
+        "properties": {
+          "assigned_flows": {
+            "minimum": 0.0,
+            "title": "Assigned Flows",
+            "type": "integer"
+          },
+          "commodity": {
+            "minLength": 1,
+            "title": "Commodity",
+            "type": "string"
+          },
+          "commodity_id": {
+            "pattern": "^[1-9][0-9]*$",
+            "title": "Commodity Id",
+            "type": "string"
+          },
+          "exposed_flows": {
+            "minimum": 0.0,
+            "title": "Exposed Flows",
+            "type": "integer"
+          },
+          "exposed_tonnage": {
+            "minimum": 0.0,
+            "title": "Exposed Tonnage",
+            "type": "number"
+          },
+          "total_flows": {
+            "minimum": 0.0,
+            "title": "Total Flows",
+            "type": "integer"
+          },
+          "total_tonnage": {
+            "minimum": 0.0,
+            "title": "Total Tonnage",
+            "type": "number"
+          }
+        },
+        "required": [
+          "commodity_id",
+          "commodity",
+          "total_flows",
+          "assigned_flows",
+          "exposed_flows",
+          "total_tonnage",
+          "exposed_tonnage"
+        ],
+        "title": "ExposureCommodity",
+        "type": "object"
+      },
+      "FreightExposureResponse": {
+        "properties": {
+          "assignment_version": {
+            "title": "Assignment Version",
+            "type": "string"
+          },
+          "commodities": {
+            "items": {
+              "$ref": "#/components/schemas/ExposureCommodity"
+            },
+            "title": "Commodities",
+            "type": "array"
+          },
+          "freight_release_id": {
+            "title": "Freight Release Id",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "temporal_overlap": {
+            "title": "Temporal Overlap",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "freight_release_id",
+          "assignment_version",
+          "period_start",
+          "period_end",
+          "temporal_overlap",
+          "commodities"
+        ],
+        "title": "FreightExposureResponse",
+        "type": "object"
+      },
       "FreightSummaryCommodity": {
         "additionalProperties": false,
         "properties": {
@@ -1430,6 +1528,195 @@
           }
         },
         "summary": "Replace Demo State"
+      }
+    },
+    "/api/v1/exposure": {
+      "get": {
+        "operationId": "freight_exposure_api_v1_exposure_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Period Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Period End",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "freight_release_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Freight Release Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assignment_version",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Assignment Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreightExposureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Version or context conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Required service unavailable"
+          }
+        },
+        "summary": "Freight Exposure"
+      }
+    },
+    "/api/v1/exposure/options": {
+      "get": {
+        "operationId": "exposure_options_api_v1_exposure_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Version or context conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Required service unavailable"
+          }
+        },
+        "summary": "Exposure Options"
       }
     },
     "/api/v1/freight/summary": {

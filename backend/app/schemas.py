@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -374,3 +374,31 @@ class ImpactSummary(BaseModel):
     provenance_kind: Literal["external", "synthetic"]
     affected_edges: int = Field(ge=0)
     length_m: float = Field(ge=0, allow_inf_nan=False)
+
+
+class ExposureCommodity(BaseModel):
+    commodity_id: str = Field(pattern=r"^[1-9][0-9]*$")
+    commodity: str = Field(min_length=1)
+    total_flows: int = Field(ge=0)
+    assigned_flows: int = Field(ge=0)
+    exposed_flows: int = Field(ge=0)
+    total_tonnage: float = Field(ge=0, allow_inf_nan=False)
+    exposed_tonnage: float = Field(ge=0, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def check_totals(self):
+        if not self.exposed_flows <= self.assigned_flows <= self.total_flows:
+            raise ValueError("Inconsistent exposure counts")
+        if self.exposed_tonnage > self.total_tonnage:
+            raise ValueError("Exposure exceeds total tonnage")
+        return self
+
+
+class FreightExposureResponse(BaseModel):
+    run_id: str
+    freight_release_id: str
+    assignment_version: str
+    period_start: date
+    period_end: date
+    temporal_overlap: bool
+    commodities: list[ExposureCommodity]

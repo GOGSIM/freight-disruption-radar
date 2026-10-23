@@ -310,6 +310,36 @@ class RoadGraphPostgresStore:
         with psycopg.connect(self.database_url) as conn:
             with conn.cursor() as cur:
                 cur.execute(
+                    """select id, ST_X(geom), ST_Y(geom) from core.road_nodes
+                       where network_release_id=%s and graph_version=%s order by id""",
+                    (snapshot.network_release_id, snapshot.graph_version),
+                )
+                saved_nodes = cur.fetchall()
+                cur.execute(
+                    """select id, from_node_id, to_node_id, osm_way_id, road_class,
+                              length_m, ST_AsGeoJSON(geom)
+                       from core.road_edges
+                       where network_release_id=%s and graph_version=%s order by id""",
+                    (snapshot.network_release_id, snapshot.graph_version),
+                )
+                saved_edges = cur.fetchall()
+                if saved_nodes or saved_edges:
+                    expected_nodes = [(n.node_id, n.lon, n.lat) for n in snapshot.nodes]
+                    expected_edges = [
+                        (e.edge_id, e.from_node, e.to_node, e.osm_way_id,
+                         e.road_class, e.distance_m, [list(p) for p in e.geometry])
+                        for e in snapshot.edges
+                    ]
+                    actual_edges = [
+                        (*row[:6], json.loads(row[6])["coordinates"])
+                        for row in saved_edges
+                    ]
+                    if saved_nodes == expected_nodes and actual_edges == expected_edges:
+                        return LoadResult(skipped_count=snapshot.node_count + snapshot.edge_count)
+                    raise ValueError(
+                        "Graph snapshot differs from the stored version; use a new graph version"
+                    )
+                cur.execute(
                     """
                     insert into meta.data_sources (id, code, name, description)
                     values (%s, %s, %s, %s)

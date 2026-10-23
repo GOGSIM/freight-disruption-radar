@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, time
 from typing import Any
 
 from ml.features.schema import RiskFeatureVector
@@ -51,21 +51,37 @@ order by i.edge_id
 
 BASELINE_QUERY = """
 /* risk-feature-baseline */
-select f.total_tonnage::double precision as baseline_tonnage,
-       f.total_value_usd::double precision as baseline_value_usd,
-       (select count(*)::int from app.freight_summary_commodities c
-         where c.data_pack = f.data_pack) as commodity_count
-from app.freight_summary f
-where f.data_pack = %s
+select m.edge_id, sum(m.tonnage)::double precision as baseline_tonnage,
+       count(distinct m.commodity_id)::int as commodity_count,
+       max(m.freight_release_id) as freight_release_id,
+       max(m.period_end) as period_end,
+       (
+         select sum(f.monetary_value)::double precision
+         from (select distinct assignment_id, edge_id from analytics.od_route_edges) re
+         join analytics.od_route_assignments a on a.id=re.assignment_id and a.status='ok'
+         join core.freight_flows f on f.origin_zone_id=a.origin_zone_id
+             and f.destination_zone_id=a.destination_zone_id
+         join core.transport_modes mode on mode.id=f.transport_mode_id and mode.code='road'
+         where re.edge_id=m.edge_id and a.network_release_id=%s
+           and a.graph_version=%s and a.assignment_version='dev-mini-shortest-v1'
+           and f.source_release_id=m.freight_release_id
+           and f.period_start='2025-01-01' and f.period_end='2026-01-01'
+       ) as baseline_value_usd
+from analytics.mv_edge_freight_load m
+join meta.dataset_releases freight_release on freight_release.id=m.freight_release_id
+where m.network_release_id=%s and m.graph_version=%s
+  and m.assignment_version='dev-mini-shortest-v1'
+  and freight_release.synthetic_key='dev-mini-freight-v1'
+  and m.period_start='2025-01-01' and m.period_end='2026-01-01'
+group by m.edge_id, m.freight_release_id
 """
 
 
 class PostgresFeatureRepository:
     """Read approved v1 inference features from the integrated Week 4–6 schema.
 
-    The current database contract has an approved synthetic freight baseline only
-    for ``dev-mini``. Other packs fail explicitly until ``mv_edge_freight_load`` is
-    designed and approved by the database owner.
+    The synthetic ``dev-mini`` release uses exact edge, graph, assignment, freight
+    release and period identities. Other packs need an approved source contract.
     """
 
     def __init__(self, database_url: str, *, query_runner: QueryRunner | None = None) -> None:
@@ -101,7 +117,7 @@ class PostgresFeatureRepository:
         if data_pack != "dev-mini":
             raise RiskFeaturesUnavailable(
                 "DB-backed risk features currently support only dev-mini; "
-                "mv_edge_freight_load is not yet approved"
+                "other freight releases are not yet approved"
             )
         expected_prefix = f"{data_pack}:"
         if not hazard_id.startswith(expected_prefix):
@@ -145,14 +161,28 @@ class PostgresFeatureRepository:
         rows = self._run_query(FEATURES_QUERY, (run["id"],))
         if not rows:
             return []
-        baselines = self._run_query(BASELINE_QUERY, (data_pack,))
-        if len(baselines) != 1:
+        baselines = self._run_query(
+            BASELINE_QUERY,
+            (run["network_release_id"], run["graph_version"],
+             run["network_release_id"], run["graph_version"]),
+        )
+        if not baselines:
             raise RiskFeaturesUnavailable("synthetic freight baseline is unavailable for dev-mini")
-        baseline = baselines[0]
+        baseline_by_edge = {str(item["edge_id"]): item for item in baselines}
+        if len(baseline_by_edge) != len(baselines):
+            raise RiskContextMismatch("duplicate edge freight baseline")
+        freight_releases = {item["freight_release_id"] for item in baselines}
+        period_ends = {item["period_end"] for item in baselines}
+        if len(freight_releases) != 1 or len(period_ends) != 1:
+            raise RiskContextMismatch("freight baseline versions are inconsistent")
+        freight_release_id = freight_releases.pop()
+        freight_feature_at = datetime.combine(period_ends.pop(), time.min, tzinfo=UTC)
         if hazard.get("severity") is None or hazard.get("geometry_confidence") is None:
             raise RiskFeaturesUnavailable("hazard features are incomplete")
 
         observation_time = hazard["start_at"]
+        if freight_feature_at > observation_time:
+            raise RiskContextMismatch("freight release period exceeds hazard observation time")
         seen: set[str] = set()
         features: list[RiskFeatureVector] = []
         for row in rows:
@@ -162,6 +192,7 @@ class PostgresFeatureRepository:
             if edge_id in seen:
                 raise RiskContextMismatch(f"duplicate prediction edge: {edge_id}")
             seen.add(edge_id)
+            baseline = baseline_by_edge.get(edge_id)
             features.append(
                 RiskFeatureVector(
                     feature_schema_version="risk-features-v1",
@@ -173,7 +204,7 @@ class PostgresFeatureRepository:
                     network_release_id=run["network_release_id"],
                     graph_version=run["graph_version"],
                     impact_version=run["impact_version"],
-                    source_release_ids=[hazard["source_release_id"]],
+                    source_release_ids=[hazard["source_release_id"], freight_release_id],
                     hazard_type=hazard["hazard_type"],
                     hazard_severity=hazard["severity"],
                     geometry_confidence=hazard["geometry_confidence"],
@@ -182,10 +213,10 @@ class PostgresFeatureRepository:
                     road_class=row["road_class"],
                     edge_length_m=row["edge_length_m"],
                     event_month=observation_time.month,
-                    baseline_tonnage=baseline["baseline_tonnage"],
-                    baseline_value_usd=baseline["baseline_value_usd"],
-                    commodity_count=baseline["commodity_count"],
-                    freight_feature_at=observation_time - timedelta(days=1),
+                    baseline_tonnage=baseline["baseline_tonnage"] if baseline else 0.0,
+                    baseline_value_usd=baseline["baseline_value_usd"] if baseline else 0.0,
+                    commodity_count=baseline["commodity_count"] if baseline else 0,
+                    freight_feature_at=freight_feature_at,
                 )
             )
         return features
