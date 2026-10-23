@@ -2,7 +2,7 @@
 
 > Система мониторинга сбоев грузовых перевозок: объединяет грузопотоки, дорожный граф и природные угрозы, показывает их на карте и строит маршруты через нативный C++-движок.
 
-`Week 8 synthetic MVP verified` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
+`Week 8 synthetic MVP + Week 7 exposure integrated` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
 
 ---
 
@@ -26,19 +26,20 @@
 
 ## Текущее состояние
 
-Проект доведён до воспроизводимого synthetic `dev-mini` MVP Week 8: чистый Compose-старт
-поднимает PostGIS, идемпотентный bootstrap, API с DB-backed inference, нативный routing и
-статический frontend. Публичный контракт зафиксирован как OpenAPI `1.0.0`.
+Проект доведён до воспроизводимого synthetic `dev-mini` MVP Week 8 с интегрированной
+Week 7 freight exposure: чистый Compose-старт поднимает PostGIS, повторяемый bootstrap,
+API с DB-backed inference, нативный routing и статический frontend. Публичный контракт
+зафиксирован как OpenAPI `1.0.0`.
 
 | Область | Реализовано сейчас |
 |---|---|
-| Database | Alembic до `202610150001`, PostGIS road/hazard/impact tables и существующий demo seed без новой Week 8 схемы |
-| ETL | Provider pipeline для FAF, road graph и NOAA/FEMA/GDACS; идемпотентный bootstrap загружает `dev-mini` roads/hazard и обновляет impacts |
+| Database | Alembic до `202610220001`: PostGIS road/hazard/impact, OD assignments, immutable graph snapshots и edge-level freight view; новой Week 8 схемы нет |
+| ETL | Provider pipeline для FAF, road graph и NOAA/FEMA/GDACS; bootstrap повторно использует идентичный `dev-mini` graph, загружает synthetic freight/OD routes и обновляет impacts |
 | Routing | Native `shortest_path_with_risk` и `risk_aware_path`; shortest/safest сравнение получает модельный overlay через pybind11 |
-| Backend | FastAPI/OpenAPI `1.0.0`, единый error envelope и request ID, расширенная readiness и DB-backed risk features для `dev-mini` |
-| Frontend | Dashboard, freight analytics и объединённая MapLibre-карта доступны из статического Compose-сервиса после API healthcheck |
+| Backend | FastAPI/OpenAPI `1.0.0`, единый error envelope и request ID, readiness, exposure API и DB-backed edge-level risk features для `dev-mini` |
+| Frontend | Dashboard, freight exposure и объединённая MapLibre-карта доступны из статического Compose-сервиса после API healthcheck |
 | Data | Детерминированный `dev-mini` остаётся Week 8 acceptance pack; реальный OSM snapshot центра Хьюстона сохранён отдельно |
-| ML | Trusted synthetic artifact собирается в API image; PostGIS features проходят inference и передаются в нативный safest route |
+| ML | Trusted synthetic artifact собирается в API image; PostGIS impact + versioned edge freight features проходят inference и передаются в нативный safest route |
 
 > Важно: это воспроизводимый synthetic MVP. Acceptance на реальных NOAA/FEMA/GDACS + FAF
 > данных и общий real-data DoD проекта пока не заявлены.
