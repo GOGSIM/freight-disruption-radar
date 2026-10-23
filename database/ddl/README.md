@@ -68,3 +68,9 @@ psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/reference_haza
 
 Runner применяет W2/W5 внутри транзакции, проверяет constraints и пространственную
 выдачу, выполняет ROLLBACK. Перенос в production выполняется через Alembic №3.
+
+## Неделя 7: маршруты и воздействие на грузы
+
+`006_od_routes.sql` — reference-копия миграции `202610200001`, применяется после W6 через Alembic. Включает отсутствовавшие в миграциях таблицы freight W3, назначения маршрутов, проверку пути, edge-load MV и exposure SQL. Подробности и связи с предыдущими практиками: [week-7-od-routes.md](../docs/week-7-od-routes.md).
+
+`007_route_immutability.sql` — reference-копия дополнительной миграции `202610220001` после review W7. Закрывает весь снимок графа после первого назначения и запрещает перезапись/удаление сохранённых маршрутов. Применять через `alembic upgrade head`; старую W7 миграцию не переписывать.

@@ -48,4 +48,4 @@ async function reload(){
 select.addEventListener("change",render);button.addEventListener("click",reload);
 return {reload, render};
 }
-if(typeof document!=="undefined")mountImpacts(document,globalThis.fetch.bind(globalThis)).reload();
+if(typeof document!=="undefined" && document.querySelector("#result"))mountImpacts(document,globalThis.fetch.bind(globalThis)).reload();

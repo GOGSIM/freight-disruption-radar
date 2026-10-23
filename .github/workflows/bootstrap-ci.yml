@@ -255,6 +255,24 @@ jobs:
           docker exec freight-db psql -U freight -d hazards_migrated -Atc "SELECT to_regclass('analytics.hazard_road_impacts') IS NULL" | grep -x t
           alembic upgrade head
           docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_impacts.sql
+      - name: Check Week 7 OD exposure and rollback
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated
+        run: |
+          docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_od_routes.sql
+          alembic downgrade 202610150001
+          docker exec freight-db psql -U freight -d hazards_migrated -Atc "SELECT to_regclass('analytics.od_route_assignments') IS NULL" | grep -x t
+          alembic upgrade head
+          docker exec freight-db psql -U freight -d hazards_migrated -X -v ON_ERROR_STOP=1 -f /tmp/database/tests/migrated_od_routes.sql
+      - name: Check Week 7 native OD assignment integration
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated
+          PYTHONPATH: build/w7-native
+        run: |
+          python -m pip install pybind11 numpy
+          cmake -S cpp-router -B build/w7-native -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+          cmake --build build/w7-native --parallel 2
+          python -m pytest backend/tests/test_od_assignment_db.py backend/tests/test_route_immutability_db.py -q
       - name: Check downgrade and repeat upgrade
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight

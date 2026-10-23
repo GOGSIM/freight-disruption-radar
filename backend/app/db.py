@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.app.settings import psycopg_database_url
 
-EXPECTED_ALEMBIC_VERSION = "202610150001"
+EXPECTED_ALEMBIC_VERSION = "202610220001"
 FOUNDATION_TABLES = (
     "meta.data_sources",
     "meta.dataset_releases",
@@ -18,6 +18,9 @@ FOUNDATION_TABLES = (
     "core.road_nodes",
     "core.road_edges",
     "core.zone_connectors",
+    "core.freight_flows",
+    "analytics.od_route_assignments",
+    "analytics.od_route_edges",
     "analytics.impact_runs",
     "analytics.hazard_road_impacts",
     "core.hazard_types",
@@ -470,3 +473,46 @@ def list_impacts(limit: int = 100) -> list[dict[str, Any]]:
                  r.impact_version,r.method,r.buffer_m,r.computed_at,s.provenance_kind
         ORDER BY r.computed_at DESC,r.id DESC
         """, (limit,))
+
+
+def exposure_options() -> dict[str, Any]:
+    return {
+        "freight_periods": _fetch_all("""
+            SELECT DISTINCT f.source_release_id::text AS freight_release_id,
+                   r.provenance_kind,f.period_start,f.period_end
+            FROM core.freight_flows f JOIN meta.dataset_releases r ON r.id=f.source_release_id
+            JOIN core.transport_modes m ON m.id=f.transport_mode_id AND m.code='road'
+            ORDER BY freight_release_id,period_start,period_end
+        """),
+        "assignment_versions": _fetch_all("""
+            SELECT DISTINCT network_release_id::text,graph_version,assignment_version
+            FROM analytics.od_route_assignments
+            ORDER BY network_release_id,graph_version,assignment_version
+        """),
+    }
+
+
+def route_freight_exposure(run_id, freight_release_id, assignment_version, period_start, period_end):
+    # Read metadata and aggregates from one consistent snapshot.
+    with connect() as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        context = conn.execute("""
+            SELECT EXISTS(SELECT 1 FROM analytics.od_route_assignments a
+                WHERE a.network_release_id=r.network_release_id AND a.graph_version=r.graph_version
+                  AND a.assignment_version=%s) AS has_assignments,
+                (h.start_at < %s::date::timestamp AT TIME ZONE 'UTC'
+                 AND (h.end_at IS NULL OR h.end_at >= %s::date::timestamp AT TIME ZONE 'UTC')) AS temporal_overlap
+            FROM analytics.impact_runs r JOIN core.hazard_events h ON h.id=r.hazard_id
+            WHERE r.id=%s AND EXISTS(SELECT 1 FROM meta.dataset_releases WHERE id=%s)
+        """, (assignment_version,period_end,period_start,run_id,freight_release_id)).fetchone()
+        if context is None or not context['has_assignments']:
+            raise LookupError("Unknown run, freight release or assignment version for this graph")
+        rows = conn.execute("""
+            SELECT commodity_id::text,commodity,total_flows,assigned_flows,exposed_flows,
+                total_tonnage::double precision,exposed_tonnage::double precision
+            FROM analytics.freight_exposure(%s,%s,%s,%s,%s)
+        """, (run_id,freight_release_id,assignment_version,period_start,period_end)).fetchall()
+        return dict(run_id=str(run_id), freight_release_id=str(freight_release_id),
+                    assignment_version=assignment_version, period_start=period_start,
+                    period_end=period_end, temporal_overlap=context['temporal_overlap'],
+                    commodities=rows)

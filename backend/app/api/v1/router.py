@@ -6,7 +6,7 @@ import logging
 import os
 import secrets
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from typing import TypeVar
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, status
@@ -22,6 +22,7 @@ from backend.app.routing import (
 )
 from backend.app.schemas import (
     ImpactSummary,
+    FreightExposureResponse,
     DataPackResponse,
     DemoStateRequest,
     DemoStateWriteResponse,
@@ -254,3 +255,36 @@ def predict_risk(payload: RiskPredictRequest, request: Request) -> RiskPredictRe
         ) from exc
     except RiskContextMismatch as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/exposure/options")
+def exposure_options():
+    if not db.is_configured():
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        return db.exposure_options()
+    except Exception:
+        logger.exception("Exposure options unavailable")
+        raise HTTPException(status_code=503, detail="Exposure options unavailable") from None
+
+
+@router.get("/exposure", response_model=FreightExposureResponse)
+def freight_exposure(
+    period_start: date,
+    period_end: date,
+    run_id: int = Query(ge=1, le=9223372036854775807),
+    freight_release_id: int = Query(ge=1, le=9223372036854775807),
+    assignment_version: str = Query(min_length=1, max_length=200),
+):
+    if period_end <= period_start or not assignment_version.strip():
+        raise HTTPException(status_code=422, detail="Invalid period or assignment version")
+    if not db.is_configured():
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    try:
+        return FreightExposureResponse.model_validate(db.route_freight_exposure(
+            run_id, freight_release_id, assignment_version, period_start, period_end))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("Freight exposure unavailable")
+        raise HTTPException(status_code=503, detail="Freight exposure unavailable") from None

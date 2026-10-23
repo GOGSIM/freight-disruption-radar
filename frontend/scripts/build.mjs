@@ -289,6 +289,7 @@ await writeFile(
       <header>
         <div>
           <h1>Freight Disruption Radar</h1>
+          <p><a href="./exposure.html" style="color:#89d7c6">Freight exposure →</a></p>
           <p><a href="./impacts.html" style="color:#89d7c6">Road impacts →</a></p>
           <p><a href="./analytics.html" style="color:#89d7c6">Open Freight Analytics preview →</a></p>
           <p><a href="./map.html" style="color:#89d7c6">Open road network & route map →</a></p>
@@ -567,6 +568,7 @@ for (const [source, target] of [
   ["src/features/freight/analytics.js", "analytics.js"],
   ["../contracts/examples/freight-flows-preview.json", "freight-flows-preview.json"],
   ["src/features/map/map.html", "map.html"],
+  ["src/features/exposure/exposure.html", "exposure.html"],
   ["src/features/impacts/impacts.html", "impacts.html"],
   ["src/features/impacts/impacts.js", "impacts.js"],
   ["src/features/map/map-page.js", "map-page.js"],
@@ -604,3 +606,7 @@ if (mapMode === "api") {
 await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");
 
 await writeFile(resolve(root, "dist/impacts-config.json"), JSON.stringify({url: process.env.VITE_IMPACTS_URL ?? `${apiUrl}/impacts`}));
+
+await writeFile(resolve(root, "dist/exposure-config.json"), JSON.stringify({apiUrl}));
+
+await writeFile(resolve(root, "dist/exposure.js"), (await readFile(resolve(root, "src/features/exposure/exposure.js"), "utf8")).replace("../impacts/impacts.js", "./impacts.js"));
