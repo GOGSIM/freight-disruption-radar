@@ -15,13 +15,14 @@ from backend.app import db
 from backend.app.fixtures import load_example
 from backend.app.hazards import filter_hazards, find_hazard_detail, to_hazard_list_items
 from backend.app.routing import (
+    RouteNotFound,
     RouterBindingUnavailable,
     UnknownDataPack,
     compare_shortest_route,
     road_feature_collection,
 )
 from backend.app.schemas import (
-    ImpactSummary,
+    ApiErrorEnvelope,
     DataPackResponse,
     DemoStateRequest,
     DemoStateWriteResponse,
@@ -29,6 +30,7 @@ from backend.app.schemas import (
     HazardDetailResponse,
     HazardExposureResponse,
     HazardListItem,
+    ImpactSummary,
     RegionResponse,
     RiskPredictionResponse,
     RiskPredictRequest,
@@ -43,7 +45,14 @@ from ml.inference.service import (
     RiskServiceUnavailable,
 )
 
-router = APIRouter(prefix="/api/v1")
+ERROR_RESPONSES = {
+    404: {"model": ApiErrorEnvelope, "description": "Resource not found"},
+    409: {"model": ApiErrorEnvelope, "description": "Version or context conflict"},
+    422: {"model": ApiErrorEnvelope, "description": "Invalid request"},
+    500: {"model": ApiErrorEnvelope, "description": "Internal server error"},
+    503: {"model": ApiErrorEnvelope, "description": "Required service unavailable"},
+}
+router = APIRouter(prefix="/api/v1", responses=ERROR_RESPONSES)
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
@@ -53,9 +62,12 @@ def try_database(call: Callable[[], T]) -> T | None:
         return None
     try:
         return call()
-    except Exception as exc:
-        logger.warning("Database read failed; falling back to fixtures: %s", exc)
-        return None
+    except Exception:
+        logger.exception("Configured database read failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is unavailable",
+        ) from None
 
 
 def require_admin_token(x_admin_token: str | None) -> None:
@@ -89,7 +101,9 @@ def replace_demo_state(
             detail="DATABASE_URL is not configured",
         )
 
-    result = db.replace_demo_state(payload.model_dump(mode="json"))
+    result = try_database(lambda: db.replace_demo_state(payload.model_dump(mode="json")))
+    if result is None:  # pragma: no cover - guarded by is_configured above
+        raise HTTPException(status_code=503, detail="Database is unavailable")
     return DemoStateWriteResponse(status="ok", **result)
 
 
@@ -98,13 +112,15 @@ def get_demo_state() -> DemoStateRequest:
     row = try_database(db.demo_state)
     if row is not None:
         return DemoStateRequest.model_validate(row)
+    if db.is_configured():
+        raise HTTPException(status_code=503, detail="Database demo state is incomplete")
     return DemoStateRequest.model_validate(load_example("demo-state.json"))
 
 
 @router.get("/data-packs", response_model=list[DataPackResponse])
 def list_data_packs() -> list[DataPackResponse]:
     rows = try_database(db.list_data_packs)
-    if rows:
+    if rows is not None:
         return [DataPackResponse.model_validate(item) for item in rows]
     return [DataPackResponse.model_validate(item) for item in load_example("data-packs.json")]
 
@@ -119,6 +135,8 @@ def freight_summary() -> FreightSummaryResponse:
     row = try_database(db.freight_summary)
     if row is not None:
         return FreightSummaryResponse.model_validate(row)
+    if db.is_configured():
+        raise HTTPException(status_code=503, detail="Database freight summary is unavailable")
     return FreightSummaryResponse.model_validate(load_example("freight-summary.json"))
 
 
@@ -133,7 +151,7 @@ def list_hazards(
     hazard_type: str | None = Query(default=None, alias="type"),
 ) -> list[HazardListItem]:
     rows = try_database(db.list_hazards)
-    hazards = rows if rows else load_example("hazards.json")
+    hazards = rows if rows is not None else load_example("hazards.json")
     try:
         return to_hazard_list_items(
             filter_hazards(
@@ -156,6 +174,8 @@ def hazard_detail(hazard_id: str) -> HazardDetailResponse:
     row = try_database(lambda: db.hazard_detail(hazard_id))
     if row is not None:
         return HazardDetailResponse.model_validate(row)
+    if db.is_configured():
+        raise HTTPException(status_code=404, detail=f"Unknown hazard: {hazard_id}")
     demo_hazard = find_hazard_detail(load_example("demo-state.json")["hazards"], hazard_id)
     if demo_hazard is not None:
         return HazardDetailResponse.model_validate(demo_hazard)
@@ -168,6 +188,8 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
     row = try_database(lambda: db.hazard_exposure(hazard_id))
     if row is not None:
         return HazardExposureResponse.model_validate(row)
+    if db.is_configured():
+        raise HTTPException(status_code=404, detail=f"Unknown hazard exposure: {hazard_id}")
     fixture = HazardExposureResponse.model_validate(load_example("hazard-exposure.json"))
     return fixture.model_copy(update={"hazard_id": hazard_id})
 
@@ -185,7 +207,7 @@ def compare_routes(payload: RouteCompareRequest, request: Request) -> RouteCompa
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
-    except (UnknownDataPack, RiskEntityNotFound) as exc:
+    except (UnknownDataPack, RiskEntityNotFound, RouteNotFound) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except RiskServiceUnavailable as exc:
         raise HTTPException(
@@ -219,6 +241,8 @@ def risk_prediction() -> RiskPredictionResponse:
     row = try_database(db.risk_prediction)
     if row is not None:
         return RiskPredictionResponse.model_validate(row)
+    if db.is_configured():
+        raise HTTPException(status_code=404, detail="Risk prediction is unavailable")
     return RiskPredictionResponse.model_validate(load_example("risk-prediction.json"))
 
 

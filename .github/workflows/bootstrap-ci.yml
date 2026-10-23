@@ -221,6 +221,10 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: alembic upgrade head
+      - name: Apply idempotent demo application seed
+        run: |
+          docker cp database freight-db:/tmp/database
+          docker exec freight-db psql -U freight -d freight -X -v ON_ERROR_STOP=1 -f /tmp/database/supabase_demo.sql
       - name: Load real OSM road snapshot
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
@@ -261,3 +265,21 @@ jobs:
         run: |
           alembic downgrade base
           alembic upgrade head
+
+  week8-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start clean synthetic MVP
+        run: docker compose -p freight-week8-ci up --build -d
+      - name: Verify API, DB/native risk path, and frontend
+        run: |
+          python scripts/verify_compose_mvp.py
+          docker compose -p freight-week8-ci exec -T api \
+            python -m pytest backend/tests/test_week8_db_native_e2e.py -q
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose -p freight-week8-ci logs --no-color
+      - name: Remove clean-start project
+        if: always()
+        run: docker compose -p freight-week8-ci down -v --remove-orphans

@@ -23,7 +23,19 @@ FOUNDATION_TABLES = (
     "core.hazard_types",
     "core.hazard_events",
     "core.hazard_geometries",
+    "app.data_packs",
+    "app.freight_summary",
+    "app.freight_summary_commodities",
+    "app.hazards",
+    "app.hazard_exposures",
+    "app.hazard_exposure_commodities",
+    "app.risk_prediction",
+    "app.route_comparison",
 )
+
+
+class DatabaseUnavailable(RuntimeError):
+    """Raised when a configured PostgreSQL dependency cannot serve a request."""
 
 
 def database_url() -> str | None:
@@ -47,17 +59,27 @@ def connect():
 
 
 def _fetch_all(query: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
-    with connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(query, params)
-            return list(cur.fetchall())
+    try:
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, params)
+                return list(cur.fetchall())
+    except DatabaseUnavailable:
+        raise
+    except Exception as exc:
+        raise DatabaseUnavailable("Configured PostgreSQL database is unavailable") from exc
 
 
 def _fetch_one(query: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
-    with connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(query, params)
-            return cur.fetchone()
+    try:
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, params)
+                return cur.fetchone()
+    except DatabaseUnavailable:
+        raise
+    except Exception as exc:
+        raise DatabaseUnavailable("Configured PostgreSQL database is unavailable") from exc
 
 
 def list_data_packs() -> list[dict[str, Any]]:
@@ -469,4 +491,6 @@ def list_impacts(limit: int = 100) -> list[dict[str, Any]]:
         GROUP BY r.id,h.source_record_id,r.hazard_id,r.network_release_id,r.graph_version,
                  r.impact_version,r.method,r.buffer_m,r.computed_at,s.provenance_kind
         ORDER BY r.computed_at DESC,r.id DESC
-        """, (limit,))
+        """,
+        (limit,),
+    )

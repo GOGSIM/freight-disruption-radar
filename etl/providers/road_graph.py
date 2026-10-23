@@ -213,8 +213,7 @@ class RoadGraphProvider(BaseProvider):
                     ValidationIssue(
                         code="ROAD_EDGE_MISSING_FROM_NODE",
                         message=(
-                            f"edge {edge.edge_id} references missing "
-                            f"from_node {edge.from_node}"
+                            f"edge {edge.edge_id} references missing from_node {edge.from_node}"
                         ),
                         field="from_node",
                     )
@@ -299,6 +298,15 @@ class RoadGraphPostgresStore:
 
         source = manifest.sources[0]
         proposed_source_id = snapshot.network_release_id * 10
+        provenance_kind = "synthetic" if manifest.type == "synthetic" else "external"
+        synthetic_key = (
+            f"{manifest.name}:{source.upstream_version}" if provenance_kind == "synthetic" else None
+        )
+        source_name = (
+            "Synthetic development graph"
+            if provenance_kind == "synthetic"
+            else "OpenStreetMap via Overpass"
+        )
         with psycopg.connect(self.database_url) as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -310,20 +318,24 @@ class RoadGraphPostgresStore:
                         description=excluded.description
                     returning id
                     """,
-                    (proposed_source_id, source.id, "OpenStreetMap via Overpass", manifest.notes),
+                    (proposed_source_id, source.id, source_name, manifest.notes),
                 )
                 source_id = cur.fetchone()[0]
                 cur.execute(
                     """
                     insert into meta.dataset_releases (
-                        id, source_id, provenance_kind, upstream_version, retrieved_at,
+                        id, source_id, provenance_kind, upstream_version,
+                        synthetic_key, retrieved_at,
                         source_url, sha256, file_size, spatial_scope, temporal_scope, schema_version
                     ) values (
-                        %s, %s, 'external', %s, %s::timestamptz, %s,
+                        %s, %s, %s, %s, %s, %s::timestamptz, %s,
                         %s, %s, %s, %s, 'graph-snapshot-v0'
                     )
                     on conflict (id) do update set
+                        provenance_kind=excluded.provenance_kind,
                         upstream_version=excluded.upstream_version,
+                        synthetic_key=excluded.synthetic_key,
+                        retrieved_at=excluded.retrieved_at,
                         source_url=excluded.source_url,
                         sha256=excluded.sha256,
                         file_size=excluded.file_size,
@@ -333,8 +345,10 @@ class RoadGraphPostgresStore:
                     (
                         snapshot.network_release_id,
                         source_id,
+                        provenance_kind,
                         source.upstream_version,
-                        source.upstream_version,
+                        synthetic_key,
+                        None if provenance_kind == "synthetic" else source.upstream_version,
                         source.url,
                         source.sha256,
                         source.file_size,
