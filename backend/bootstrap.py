@@ -53,23 +53,23 @@ def seed_synthetic_freight(connection) -> int:
         for code, node in (("origin", 1), ("destination", 6),
                            ("middle", 2), ("impact", 3)):
             cursor.execute("""
-                select road_node_id,source_release_id,status,validated
+                select road_node_id,status,validated
                 from core.zone_connectors
                 where zone_id=%s and network_release_id=1 and graph_version='dev-mini-v1'
             """, (zones[code],))
             saved = cursor.fetchone()
             if saved is not None:
-                if tuple(saved) != (node, release_id, "resolved", True):
+                if tuple(saved) != (node, "resolved", True):
                     raise ValueError(
                         "Published dev-mini connector differs; use a new graph version"
                     )
                 continue
             cursor.execute("""
                 insert into core.zone_connectors
-                    (zone_id,source_release_id,network_release_id,graph_version,road_node_id,
+                    (zone_id,network_release_id,graph_version,road_node_id,
                      method,connector_distance_m,status,validated)
-                values (%s,%s,1,'dev-mini-v1',%s,'manual',0,'resolved',true)
-            """, (zones[code], release_id, node))
+                values (%s,1,'dev-mini-v1',%s,'manual',0,'resolved',true)
+            """, (zones[code], node))
         cursor.execute("select id from core.transport_modes where code='road'")
         mode_id = cursor.fetchone()[0]
         for code, name, origin, destination, tonnage, value in (
