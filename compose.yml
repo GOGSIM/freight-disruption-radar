@@ -23,6 +23,7 @@ services:
       dockerfile: Dockerfile.api
     environment:
       DATABASE_URL: postgresql://freight:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
+      ALEMBIC_DATABASE_URL: postgresql+psycopg://freight:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
     depends_on:
       db:
         condition: service_healthy
