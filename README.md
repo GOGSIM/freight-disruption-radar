@@ -2,7 +2,7 @@
 
 > Система мониторинга сбоев грузовых перевозок: объединяет грузопотоки, дорожный граф и природные угрозы, показывает их на карте и строит маршруты через нативный C++-движок.
 
-`Week 8 synthetic MVP ready` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
+`Week 8 synthetic MVP complete` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
 
 ---
 
