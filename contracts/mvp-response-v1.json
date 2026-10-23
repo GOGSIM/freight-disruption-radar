@@ -1,0 +1,283 @@
+{
+  "$defs": {
+    "ExposureCommodity": {
+      "properties": {
+        "commodity_id": {
+          "pattern": "^[1-9][0-9]*$",
+          "title": "Commodity Id",
+          "type": "string"
+        },
+        "commodity": {
+          "minLength": 1,
+          "title": "Commodity",
+          "type": "string"
+        },
+        "total_flows": {
+          "minimum": 0,
+          "title": "Total Flows",
+          "type": "integer"
+        },
+        "assigned_flows": {
+          "minimum": 0,
+          "title": "Assigned Flows",
+          "type": "integer"
+        },
+        "exposed_flows": {
+          "minimum": 0,
+          "title": "Exposed Flows",
+          "type": "integer"
+        },
+        "total_tonnage": {
+          "minimum": 0,
+          "title": "Total Tonnage",
+          "type": "number"
+        },
+        "exposed_tonnage": {
+          "minimum": 0,
+          "title": "Exposed Tonnage",
+          "type": "number"
+        }
+      },
+      "required": [
+        "commodity_id",
+        "commodity",
+        "total_flows",
+        "assigned_flows",
+        "exposed_flows",
+        "total_tonnage",
+        "exposed_tonnage"
+      ],
+      "title": "ExposureCommodity",
+      "type": "object"
+    },
+    "FreightExposureResponse": {
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "freight_release_id": {
+          "title": "Freight Release Id",
+          "type": "string"
+        },
+        "assignment_version": {
+          "title": "Assignment Version",
+          "type": "string"
+        },
+        "period_start": {
+          "format": "date",
+          "title": "Period Start",
+          "type": "string"
+        },
+        "period_end": {
+          "format": "date",
+          "title": "Period End",
+          "type": "string"
+        },
+        "temporal_overlap": {
+          "title": "Temporal Overlap",
+          "type": "boolean"
+        },
+        "commodities": {
+          "items": {
+            "$ref": "#/$defs/ExposureCommodity"
+          },
+          "title": "Commodities",
+          "type": "array"
+        }
+      },
+      "required": [
+        "run_id",
+        "freight_release_id",
+        "assignment_version",
+        "period_start",
+        "period_end",
+        "temporal_overlap",
+        "commodities"
+      ],
+      "title": "FreightExposureResponse",
+      "type": "object"
+    },
+    "MapLayer": {
+      "properties": {
+        "type": {
+          "default": "FeatureCollection",
+          "title": "Type",
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Features",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "features",
+        "total",
+        "truncated"
+      ],
+      "title": "MapLayer",
+      "type": "object"
+    },
+    "MvpContext": {
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "hazard_id": {
+          "title": "Hazard Id",
+          "type": "string"
+        },
+        "hazard_key": {
+          "title": "Hazard Key",
+          "type": "string"
+        },
+        "hazard_type": {
+          "title": "Hazard Type",
+          "type": "string"
+        },
+        "hazard_source": {
+          "title": "Hazard Source",
+          "type": "string"
+        },
+        "hazard_provenance": {
+          "title": "Hazard Provenance",
+          "type": "string"
+        },
+        "freight_provenance": {
+          "title": "Freight Provenance",
+          "type": "string"
+        },
+        "network_provenance": {
+          "title": "Network Provenance",
+          "type": "string"
+        },
+        "network_release_id": {
+          "title": "Network Release Id",
+          "type": "string"
+        },
+        "graph_version": {
+          "title": "Graph Version",
+          "type": "string"
+        },
+        "impact_version": {
+          "title": "Impact Version",
+          "type": "string"
+        },
+        "computed_at": {
+          "title": "Computed At",
+          "type": "string"
+        },
+        "routing_data_pack": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Routing Data Pack"
+        }
+      },
+      "required": [
+        "run_id",
+        "hazard_id",
+        "hazard_key",
+        "hazard_type",
+        "hazard_source",
+        "hazard_provenance",
+        "freight_provenance",
+        "network_provenance",
+        "network_release_id",
+        "graph_version",
+        "impact_version",
+        "computed_at"
+      ],
+      "title": "MvpContext",
+      "type": "object"
+    },
+    "MvpRoute": {
+      "properties": {
+        "assignment_id": {
+          "title": "Assignment Id",
+          "type": "string"
+        },
+        "origin": {
+          "title": "Origin",
+          "type": "string"
+        },
+        "destination": {
+          "title": "Destination",
+          "type": "string"
+        },
+        "origin_node_id": {
+          "title": "Origin Node Id",
+          "type": "string"
+        },
+        "destination_node_id": {
+          "title": "Destination Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "assignment_id",
+        "origin",
+        "destination",
+        "origin_node_id",
+        "destination_node_id"
+      ],
+      "title": "MvpRoute",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "context": {
+      "$ref": "#/$defs/MvpContext"
+    },
+    "exposure": {
+      "$ref": "#/$defs/FreightExposureResponse"
+    },
+    "layers": {
+      "additionalProperties": {
+        "$ref": "#/$defs/MapLayer"
+      },
+      "title": "Layers",
+      "type": "object"
+    },
+    "routes": {
+      "items": {
+        "$ref": "#/$defs/MvpRoute"
+      },
+      "title": "Routes",
+      "type": "array"
+    },
+    "routes_truncated": {
+      "title": "Routes Truncated",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "context",
+    "exposure",
+    "layers",
+    "routes",
+    "routes_truncated"
+  ],
+  "title": "MvpResponse",
+  "type": "object"
+}

@@ -1,0 +1,1984 @@
+{
+  "audit_version": "w8-1",
+  "scope": "schema inventory, FK index coverage, W7 guards and selected data invariants",
+  "alembic_versions": [
+    "202610220001"
+  ],
+  "ok": true,
+  "findings": [
+    {
+      "code": "foreign_keys_without_full_index",
+      "severity": "warning",
+      "items": [
+        {
+          "table_name": "analytics.hazard_road_impacts",
+          "name": "hazard_road_impacts_run_id_network_release_id_graph_versio_fkey",
+          "definition": "FOREIGN KEY (run_id, network_release_id, graph_version) REFERENCES analytics.impact_runs(id, network_release_id, graph_version) ON DELETE CASCADE"
+        },
+        {
+          "table_name": "analytics.impact_runs",
+          "name": "impact_runs_network_release_id_fkey",
+          "definition": "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id)"
+        },
+        {
+          "table_name": "analytics.od_route_assignments",
+          "name": "od_route_assignments_destination_connector_id_destination__fkey",
+          "definition": "FOREIGN KEY (destination_connector_id, destination_zone_id, network_release_id, graph_version) REFERENCES core.zone_connectors(id, zone_id, network_release_id, graph_version)"
+        },
+        {
+          "table_name": "analytics.od_route_assignments",
+          "name": "od_route_assignments_destination_zone_id_fkey",
+          "definition": "FOREIGN KEY (destination_zone_id) REFERENCES core.freight_zones(id)"
+        },
+        {
+          "table_name": "analytics.od_route_assignments",
+          "name": "od_route_assignments_network_release_id_fkey",
+          "definition": "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id)"
+        },
+        {
+          "table_name": "analytics.od_route_assignments",
+          "name": "od_route_assignments_origin_connector_id_origin_zone_id_ne_fkey",
+          "definition": "FOREIGN KEY (origin_connector_id, origin_zone_id, network_release_id, graph_version) REFERENCES core.zone_connectors(id, zone_id, network_release_id, graph_version)"
+        },
+        {
+          "table_name": "analytics.od_route_edges",
+          "name": "od_route_edges_assignment_id_network_release_id_graph_vers_fkey",
+          "definition": "FOREIGN KEY (assignment_id, network_release_id, graph_version) REFERENCES analytics.od_route_assignments(id, network_release_id, graph_version) ON DELETE CASCADE"
+        },
+        {
+          "table_name": "core.road_edges",
+          "name": "fk_road_edges_from",
+          "definition": "FOREIGN KEY (from_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+        },
+        {
+          "table_name": "core.road_edges",
+          "name": "fk_road_edges_to",
+          "definition": "FOREIGN KEY (to_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+        },
+        {
+          "table_name": "core.zone_connectors",
+          "name": "fk_zone_connectors_node",
+          "definition": "FOREIGN KEY (road_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+        }
+      ]
+    }
+  ],
+  "inventory": {
+    "tables": [
+      "analytics.hazard_road_impacts",
+      "analytics.impact_runs",
+      "analytics.od_route_assignments",
+      "analytics.od_route_edges",
+      "analytics.route_graph_snapshots",
+      "core.commodities",
+      "core.commodity_mappings",
+      "core.countries",
+      "core.freight_flows",
+      "core.freight_zones",
+      "core.hazard_events",
+      "core.hazard_geometries",
+      "core.hazard_types",
+      "core.regions",
+      "core.road_edges",
+      "core.road_nodes",
+      "core.transport_modes",
+      "core.zone_connectors",
+      "meta.data_sources",
+      "meta.dataset_releases"
+    ],
+    "constraints": [
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_distance_m_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((distance_m >= (0)::double precision) AND (distance_m < 'Infinity'::double precision)))"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_distance_m_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL distance_m"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_edge_id_network_release_id_graph_versi_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (edge_id, network_release_id, graph_version) REFERENCES core.road_edges(id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_edge_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL edge_id"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_full_edge_length_m_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((full_edge_length_m > (0)::double precision) AND (full_edge_length_m < 'Infinity'::double precision)))"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_full_edge_length_m_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL full_edge_length_m"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_graph_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL graph_version"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_network_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL network_release_id"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (run_id, edge_id)"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_run_id_network_release_id_graph_versio_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (run_id, network_release_id, graph_version) REFERENCES analytics.impact_runs(id, network_release_id, graph_version) ON DELETE CASCADE"
+      },
+      {
+        "table_name": "analytics.hazard_road_impacts",
+        "name": "hazard_road_impacts_run_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL run_id"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_buffer_m_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((buffer_m >= (0)::double precision) AND (buffer_m < 'Infinity'::double precision)))"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_buffer_m_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL buffer_m"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((method <> 'intersects'::text) OR (buffer_m = (0)::double precision)))"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_computed_at_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL computed_at"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_graph_version_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(graph_version) <> ''::text))"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_graph_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL graph_version"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_hazard_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (hazard_id) REFERENCES core.hazard_events(id)"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_hazard_id_network_release_id_graph_version_impa_key",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (hazard_id, network_release_id, graph_version, impact_version)"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_hazard_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL hazard_id"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_id_network_release_id_graph_version_key",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_impact_version_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(impact_version) <> ''::text))"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_impact_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL impact_version"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_method_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((method = ANY (ARRAY['intersects'::text, 'dwithin'::text])))"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_method_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL method"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_network_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id)"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_network_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL network_release_id"
+      },
+      {
+        "table_name": "analytics.impact_runs",
+        "name": "impact_runs_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_assignment_valid",
+        "kind": "t",
+        "validated": true,
+        "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_assignment_version_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((assignment_version ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_assignment_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL assignment_version"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((((status = 'ok'::text) AND (distance_m IS NOT NULL) AND (distance_m >= (0)::double precision) AND (distance_m < 'Infinity'::double precision)) OR ((status <> 'ok'::text) AND (distance_m IS NULL))))"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_computed_at_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL computed_at"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_destination_connector_id_destination__fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (destination_connector_id, destination_zone_id, network_release_id, graph_version) REFERENCES core.zone_connectors(id, zone_id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_destination_connector_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL destination_connector_id"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_destination_zone_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (destination_zone_id) REFERENCES core.freight_zones(id)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_destination_zone_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL destination_zone_id"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_graph_version_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_graph_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL graph_version"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_id_network_release_id_graph_version_key",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_network_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_network_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL network_release_id"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_origin_connector_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL origin_connector_id"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_origin_connector_id_origin_zone_id_ne_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (origin_connector_id, origin_zone_id, network_release_id, graph_version) REFERENCES core.zone_connectors(id, zone_id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_origin_zone_id_destination_zone_id_net_key",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (origin_zone_id, destination_zone_id, network_release_id, graph_version, assignment_version)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_origin_zone_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (origin_zone_id) REFERENCES core.freight_zones(id)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_origin_zone_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL origin_zone_id"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_status_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((status = ANY (ARRAY['ok'::text, 'unreachable'::text, 'unresolved'::text])))"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_route_assignments_status_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL status"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_edges_valid",
+        "kind": "t",
+        "validated": true,
+        "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_assignment_id_network_release_id_graph_vers_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (assignment_id, network_release_id, graph_version) REFERENCES analytics.od_route_assignments(id, network_release_id, graph_version) ON DELETE CASCADE"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_assignment_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL assignment_id"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_edge_id_network_release_id_graph_version_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (edge_id, network_release_id, graph_version) REFERENCES core.road_edges(id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_edge_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL edge_id"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_graph_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL graph_version"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_network_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL network_release_id"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (assignment_id, sequence_no)"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_sequence_no_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((sequence_no >= 0))"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_sequence_no_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL sequence_no"
+      },
+      {
+        "table_name": "analytics.route_graph_snapshots",
+        "name": "route_graph_snapshots_graph_version_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "analytics.route_graph_snapshots",
+        "name": "route_graph_snapshots_graph_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL graph_version"
+      },
+      {
+        "table_name": "analytics.route_graph_snapshots",
+        "name": "route_graph_snapshots_network_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id)"
+      },
+      {
+        "table_name": "analytics.route_graph_snapshots",
+        "name": "route_graph_snapshots_network_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL network_release_id"
+      },
+      {
+        "table_name": "analytics.route_graph_snapshots",
+        "name": "route_graph_snapshots_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (network_release_id, graph_version)"
+      },
+      {
+        "table_name": "analytics.route_graph_snapshots",
+        "name": "route_graph_snapshots_sealed_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL sealed"
+      },
+      {
+        "table_name": "core.commodities",
+        "name": "ck_commodities_code_lower",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((code = lower(code)))"
+      },
+      {
+        "table_name": "core.commodities",
+        "name": "ck_commodities_code_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(code) <> ''::text))"
+      },
+      {
+        "table_name": "core.commodities",
+        "name": "ck_commodities_name_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(name) <> ''::text))"
+      },
+      {
+        "table_name": "core.commodities",
+        "name": "commodities_code_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL code"
+      },
+      {
+        "table_name": "core.commodities",
+        "name": "commodities_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.commodities",
+        "name": "commodities_name_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL name"
+      },
+      {
+        "table_name": "core.commodities",
+        "name": "pk_commodities",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.commodities",
+        "name": "uq_commodities_code",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (code)"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "ck_commodity_mappings_text",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((coding_scheme ~ '[^[:space:]]'::text) AND (source_code ~ '[^[:space:]]'::text)))"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "commodity_mappings_coding_scheme_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL coding_scheme"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "commodity_mappings_commodity_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (commodity_id) REFERENCES core.commodities(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "commodity_mappings_commodity_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL commodity_id"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "commodity_mappings_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "commodity_mappings_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "commodity_mappings_source_code_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_code"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "commodity_mappings_source_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "commodity_mappings_source_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_release_id"
+      },
+      {
+        "table_name": "core.commodity_mappings",
+        "name": "uq_commodity_mappings_release_scheme_code",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (source_release_id, coding_scheme, source_code)"
+      },
+      {
+        "table_name": "core.countries",
+        "name": "ck_countries_code_iso2",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((code ~ '^[A-Z]{2}$'::text))"
+      },
+      {
+        "table_name": "core.countries",
+        "name": "ck_countries_name_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(name) <> ''::text))"
+      },
+      {
+        "table_name": "core.countries",
+        "name": "countries_code_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL code"
+      },
+      {
+        "table_name": "core.countries",
+        "name": "countries_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.countries",
+        "name": "countries_name_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL name"
+      },
+      {
+        "table_name": "core.countries",
+        "name": "pk_countries",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.countries",
+        "name": "uq_countries_code",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (code)"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "ck_freight_flows_period",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((isfinite(period_start) AND isfinite(period_end) AND (period_end > period_start)))"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "ck_freight_flows_record",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((source_record_id ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "ck_freight_flows_tonnage",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((tonnage >= (0)::numeric) AND (tonnage < 'Infinity'::numeric)))"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "ck_freight_flows_value",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((monetary_value >= (0)::numeric) AND (monetary_value < 'Infinity'::numeric)))"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "ck_freight_flows_value_metadata",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((((monetary_value IS NULL) AND (currency_code IS NULL) AND (price_basis IS NULL)) OR ((monetary_value IS NOT NULL) AND (currency_code IS NOT NULL) AND (price_basis IS NOT NULL) AND (currency_code ~ '^[A-Z]{3}$'::text) AND (price_basis ~ '[^[:space:]]'::text))))"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_commodity_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (commodity_id) REFERENCES core.commodities(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_commodity_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL commodity_id"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_destination_zone_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (destination_zone_id) REFERENCES core.freight_zones(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_destination_zone_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL destination_zone_id"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_origin_zone_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (origin_zone_id) REFERENCES core.freight_zones(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_origin_zone_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL origin_zone_id"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_period_end_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL period_end"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_period_start_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL period_start"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_source_record_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_record_id"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_source_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_source_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_release_id"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_tonnage_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL tonnage"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_transport_mode_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (transport_mode_id) REFERENCES core.transport_modes(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "freight_flows_transport_mode_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL transport_mode_id"
+      },
+      {
+        "table_name": "core.freight_flows",
+        "name": "uq_freight_flows_release_record",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (source_release_id, source_record_id)"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "ck_freight_zones_geom",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((NOT st_isempty(geom)) AND st_isvalid(geom)))"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "ck_freight_zones_text",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((source_record_id ~ '[^[:space:]]'::text) AND (name ~ '[^[:space:]]'::text)))"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "freight_zones_geom_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL geom"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "freight_zones_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "freight_zones_name_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL name"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "freight_zones_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "freight_zones_source_record_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_record_id"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "freight_zones_source_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "freight_zones_source_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_release_id"
+      },
+      {
+        "table_name": "core.freight_zones",
+        "name": "uq_freight_zones_release_record",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (source_release_id, source_record_id)"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "ck_hazard_events_period",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((isfinite(start_at) AND ((end_at IS NULL) OR (isfinite(end_at) AND (end_at >= start_at)))))"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "ck_hazard_events_record",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((source_record_id ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "ck_hazard_events_severity",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((severity >= (0)::double precision) AND (severity <= (1)::double precision)))"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "fk_hazard_events_release",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "fk_hazard_events_type",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (hazard_type_id) REFERENCES core.hazard_types(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "hazard_events_hazard_type_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL hazard_type_id"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "hazard_events_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "hazard_events_source_record_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_record_id"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "hazard_events_source_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_release_id"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "hazard_events_start_at_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL start_at"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "pk_hazard_events",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.hazard_events",
+        "name": "uq_hazard_events_source",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (source_release_id, source_record_id)"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "ck_hazard_geometries_buffer",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((geometry_method <> 'buffer'::text) OR\nCASE\n    WHEN (jsonb_typeof((geometry_parameters -> 'radius_m'::text)) = 'number'::text) THEN ((((geometry_parameters ->> 'radius_m'::text))::numeric > (0)::numeric) AND (geometrytype(geom) = 'MULTIPOLYGON'::text))\n    ELSE false\nEND))"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "ck_hazard_geometries_confidence",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((confidence >= (0)::double precision) AND (confidence <= (1)::double precision)))"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "ck_hazard_geometries_geom",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((geometrytype(geom) = ANY (ARRAY['POINT'::text, 'MULTIPOINT'::text, 'LINESTRING'::text, 'POLYGON'::text, 'MULTIPOLYGON'::text])) AND (st_ndims(geom) = 2) AND (NOT st_isempty(geom)) AND st_isvalid(geom) AND (st_xmin(box3d(geom)) >= ('-180'::integer)::double precision) AND (st_xmax(box3d(geom)) <= (180)::double precision) AND (st_ymin(box3d(geom)) >= ('-90'::integer)::double precision) AND (st_ymax(box3d(geom)) <= (90)::double precision)))"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "ck_hazard_geometries_key",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((geometry_key ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "ck_hazard_geometries_method",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((geometry_method = ANY (ARRAY['source'::text, 'fixture'::text, 'buffer'::text, 'bbox'::text, 'source-geojson'::text, 'designated-area-centroid'::text, 'designated-area-centroids'::text])))"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "ck_hazard_geometries_parameters",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((jsonb_typeof(geometry_parameters) = 'object'::text))"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "fk_hazard_geometries_event",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (hazard_id) REFERENCES core.hazard_events(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "fk_hazard_geometries_release",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "hazard_geometries_confidence_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL confidence"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "hazard_geometries_geom_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL geom"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "hazard_geometries_geometry_key_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL geometry_key"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "hazard_geometries_geometry_method_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL geometry_method"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "hazard_geometries_geometry_parameters_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL geometry_parameters"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "hazard_geometries_hazard_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL hazard_id"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "hazard_geometries_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "hazard_geometries_source_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_release_id"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "pk_hazard_geometries",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.hazard_geometries",
+        "name": "uq_hazard_geometries_key",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (hazard_id, geometry_key)"
+      },
+      {
+        "table_name": "core.hazard_types",
+        "name": "ck_hazard_types_code",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((code ~ '^[a-z][a-z0-9_]*$'::text))"
+      },
+      {
+        "table_name": "core.hazard_types",
+        "name": "ck_hazard_types_name",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((name ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.hazard_types",
+        "name": "hazard_types_code_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL code"
+      },
+      {
+        "table_name": "core.hazard_types",
+        "name": "hazard_types_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.hazard_types",
+        "name": "hazard_types_name_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL name"
+      },
+      {
+        "table_name": "core.hazard_types",
+        "name": "pk_hazard_types",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.hazard_types",
+        "name": "uq_hazard_types_code",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (code)"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "ck_regions_code_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(code) <> ''::text))"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "ck_regions_coding_scheme_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(coding_scheme) <> ''::text))"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "ck_regions_name_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(name) <> ''::text))"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "fk_regions_country_id_countries",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (country_id) REFERENCES core.countries(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "pk_regions",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "regions_code_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL code"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "regions_coding_scheme_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL coding_scheme"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "regions_country_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL country_id"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "regions_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "regions_name_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL name"
+      },
+      {
+        "table_name": "core.regions",
+        "name": "uq_regions_country_scheme_code",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (country_id, coding_scheme, code)"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "ck_road_edges_geom",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((NOT st_isempty(geom)) AND st_isvalid(geom) AND (st_xmin(box3d(geom)) >= ('-180'::integer)::double precision) AND (st_xmax(box3d(geom)) <= (180)::double precision) AND (st_ymin(box3d(geom)) >= ('-90'::integer)::double precision) AND (st_ymax(box3d(geom)) <= (90)::double precision)))"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "ck_road_edges_length",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((length_m > (0)::double precision) AND (length_m < 'Infinity'::double precision)))"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "fk_road_edges_from",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (from_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "fk_road_edges_to",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (to_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "pk_road_edges",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_from_node_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL from_node_id"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_geom_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL geom"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_graph_version_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_graph_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL graph_version"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_length_m_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL length_m"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_network_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_network_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL network_release_id"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_road_class_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((road_class ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_road_class_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL road_class"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_source_record_id_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((source_record_id ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_source_record_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_record_id"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "road_edges_to_node_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL to_node_id"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "uq_road_edges_source",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (network_release_id, graph_version, source_record_id)"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "ck_road_nodes_geom",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((NOT st_isempty(geom)) AND st_isvalid(geom) AND ((st_x(geom) >= ('-180'::integer)::double precision) AND (st_x(geom) <= (180)::double precision)) AND ((st_y(geom) >= ('-90'::integer)::double precision) AND (st_y(geom) <= (90)::double precision))))"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "pk_road_nodes",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "road_nodes_geom_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL geom"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "road_nodes_graph_version_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "road_nodes_graph_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL graph_version"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "road_nodes_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "road_nodes_network_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "road_nodes_network_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL network_release_id"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "road_nodes_source_record_id_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((source_record_id ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "road_nodes_source_record_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_record_id"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "uq_road_nodes_source",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (network_release_id, graph_version, source_record_id)"
+      },
+      {
+        "table_name": "core.transport_modes",
+        "name": "ck_transport_modes_code_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(code) <> ''::text))"
+      },
+      {
+        "table_name": "core.transport_modes",
+        "name": "ck_transport_modes_name_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(name) <> ''::text))"
+      },
+      {
+        "table_name": "core.transport_modes",
+        "name": "pk_transport_modes",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.transport_modes",
+        "name": "transport_modes_code_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL code"
+      },
+      {
+        "table_name": "core.transport_modes",
+        "name": "transport_modes_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.transport_modes",
+        "name": "transport_modes_name_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL name"
+      },
+      {
+        "table_name": "core.transport_modes",
+        "name": "uq_transport_modes_code",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (code)"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "ck_zone_connectors_state",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((((status = 'resolved'::text) AND (road_node_id IS NOT NULL) AND (connector_distance_m IS NOT NULL) AND (connector_distance_m >= (0)::double precision) AND (connector_distance_m < 'Infinity'::double precision)) OR ((status = 'unresolved'::text) AND (road_node_id IS NULL) AND (connector_distance_m IS NULL) AND (NOT validated) AND (reason IS NOT NULL) AND (reason ~ '[^[:space:]]'::text))))"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "fk_zone_connectors_node",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (road_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "uq_zone_connectors_assignment",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (id, zone_id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "uq_zone_connectors_zone_graph",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (zone_id, network_release_id, graph_version)"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_graph_version_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_graph_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL graph_version"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_method_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((method = ANY (ARRAY['point_on_surface_nearest'::text, 'manual'::text])))"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_method_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL method"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_network_release_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_network_release_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL network_release_id"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_pkey",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_status_check",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((status = ANY (ARRAY['resolved'::text, 'unresolved'::text])))"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_status_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL status"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_validated_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL validated"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_zone_id_fkey",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (zone_id) REFERENCES core.freight_zones(id) ON DELETE CASCADE"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "zone_connectors_zone_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL zone_id"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "ck_data_sources_code_lower",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((code = lower(code)))"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "ck_data_sources_code_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(code) <> ''::text))"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "ck_data_sources_name_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(name) <> ''::text))"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "data_sources_code_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL code"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "data_sources_created_at_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL created_at"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "data_sources_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "data_sources_name_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL name"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "pk_data_sources",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "meta.data_sources",
+        "name": "uq_data_sources_code",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (code)"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_artifact_pair",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((((sha256 IS NULL) AND (file_size IS NULL)) OR ((sha256 IS NOT NULL) AND (file_size IS NOT NULL))))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_external_provenance",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((provenance_kind <> 'external'::text) OR ((synthetic_key IS NULL) AND (retrieved_at IS NOT NULL) AND (source_url IS NOT NULL) AND (btrim(source_url) <> ''::text) AND (sha256 IS NOT NULL) AND (file_size IS NOT NULL))))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_file_size",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((file_size IS NULL) OR (file_size >= 0)))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_kind",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((provenance_kind = ANY (ARRAY['external'::text, 'synthetic'::text])))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_schema_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(schema_version) <> ''::text))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_sha256",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((sha256 IS NULL) OR (sha256 ~ '^[0-9a-f]{64}$'::text)))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_spatial_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(spatial_scope) <> ''::text))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_synthetic_key",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK (((provenance_kind <> 'synthetic'::text) OR ((synthetic_key IS NOT NULL) AND (btrim(synthetic_key) <> ''::text))))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_temporal_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(temporal_scope) <> ''::text))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "ck_dataset_releases_upstream_nonblank",
+        "kind": "c",
+        "validated": true,
+        "definition": "CHECK ((btrim(upstream_version) <> ''::text))"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "dataset_releases_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL id"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "dataset_releases_provenance_kind_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL provenance_kind"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "dataset_releases_schema_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL schema_version"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "dataset_releases_source_id_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL source_id"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "dataset_releases_spatial_scope_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL spatial_scope"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "dataset_releases_temporal_scope_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL temporal_scope"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "dataset_releases_upstream_version_not_null",
+        "kind": "n",
+        "validated": true,
+        "definition": "NOT NULL upstream_version"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "fk_dataset_releases_source_id_data_sources",
+        "kind": "f",
+        "validated": true,
+        "definition": "FOREIGN KEY (source_id) REFERENCES meta.data_sources(id) ON DELETE RESTRICT"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "pk_dataset_releases",
+        "kind": "p",
+        "validated": true,
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "table_name": "meta.dataset_releases",
+        "name": "uq_dataset_releases_identity",
+        "kind": "u",
+        "validated": true,
+        "definition": "UNIQUE (source_id, provenance_kind, upstream_version, synthetic_key)"
+      }
+    ],
+    "triggers": [
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_assignment_immutable",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "guard_assignment"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_assignment_valid",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "check_od_route"
+      },
+      {
+        "table_name": "analytics.od_route_assignments",
+        "name": "od_no_truncate",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "reject_route_truncate"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_edges_valid",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "check_od_route"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_no_truncate",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "reject_route_truncate"
+      },
+      {
+        "table_name": "analytics.od_route_edges",
+        "name": "od_route_edges_immutable",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "guard_assignment_edges"
+      },
+      {
+        "table_name": "analytics.route_graph_snapshots",
+        "name": "od_no_truncate",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "reject_route_truncate"
+      },
+      {
+        "table_name": "analytics.route_graph_snapshots",
+        "name": "snapshot_registry_immutable",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "guard_snapshot_registry"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "od_edge_immutable",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "guard_graph_snapshot"
+      },
+      {
+        "table_name": "core.road_edges",
+        "name": "od_no_truncate",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "reject_route_truncate"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "od_no_truncate",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "reject_route_truncate"
+      },
+      {
+        "table_name": "core.road_nodes",
+        "name": "od_node_immutable",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "guard_graph_snapshot"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "od_connector_immutable",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "guard_graph_snapshot"
+      },
+      {
+        "table_name": "core.zone_connectors",
+        "name": "od_no_truncate",
+        "enabled": "O",
+        "function_schema": "analytics",
+        "function_name": "reject_route_truncate"
+      }
+    ]
+  }
+}

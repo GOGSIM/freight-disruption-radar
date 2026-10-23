@@ -44,6 +44,7 @@ class ContractSchemaTests(unittest.TestCase):
             "risk-predict-request.json": RiskPredictRequest,
             "risk-predict-response.json": RiskPredictResponse,
             "route-comparison.json": RouteComparisonResponse,
+            "route-request.json": RouteCompareRequest,
         }
 
         for filename, contract in cases.items():
@@ -53,6 +54,15 @@ class ContractSchemaTests(unittest.TestCase):
                     contract.validate_python(payload)
                 else:
                     contract.model_validate(payload)
+
+    def test_default_frontend_request_keeps_risk_context_after_rest_validation(self) -> None:
+        payload = self.load("route-request.json")
+        request = RouteCompareRequest.model_validate(payload)
+        self.assertIsNotNone(request.risk_context)
+        self.assertEqual(request.risk_context.risk_lambda, 2)
+        self.assertEqual(request.risk_context.hazard_id, payload["risk_context"]["hazard_id"])
+        self.assertEqual(request.risk_context.impact_version, payload["risk_context"]["impact_version"])
+        self.assertNotIn("risk_lambda", payload)
 
     def test_hazard_severity_accepts_explicit_unknown_and_valid_numbers(self) -> None:
         for model, payload in (

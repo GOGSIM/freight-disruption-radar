@@ -273,6 +273,15 @@ jobs:
           cmake -S cpp-router -B build/w7-native -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
           cmake --build build/w7-native --parallel 2
           python -m pytest backend/tests/test_od_assignment_db.py backend/tests/test_route_immutability_db.py -q
+      - name: Check Week 8 integrity and MVP analytics
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated
+        run: |
+          python -m pytest backend/tests/test_db_integrity_audit.py backend/tests/test_week8_migration_db.py backend/tests/test_mvp_db.py backend/tests/test_impacts_db.py -q
+          python scripts/audit_db_integrity.py /tmp/week-8-audit.json
+          alembic downgrade 202610220001
+          alembic upgrade head
+          python -m pytest backend/tests/test_route_immutability_db.py backend/tests/test_mvp_db.py -q
       - name: Check downgrade and repeat upgrade
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight

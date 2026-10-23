@@ -776,6 +776,8 @@ hazard exposure shows freight/commodity impact
 <details>
 <summary><strong>Week 8 — MVP freeze</strong></summary>
 
+Часть участника №1: [реализация, проверки и запуск](docs/planning/week-8-delivery.md).
+
 **Ориентир:** 14ч / 14ч / 14ч.
 
 ### №1

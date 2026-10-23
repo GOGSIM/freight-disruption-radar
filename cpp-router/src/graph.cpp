@@ -91,6 +91,10 @@ bool Graph::contains_node(NodeId id) const {
     return nodes_.contains(id);
 }
 
+bool Graph::contains_edge(EdgeId id) const {
+    return edge_ids_.contains(id);
+}
+
 const Node& Graph::node(NodeId id) const {
     return nodes_.at(id);
 }

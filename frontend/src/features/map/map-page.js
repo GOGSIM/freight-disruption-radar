@@ -4,20 +4,26 @@ import { installHazardLayers, hazardLayers, makeHazardLoaders, createHazardContr
 
 const status = document.querySelector("#map-status");
 const controls = [...document.querySelectorAll("button, input")];
-function report({ state, message, graphVersion }) {
+function report({ state, message, graphVersion, riskVersion }) {
   status.dataset.state = state;
   status.textContent = message;
   document.querySelector("#map").setAttribute("aria-busy", String(state === "loading"));
   document.querySelector("#graph-version").textContent = graphVersion ?? "—";
+  document.querySelector("#risk-version").textContent = riskVersion ?? "—";
 }
 try {
   const maplibregl = await import("./maplibre-gl.mjs");
   const response = await fetch("./map-config.json");
   if (!response.ok) throw new Error("Map configuration unavailable");
   const config = await response.json();
+  const routeContext = config.mode === "api" ? config.request?.risk_context : config.routeContext;
+  document.querySelector("#route-hazard-id").textContent = routeContext?.hazard_id ?? "Unavailable";
+  document.querySelector("#route-impact-version").textContent = routeContext?.impact_version ?? "Unavailable";
   document.querySelector("#data-mode").textContent = config.mode === "preview"
     ? "Synthetic dev-mini preview · not a real OSM route"
-    : "Configured API · source quality depends on the selected dataset";
+    : config.request?.data_pack === "dev-mini"
+      ? "API · synthetic dev-mini graph and risk features"
+      : `API · data pack ${config.request?.data_pack}`;
   const loaders = makeLoaders(config);
   const map = new maplibregl.Map({
     container: "map", center: [-95.37, 29.76], zoom: 12,
@@ -37,8 +43,10 @@ try {
     controls.forEach((control) => { control.disabled = false; });
     document.querySelector("#roads-toggle").addEventListener("change", (event) =>
       setLayerVisible(map, "roads", event.target.checked));
-    document.querySelector("#route-toggle").addEventListener("change", (event) =>
-      setLayerVisible(map, "route", event.target.checked));
+    document.querySelector("#shortest-route-toggle").addEventListener("change", (event) =>
+      setLayerVisible(map, "shortest", event.target.checked));
+    document.querySelector("#safest-route-toggle").addEventListener("change", (event) =>
+      setLayerVisible(map, "safest", event.target.checked));
     for (const name of ["hazards", "freight"]) document.querySelector(`#${name}-toggle`).addEventListener("change", (event) => {
       setOverlayVisible(map, name, event.target.checked);
       if (name === "hazards" && !event.target.checked) hazards.select("");

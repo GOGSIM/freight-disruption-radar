@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import * as roads from "../src/features/map/road-map.js";
+import * as hazards from "../src/features/hazards/hazard-map.js";
+
+for (const mode of ["preview", "api"]) test(`map entrypoint preserves overlays and fixed route context in ${mode}`, async () => {
+  const html = await readFile(new URL("../src/features/map/map.html", import.meta.url), "utf8");
+  class Element {
+    children = []; dataset = {}; handlers = {}; textContent = ""; value = "";
+    addEventListener(name, handler) { this.handlers[name] = handler; }
+    setAttribute() {}
+    replaceChildren() { this.children = []; this.value = ""; }
+    append(...children) { this.children.push(...children); }
+  }
+  const elements = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map((m) => [m[1], new Element()]));
+  const document = {
+    querySelector: (selector) => elements[selector.slice(1)],
+    querySelectorAll: () => Object.values(elements),
+    createElement: () => new Element(),
+  };
+  let map;
+  class MapStub {
+    sources = {}; layers = {}; handlers = {}; bounds = [];
+    constructor() { map = this; }
+    addControl() {}
+    on(name, handler) { this.handlers[name] = handler; }
+    addSource(id, source) { this.sources[id] = { ...source, setData(data) { this.data = data; } }; }
+    getSource(id) { return this.sources[id]; }
+    addLayer(layer) { this.layers[layer.id] = layer; }
+    setLayoutProperty(id, key, value) { (this.layers[id].layout ??= {})[key] = value; }
+    fitBounds(bounds) { this.bounds.push(bounds); }
+    queryRenderedFeatures() { return []; }
+    remove() {}
+  }
+  const context = { hazard_id: mode === "preview" ? "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD" : "api-hazard",
+    impact_version: mode === "preview" ? "intersects-v1" : "api-impact-v2" };
+  const fixtures = { "./map-config.json": { mode, routeContext: context,
+    request: { risk_context: context }, roadsUrl: "./roads-preview.json",
+    routeUrl: "./route-comparison.json", hazardsUrl: "./hazards-preview.json",
+    hazardDetailUrl: "./hazard-detail-preview.json?id={id}" } };
+  for (const name of ["roads-preview.json", "route-comparison.json", "hazards-preview.json",
+    "hazard-detail-preview.json", "freight-flows-preview.json"]) {
+    fixtures[`./${name}`] = JSON.parse(await readFile(new URL(
+      `../../contracts/examples/${name}`, import.meta.url), "utf8"));
+  }
+  fixtures["./freight-zones.geojson"] = JSON.parse(await readFile(new URL(
+    "../../data/sample/dev-mini/freight_zones.geojson", import.meta.url), "utf8"));
+  fixtures["./hazards-preview.json"].push({ ...fixtures["./hazards-preview.json"][0], id: "other-event" });
+  const source = (await readFile(new URL("../src/features/map/map-page.js", import.meta.url), "utf8"))
+    .replace(/^import[\s\S]*?from "\.\/road-map\.js";\r?\n/, "")
+    .replace(/^import[\s\S]*?from "\.\/hazard-map\.js";\r?\n/, "")
+    .replace('await import("./maplibre-gl.mjs")', "mapLibrary");
+  const fetchFixture = async (url) => {
+    assert.ok(Object.hasOwn(fixtures, url), `unexpected request: ${url}`);
+    return { ok: true, json: async () => structuredClone(fixtures[url]) };
+  };
+  await vm.runInNewContext(`(async () => { ${source} })()`, {
+    ...roads, ...hazards, document, window: { addEventListener() {} },
+    mapLibrary: { Map: MapStub, NavigationControl: class {}, ScaleControl: class {} },
+    fetch: fetchFixture,
+    makeLoaders: (config) => roads.makeLoaders(config, fetchFixture),
+    makeHazardLoaders: (config) => hazards.makeHazardLoaders(config, fetchFixture),
+  });
+  map.handlers.load();
+  await new Promise(setImmediate);
+  assert.equal(elements["map-status"].dataset.state, "ready", elements["map-status"].textContent);
+  for (const sourceId of ["roads", "route", "hazards", ...(mode === "preview" ? ["freight"] : [])]) {
+    assert.ok(map.sources[sourceId].data.features.length > 0, sourceId);
+  }
+  assert.equal(map.sources.route.data.features.length, 2);
+  assert.equal(elements["route-hazard-id"].textContent, context.hazard_id);
+  assert.equal(elements["route-impact-version"].textContent, context.impact_version);
+  const routeData = map.sources.route.data;
+  elements["hazard-select"].handlers.change({ target: { value: fixtures["./hazards-preview.json"][1].id } });
+  await new Promise(setImmediate);
+  assert.equal(map.sources.route.data, routeData);
+  assert.equal(elements["route-hazard-id"].textContent, context.hazard_id);
+  assert.equal(elements["route-impact-version"].textContent, context.impact_version);
+  assert.match(html, /Selecting a hazard changes event details only/);
+  assert.deepEqual(map.bounds.at(-1), roads.collectionBounds({ features: Object.values(map.sources)
+    .flatMap((source) => source.data.features) }));
+  elements["safest-route-toggle"].handlers.change({ target: { checked: false } });
+  assert.equal(map.layers["safest-route"].layout.visibility, "none");
+  assert.notEqual(map.layers["shortest-route"].layout.visibility, "none");
+  elements["hazards-toggle"].handlers.change({ target: { checked: false } });
+  assert.equal(map.layers["hazard-point"].layout.visibility, "none");
+  elements["freight-toggle"].handlers.change({ target: { checked: false } });
+  assert.equal(map.layers.freight.layout.visibility, "none");
+  assert.notEqual(map.layers["shortest-route"].layout.visibility, "none");
+});
