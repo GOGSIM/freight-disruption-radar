@@ -2,7 +2,7 @@
 
 > Система мониторинга сбоев грузовых перевозок: объединяет грузопотоки, дорожный граф и природные угрозы, показывает их на карте и строит маршруты через нативный C++-движок.
 
-`Weeks 6–7 in progress` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
+`Week 8 synthetic MVP ready` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
 
 ---
 
@@ -26,20 +26,22 @@
 
 ## Текущее состояние
 
-В `main` интегрированы результаты Weeks 0–5. В feature-ветке участника №3 добавлен автономный
-Python/ML-срез Weeks 6–7; он не дублирует ожидаемые DB-схемы и C++-реализацию других участников.
+Проект доведён до воспроизводимого synthetic `dev-mini` MVP Week 8: чистый Compose-старт
+поднимает PostGIS, идемпотентный bootstrap, API с DB-backed inference, нативный routing и
+статический frontend. Публичный контракт зафиксирован как OpenAPI `1.0.0`.
 
 | Область | Реализовано сейчас |
 |---|---|
-| Database | Alembic-миграции `202609250001` и `202610120001`, схемы `meta` и `core`, PostGIS-таблицы дорожного графа |
-| ETL | Provider pipeline для FAF, road graph и NOAA/FEMA/GDACS; валидация manifest и provenance |
-| Routing | Ориентированный граф, GraphLoader, Dijkstra, pybind11-модуль, поиск ближайшего узла |
-| Backend | FastAPI, Pydantic-контракты, health/readiness, freight, hazards, roads, routing и risk endpoints |
-| Frontend | Dashboard, freight analytics и интерактивная MapLibre-карта; режимы API и preview |
-| Data | Детерминированный `dev-mini` и реальный OSM snapshot центра Хьюстона |
-| ML | Типизированные v0/v1 features, leakage audit, temporal split, Logistic/RF/XGBoost, trusted artifacts и batch inference |
+| Database | Alembic до `202610150001`, PostGIS road/hazard/impact tables и существующий demo seed без новой Week 8 схемы |
+| ETL | Provider pipeline для FAF, road graph и NOAA/FEMA/GDACS; идемпотентный bootstrap загружает `dev-mini` roads/hazard и обновляет impacts |
+| Routing | Native `shortest_path_with_risk` и `risk_aware_path`; shortest/safest сравнение получает модельный overlay через pybind11 |
+| Backend | FastAPI/OpenAPI `1.0.0`, единый error envelope и request ID, расширенная readiness и DB-backed risk features для `dev-mini` |
+| Frontend | Dashboard, freight analytics и объединённая MapLibre-карта доступны из статического Compose-сервиса после API healthcheck |
+| Data | Детерминированный `dev-mini` остаётся Week 8 acceptance pack; реальный OSM snapshot центра Хьюстона сохранён отдельно |
+| ML | Trusted synthetic artifact собирается в API image; PostGIS features проходят inference и передаются в нативный safest route |
 
-> Важно: ML overlay-контракт готов, но `safest` остаётся недоступен до совместимого pybind-контракта участника №2.
+> Важно: это воспроизводимый synthetic MVP. Acceptance на реальных NOAA/FEMA/GDACS + FAF
+> данных и общий real-data DoD проекта пока не заявлены.
 
 ## Что умеет проект
 
