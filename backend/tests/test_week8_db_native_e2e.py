@@ -2,13 +2,21 @@ from __future__ import annotations
 
 import importlib.util
 import os
+from dataclasses import replace
 
 import pytest
 
 from backend.app.routing import RouterRegistry, compare_shortest_route
 from backend.app.schemas import RouteCompareRequest
 from backend.app.settings import psycopg_database_url
-from etl.providers.road_graph import RoadGraphProvider
+from etl.manifest import load_manifest
+from etl.providers.road_graph import (
+    RoadEdgeRecord,
+    RoadGraphPostgresStore,
+    RoadGraphProvider,
+    RoadGraphSnapshot,
+    RoadNodeRecord,
+)
 from ml.inference.postgres import PostgresFeatureRepository
 from ml.inference.service import RiskModelService
 
@@ -73,3 +81,40 @@ def test_published_graph_is_noop_when_bootstrap_reloads_identical_snapshot():
     assert result.validation.ok
     assert result.load is not None
     assert result.load.skipped_count == 18
+
+
+@pytest.mark.skipif(
+    os.getenv("WEEK8_DISPOSABLE_TEST_DB") != "1",
+    reason="Precision regression writes a dedicated graph into a disposable CI volume",
+)
+def test_precise_geometry_reimport_is_noop_and_changed_geometry_is_rejected():
+    database_url = psycopg_database_url()
+    assert database_url is not None
+    coordinates = [(-95.123456789123, 29.123456789123),
+                   (-95.123456781234, 29.123456781234)]
+    snapshot = RoadGraphSnapshot(
+        data_pack_id="precision-regression",
+        graph_version="precision-regression-v1",
+        network_release_id=2026102501,
+        nodes=(
+            RoadNodeRecord(node_id=9200001, lon=coordinates[0][0], lat=coordinates[0][1]),
+            RoadNodeRecord(node_id=9200002, lon=coordinates[1][0], lat=coordinates[1][1]),
+        ),
+        edges=(RoadEdgeRecord(
+            edge_id=9200003, from_node=9200001, to_node=9200002,
+            distance_m=25.0, road_class="synthetic", geometry=coordinates,
+        ),),
+    )
+    manifest = load_manifest("data/sample/dev-mini/manifest.yaml").model_copy(
+        update={"name": "precision-regression"}
+    )
+    store = RoadGraphPostgresStore(database_url)
+    first = store.replace_snapshot(snapshot, manifest)
+    assert first.inserted_count + first.skipped_count == 3
+    assert store.replace_snapshot(snapshot, manifest).skipped_count == 3
+
+    changed_edge = snapshot.edges[0].model_copy(update={
+        "geometry": [coordinates[0], (-95.123456781235, 29.123456781234)],
+    })
+    with pytest.raises(ValueError, match="new graph version"):
+        store.replace_snapshot(replace(snapshot, edges=(changed_edge,)), manifest)

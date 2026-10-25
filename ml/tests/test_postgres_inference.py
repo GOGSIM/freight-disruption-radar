@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import sys
 from datetime import UTC, date, datetime
+from types import ModuleType
 
 import pytest
 
@@ -198,3 +200,53 @@ def test_freight_features_are_edge_specific_not_pack_totals():
     ))
     assert [row.baseline_tonnage for row in rows] == [90000.0, 150000.0]
     assert [row.commodity_count for row in rows] == [1, 2]
+
+
+def test_all_feature_reads_share_one_repeatable_read_only_transaction(monkeypatch):
+    events = []
+    fixture_query = repository()._query_runner
+
+    class FakeError(Exception):
+        pass
+
+    class FakeCursor:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def fetchall(self):
+            return self.rows
+
+    class FakeConnection:
+        def __enter__(self):
+            events.append("enter")
+            return self
+
+        def __exit__(self, *_args):
+            events.append("exit")
+
+        def execute(self, query, params=()):
+            events.append(query.strip())
+            if query.startswith("SET TRANSACTION"):
+                return FakeCursor([])
+            return FakeCursor(fixture_query(query, params))
+
+    fake_psycopg = ModuleType("psycopg")
+    fake_psycopg.Error = FakeError
+    fake_psycopg.connect = lambda *_args, **_kwargs: FakeConnection()
+    fake_rows = ModuleType("psycopg.rows")
+    fake_rows.dict_row = object()
+    monkeypatch.setitem(sys.modules, "psycopg", fake_psycopg)
+    monkeypatch.setitem(sys.modules, "psycopg.rows", fake_rows)
+
+    rows = fetch(PostgresFeatureRepository("postgresql://unused"))
+    assert len(rows) == 1
+    assert events[0:2] == [
+        "enter", "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+    ]
+    assert [query.split("*/")[0] for query in events[2:-1]] == [
+        "/* risk-feature-hazard ",
+        "/* risk-feature-runs ",
+        "/* risk-feature-rows ",
+        "/* risk-feature-baseline ",
+    ]
+    assert events[-1] == "exit"

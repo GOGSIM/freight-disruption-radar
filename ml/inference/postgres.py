@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, time
 from typing import Any
 
@@ -88,9 +89,14 @@ class PostgresFeatureRepository:
         if not database_url:
             raise ValueError("DATABASE_URL is required for PostgreSQL risk features")
         self.database_url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
-        self._run_query = query_runner or self._query
+        self._query_runner = query_runner
 
-    def _query(self, query: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+    @contextmanager
+    def _snapshot_queries(self) -> Iterator[QueryRunner]:
+        """Use one read-only snapshot for the entire feature calculation."""
+        if self._query_runner is not None:
+            yield self._query_runner
+            return
         try:
             import psycopg
             from psycopg.rows import dict_row
@@ -98,12 +104,13 @@ class PostgresFeatureRepository:
             raise RiskFeaturesUnavailable("psycopg is required for PostgreSQL features") from exc
         try:
             with psycopg.connect(self.database_url, row_factory=dict_row) as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute(query, params)
-                    return list(cursor.fetchall())
-        except RiskFeaturesUnavailable:
-            raise
-        except Exception as exc:
+                connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+
+                def run_query(query: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+                    return list(connection.execute(query, params).fetchall())
+
+                yield run_query
+        except psycopg.Error as exc:
             raise RiskFeaturesUnavailable("PostgreSQL feature calculation is unavailable") from exc
 
     def features_for(
@@ -123,14 +130,32 @@ class PostgresFeatureRepository:
         if not hazard_id.startswith(expected_prefix):
             raise RiskContextMismatch("hazard identity does not match the requested data pack")
 
-        hazards = self._run_query(HAZARD_QUERY, (hazard_id,))
+        with self._snapshot_queries() as run_query:
+            return self._features_for_snapshot(
+                data_pack=data_pack,
+                hazard_id=hazard_id,
+                graph_version=graph_version,
+                impact_version=impact_version,
+                run_query=run_query,
+            )
+
+    def _features_for_snapshot(
+        self,
+        *,
+        data_pack: str,
+        hazard_id: str,
+        graph_version: str,
+        impact_version: str,
+        run_query: QueryRunner,
+    ) -> list[RiskFeatureVector]:
+        hazards = run_query(HAZARD_QUERY, (hazard_id,))
         if not hazards:
             raise RiskEntityNotFound(f"unknown hazard: {hazard_id}")
         if len(hazards) != 1:
             raise RiskContextMismatch(f"duplicate hazard identity: {hazard_id}")
         hazard = hazards[0]
 
-        runs = self._run_query(RUNS_QUERY, (hazard["id"],))
+        runs = run_query(RUNS_QUERY, (hazard["id"],))
         selected = [
             run
             for run in runs
@@ -158,10 +183,10 @@ class PostgresFeatureRepository:
                 f"feature calculation is {run_status} for hazard {hazard_id}: {reason}"
             )
 
-        rows = self._run_query(FEATURES_QUERY, (run["id"],))
+        rows = run_query(FEATURES_QUERY, (run["id"],))
         if not rows:
             return []
-        baselines = self._run_query(
+        baselines = run_query(
             BASELINE_QUERY,
             (run["network_release_id"], run["graph_version"],
              run["network_release_id"], run["graph_version"]),

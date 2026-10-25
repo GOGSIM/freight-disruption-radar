@@ -293,14 +293,14 @@ jobs:
       - name: Verify API, DB/native risk path, and frontend
         run: |
           python scripts/verify_compose_mvp.py
-          docker compose -p freight-week8-ci exec -T api \
+          docker compose -p freight-week8-ci exec -T -e WEEK8_DISPOSABLE_TEST_DB=1 api \
             python -m pytest backend/tests/test_week8_db_native_e2e.py -q
       - name: Repeat bootstrap and API restart on the same volume
         run: |
           docker compose -p freight-week8-ci run --rm bootstrap
           docker compose -p freight-week8-ci restart api
           python scripts/verify_compose_mvp.py
-          docker compose -p freight-week8-ci exec -T api \
+          docker compose -p freight-week8-ci exec -T -e WEEK8_DISPOSABLE_TEST_DB=1 api \
             python -m pytest backend/tests/test_week8_db_native_e2e.py -q
       - name: Show Compose logs on failure
         if: failure()
