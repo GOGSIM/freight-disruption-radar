@@ -157,4 +157,6 @@ test("scenario skeleton is packaged with the validated baseline, without enablin
   assert.match(script, /from "\.\/route-planner\.js"/);
   assert.doesNotMatch(script, /from "\.\.\/routing\//);
   assert.match(script, /Scenario simulation is unavailable/);
+  const exposure = await readFile(new URL("../dist/exposure.html", import.meta.url), "utf8");
+  assert.match(exposure, /href="\.\/scenarios\.html"/);
 });

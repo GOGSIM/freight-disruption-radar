@@ -39,7 +39,9 @@ files or create a competing OpenAPI snapshot. Invalid request 422, unknown pack
 
 ## Scenario workspace
 
-Build frontend and open `scenarios.html` from the route-planner link or directly.
+Build frontend and open `scenarios.html` from the route-planner link, the freight
+exposure page, or directly. The exposure navigation also remains discoverable
+from PR #23's new default MVP page, even when the old dashboard becomes demo.html.
 The configuration reuses the validated baseline `routeRequest`. The UI displays
 data pack, hazard, impact/model identity and baseline lambda. A user can validate
 a named lambda draft and reset it. The draft is memory-only and is never sent

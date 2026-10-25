@@ -96,7 +96,8 @@ Fixture make_fixture(const Config& config) {
 }
 
 bool close(double left, double right) {
-    return std::abs(left - right) <= 1e-9 * std::max({1.0, std::abs(left), std::abs(right)});
+    return std::isfinite(left) && std::isfinite(right)
+        && std::abs(left - right) <= 1e-9 * std::max({1.0, std::abs(left), std::abs(right)});
 }
 
 void verify(const freight_router::Graph& graph, const freight_router::RiskField& overlay,
@@ -148,8 +149,11 @@ void measure(std::string_view name, const Config& config, const freight_router::
         same_result(result, expected); // correctness checks are outside the timed interval
     }
     std::sort(durations.begin(), durations.end());
+    const auto middle = durations.size() / 2;
+    const double median = durations.size() % 2 != 0 ? durations[middle]
+        : durations[middle - 1] + (durations[middle] - durations[middle - 1]) / 2.0;
     const auto p95 = (durations.size() * 95 + 99) / 100 - 1;
-    std::cout << name << ',' << durations[durations.size() / 2] << ',' << durations[p95]
+    std::cout << name << ',' << median << ',' << durations[p95]
               << ',' << expected.expanded_nodes << ',' << *expected.distance_m
               << ',' << *expected.weighted_risk << ',' << *expected.max_edge_risk << '\n';
 }

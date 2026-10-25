@@ -43,15 +43,15 @@ Measurements are local observations, not portable performance guarantees.
 
 | Nodes / edges | Samples / warmup | Algorithm | Median us | p95 us | Expanded nodes |
 |---|---|---|---:|---:|---:|
-| 1,760 / 1,760 | 100 / 5 | Dijkstra | 503.3 | 541.0 | 1,501 |
-| 1,760 / 1,760 | 100 / 5 | A* | 56.9 | 74.8 | 117 |
-| 1,760 / 1,760 | 100 / 5 | Risk-aware | 221.2 | 275.2 | 723 |
-| 8,800 / 8,800 | 100 / 5 | Dijkstra | 3,750.7 | 5,708.7 | 8,526 |
-| 8,800 / 8,800 | 100 / 5 | A* | 1,400.7 | 1,674.1 | 2,192 |
-| 8,800 / 8,800 | 100 / 5 | Risk-aware | 1,271.5 | 2,021.3 | 3,815 |
-| 42,000 / 42,000 | 30 / 3 | Dijkstra | 24,954.3 | 31,116.6 | 40,985 |
-| 42,000 / 42,000 | 30 / 3 | A* | 9,215.7 | 10,791.6 | 12,630 |
-| 42,000 / 42,000 | 30 / 3 | Risk-aware | 6,748.2 | 7,900.5 | 17,612 |
+| 1,760 / 1,760 | 100 / 5 | Dijkstra | 519.8 | 557.8 | 1,501 |
+| 1,760 / 1,760 | 100 / 5 | A* | 57.3 | 60.3 | 117 |
+| 1,760 / 1,760 | 100 / 5 | Risk-aware | 215.3 | 228.7 | 723 |
+| 8,800 / 8,800 | 100 / 5 | Dijkstra | 3,368.15 | 3,874.8 | 8,526 |
+| 8,800 / 8,800 | 100 / 5 | A* | 1,284.3 | 1,330.3 | 2,192 |
+| 8,800 / 8,800 | 100 / 5 | Risk-aware | 1,122.85 | 1,340.5 | 3,815 |
+| 42,000 / 42,000 | 30 / 3 | Dijkstra | 17,127.35 | 25,675.1 | 40,985 |
+| 42,000 / 42,000 | 30 / 3 | A* | 7,248.15 | 7,484.8 | 12,630 |
+| 42,000 / 42,000 | 30 / 3 | Risk-aware | 6,246.1 | 6,533.8 | 17,612 |
 
 For the three sizes, Dijkstra/A* distances are 7,900 / 39,900 / 99,900 m,
 weighted risk approximately 0.9. Risk-aware distances are
@@ -79,3 +79,25 @@ reproduced on tree `9993151cb978ab1aab33c3ae679cceca24f82d0b` (1 failed,
 freeze after integrating their APIs. This branch deliberately does not rewrite
 their OpenAPI or migration files. Do not describe the whole three-party merge
 as unconditionally green while that upstream gate is unresolved.
+
+## Executed verification matrix
+
+All combinations merged without text conflicts. The module was rebuilt after
+the native changes. All Python runs also passed 44 subtests; skips are explicit
+local DB/artifact/ML-extra requirements, not passed DB/Compose checks.
+
+| Exported combination | Frontend | Python passed / skipped | Additional failure |
+|---|---:|---:|---|
+| Our branch on main | 72 / 72 | 126 / 48 | none |
+| Our branch + #22 | 72 / 72 | 146 / 50 | none; frozen OpenAPI passes |
+| Our branch + #23 | 76 / 76 | 129 / 63 | none |
+| Our branch + #22 + #23 | 76 / 76 | 148 / 65 | existing OpenAPI snapshot mismatch described above |
+
+Frontend builds passed in every exported combination. Scenario navigation from
+the final MVP remains available via its freight exposure link, avoiding reliance
+on the legacy dashboard filename. Native Release CTest: **46/46** (43 Catch2
+cases plus three benchmark sanity/invalid-input gates). Extended pybind import
+check passed, including the existing strict NumPy scalar matrix. No local Docker
+engine or migrated disposable PostgreSQL was available for a new DB clean-start;
+those are not claimed as local results. Existing upstream CI is not a substitute
+for combined-schema freeze reconciliation.

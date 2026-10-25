@@ -88,6 +88,9 @@ if(FREIGHT_ROUTER_BUILD_BENCHMARKS)
         add_test(NAME routing_benchmark_rejects_zero_iterations COMMAND freight_router_benchmark
             --iterations 0)
         set_tests_properties(routing_benchmark_rejects_zero_iterations PROPERTIES WILL_FAIL TRUE TIMEOUT 30)
+        add_test(NAME routing_benchmark_rejects_cost_overflow COMMAND freight_router_benchmark
+            --risk-lambda 1.7976931348623157e308 --iterations 1 --warmup 0)
+        set_tests_properties(routing_benchmark_rejects_cost_overflow PROPERTIES WILL_FAIL TRUE TIMEOUT 30)
     endif()
 endif()
 
