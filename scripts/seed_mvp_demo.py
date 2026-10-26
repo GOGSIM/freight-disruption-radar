@@ -68,7 +68,7 @@ def seed(period_start,period_end):
                 VALUES (%s,'fixture',%s,ST_SetSRID(ST_GeomFromGeoJSON(%s),4326),%s,%s)''',
                 (hazard,graph.network_release_id,json.dumps(h.geometry),h.geometry_method,h.confidence))
             conn.execute("SELECT analytics.refresh_impacts(%s,%s,%s,'intersects-v1','intersects',0)",(hazard,graph.network_release_id,graph.graph_version))
-    assign_routes(graph.network_release_id,graph.graph_version,'baseline-v1',graph.network_release_id)
+        assign_routes(graph.network_release_id,graph.graph_version,'baseline-v1',graph.network_release_id,connection=conn)
     return {'release_id':graph.network_release_id,'graph_version':graph.graph_version,'flows':len(flows),'hazards':len(hazards)}
 
 

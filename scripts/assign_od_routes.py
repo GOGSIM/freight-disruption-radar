@@ -5,17 +5,18 @@ Run with python -m scripts.assign_od_routes --help. No synthetic/straight-line f
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 
 from backend.app.db import connect
 
 
 def assign_routes(network_release_id: int, graph_version: str, assignment_version: str,
-                  freight_release_id: int) -> int:
+                  freight_release_id: int, *, connection=None) -> int:
     import freight_router_py
 
     if not graph_version.strip() or not assignment_version.strip():
         raise ValueError("Graph and assignment versions must be nonempty")
-    with connect() as conn:
+    with (connect() if connection is None else nullcontext(connection)) as conn:
         # Serialize ingestion against graph/connector edits for this batch.
         conn.execute("LOCK TABLE core.road_nodes, core.road_edges, core.zone_connectors, "
                      "core.freight_flows IN SHARE MODE")
