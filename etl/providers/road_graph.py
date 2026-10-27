@@ -213,8 +213,7 @@ class RoadGraphProvider(BaseProvider):
                     ValidationIssue(
                         code="ROAD_EDGE_MISSING_FROM_NODE",
                         message=(
-                            f"edge {edge.edge_id} references missing "
-                            f"from_node {edge.from_node}"
+                            f"edge {edge.edge_id} references missing from_node {edge.from_node}"
                         ),
                         field="from_node",
                     )
@@ -299,8 +298,67 @@ class RoadGraphPostgresStore:
 
         source = manifest.sources[0]
         proposed_source_id = snapshot.network_release_id * 10
+        provenance_kind = "synthetic" if manifest.type == "synthetic" else "external"
+        synthetic_key = (
+            f"{manifest.name}:{source.upstream_version}" if provenance_kind == "synthetic" else None
+        )
+        source_name = (
+            "Synthetic development graph"
+            if provenance_kind == "synthetic"
+            else "OpenStreetMap via Overpass"
+        )
         with psycopg.connect(self.database_url) as conn:
             with conn.cursor() as cur:
+                cur.execute(
+                    """select id, ST_X(geom), ST_Y(geom) from core.road_nodes
+                       where network_release_id=%s and graph_version=%s order by id""",
+                    (snapshot.network_release_id, snapshot.graph_version),
+                )
+                saved_nodes = cur.fetchall()
+                cur.execute(
+                    """with expected as (
+                           select edge_id, geometry
+                           from jsonb_to_recordset(%s::jsonb)
+                                as item(edge_id bigint, geometry jsonb)
+                       )
+                       select edge.id, edge.from_node_id, edge.to_node_id,
+                              edge.osm_way_id, edge.road_class, edge.length_m,
+                              ST_OrderingEquals(
+                                  edge.geom,
+                                  ST_SetSRID(ST_GeomFromGeoJSON(expected.geometry::text), 4326)
+                              ) as geometry_matches
+                       from core.road_edges edge
+                       left join expected on expected.edge_id=edge.id
+                       where edge.network_release_id=%s and edge.graph_version=%s
+                       order by edge.id""",
+                    (
+                        Json([
+                            {
+                                "edge_id": edge.edge_id,
+                                "geometry": {
+                                    "type": "LineString",
+                                    "coordinates": edge.geometry,
+                                },
+                            }
+                            for edge in snapshot.edges
+                        ]),
+                        snapshot.network_release_id,
+                        snapshot.graph_version,
+                    ),
+                )
+                saved_edges = cur.fetchall()
+                if saved_nodes or saved_edges:
+                    expected_nodes = [(n.node_id, n.lon, n.lat) for n in snapshot.nodes]
+                    expected_edges = [
+                        (e.edge_id, e.from_node, e.to_node, e.osm_way_id,
+                         e.road_class, e.distance_m, True)
+                        for e in snapshot.edges
+                    ]
+                    if saved_nodes == expected_nodes and saved_edges == expected_edges:
+                        return LoadResult(skipped_count=snapshot.node_count + snapshot.edge_count)
+                    raise ValueError(
+                        "Graph snapshot differs from the stored version; use a new graph version"
+                    )
                 cur.execute(
                     """
                     insert into meta.data_sources (id, code, name, description)
@@ -310,20 +368,24 @@ class RoadGraphPostgresStore:
                         description=excluded.description
                     returning id
                     """,
-                    (proposed_source_id, source.id, "OpenStreetMap via Overpass", manifest.notes),
+                    (proposed_source_id, source.id, source_name, manifest.notes),
                 )
                 source_id = cur.fetchone()[0]
                 cur.execute(
                     """
                     insert into meta.dataset_releases (
-                        id, source_id, provenance_kind, upstream_version, retrieved_at,
+                        id, source_id, provenance_kind, upstream_version,
+                        synthetic_key, retrieved_at,
                         source_url, sha256, file_size, spatial_scope, temporal_scope, schema_version
                     ) values (
-                        %s, %s, 'external', %s, %s::timestamptz, %s,
+                        %s, %s, %s, %s, %s, %s::timestamptz, %s,
                         %s, %s, %s, %s, 'graph-snapshot-v0'
                     )
                     on conflict (id) do update set
+                        provenance_kind=excluded.provenance_kind,
                         upstream_version=excluded.upstream_version,
+                        synthetic_key=excluded.synthetic_key,
+                        retrieved_at=excluded.retrieved_at,
                         source_url=excluded.source_url,
                         sha256=excluded.sha256,
                         file_size=excluded.file_size,
@@ -333,8 +395,10 @@ class RoadGraphPostgresStore:
                     (
                         snapshot.network_release_id,
                         source_id,
+                        provenance_kind,
                         source.upstream_version,
-                        source.upstream_version,
+                        synthetic_key,
+                        None if provenance_kind == "synthetic" else source.upstream_version,
                         source.url,
                         source.sha256,
                         source.file_size,

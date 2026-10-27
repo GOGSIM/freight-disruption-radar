@@ -27,9 +27,7 @@ from ml.inference.service import RiskContextMismatch, RiskPredictionBatch
 ROOT = Path(__file__).resolve().parents[2]
 DATA_PACKS = {
     "dev-mini": ROOT / "data" / "sample" / "dev-mini" / "manifest.yaml",
-    "osm-houston-downtown": (
-        ROOT / "data" / "sample" / "osm-houston-downtown" / "manifest.yaml"
-    ),
+    "osm-houston-downtown": (ROOT / "data" / "sample" / "osm-houston-downtown" / "manifest.yaml"),
 }
 RISK_VERSIONS = {
     "dev-mini": "fixture-risk-v1",
@@ -43,6 +41,10 @@ class RouterBindingUnavailable(RuntimeError):
 
 class UnknownDataPack(ValueError):
     """Raised when a request names a data pack that is not loaded."""
+
+
+class RouteNotFound(ValueError):
+    """Raised when valid endpoints have no route in the native graph."""
 
 
 @dataclass
@@ -199,15 +201,15 @@ def compare_shortest_route(
 
 
 def _require_route(route: dict[str, Any], source: int, target: int) -> None:
-    if route["status"] in {"invalid_source", "invalid_target", "unreachable"}:
+    if route["status"] == "unreachable":
+        raise RouteNotFound(f"Route is unreachable: {source} -> {target}")
+    if route["status"] in {"invalid_source", "invalid_target"}:
         raise ValueError(f"Route status {route['status']}: {source} -> {target}")
     if route["status"] != "ok":
         raise ValueError(f"Unexpected router status: {route['status']}")
 
 
-def road_feature_collection(
-    data_pack: str, *, registry: RouterRegistry
-) -> RoadFeatureCollection:
+def road_feature_collection(data_pack: str, *, registry: RouterRegistry) -> RoadFeatureCollection:
     snapshot = registry.entry_for(data_pack).snapshot
     if _uses_postgis(snapshot):
         rows = db.road_features(snapshot.network_release_id, snapshot.graph_version)
@@ -327,9 +329,7 @@ def _variant_from_route(snapshot: RoadGraphSnapshot, route: dict[str, Any]) -> R
     )
 
 
-def _route_geometry(
-    snapshot: RoadGraphSnapshot, edge_ids: list[int]
-) -> dict[str, Any] | None:
+def _route_geometry(snapshot: RoadGraphSnapshot, edge_ids: list[int]) -> dict[str, Any] | None:
     if not edge_ids:
         return None
     if _uses_postgis(snapshot):
