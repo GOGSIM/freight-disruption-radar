@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Наборы данных · Freight Disruption Radar</title><link rel="stylesheet" href="./maplibre-gl.css">
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#101b24;color:#edf3f7}*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:24px}a{color:#83dcc9}h1{font-size:32px}select,button{font:inherit;color:inherit;background:#203440;border:1px solid #47606f;border-radius:6px;padding:12px}select{width:100%;margin:8px 0 16px}button{cursor:pointer;margin:0 8px 8px 0}button:disabled,select:disabled{opacity:.5}select:focus-visible,button:focus-visible{outline:3px solid #f2c178;outline-offset:2px}dl{display:grid;grid-template-columns:1fr 2fr;gap:12px;padding:20px;background:#162733;border-radius:8px}dd{margin:0;overflow-wrap:anywhere}dt,.note{color:#afc2cf}#pack-map{height:460px;border:1px solid #47606f;border-radius:8px}#pack-status{min-height:24px}[data-state=error],[data-state=catalog-error]{color:#ffb4a4}@media(max-width:600px){main{padding:16px}dl{grid-template-columns:1fr}#pack-map{height:320px}}
+</style></head><body><main>
+<nav><a href="./index.html">Аналитика MVP</a> · <a href="./map.html">Маршруты</a></nav>
+<h1>Наборы данных</h1><p>Выберите доступный набор, чтобы посмотреть его дорожный граф и версию.</p>
+<label for="pack-select">Data Pack</label><select id="pack-select" disabled><option value="">Загрузка каталога…</option></select>
+<button id="pack-reload" type="button">Обновить каталог</button><button id="pack-retry" type="button" disabled>Повторить загрузку графа</button>
+<p id="pack-status" role="status" aria-live="polite">Загрузка…</p>
+<dl><dt>Идентификатор набора</dt><dd id="pack-id">—</dd><dt>Версия графа</dt><dd id="pack-version">—</dd><dt>Направленных рёбер</dt><dd id="pack-edges">—</dd></dl>
+<div id="pack-map" role="region" aria-label="Дорожный граф выбранного набора"></div><p id="pack-map-status" role="status"></p>
+<p class="note">Выбор действует на этой странице. Наличие дорожного графа не означает доступность грузов, событий или ML-модели. Аналитика MVP выбирает сохранённые расчёты отдельно; их привязка к набору пока не предусмотрена API. Планируемые наборы нельзя загрузить.</p>
+</main><script type="module" src="./data-packs.js"></script></body></html>
