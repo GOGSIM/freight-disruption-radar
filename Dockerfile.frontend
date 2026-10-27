@@ -1,0 +1,22 @@
+FROM node:24-alpine AS build
+
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend ./
+COPY contracts /app/contracts
+COPY data/sample/dev-mini /app/data/sample/dev-mini
+
+ARG VITE_API_URL=http://localhost:8000/api/v1
+ARG VITE_API_MODE=api
+ARG VITE_MAP_MODE=api
+ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_API_MODE=$VITE_API_MODE
+ENV VITE_MAP_MODE=$VITE_MAP_MODE
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY --from=build /app/frontend/dist /usr/share/nginx/html
+EXPOSE 80
+HEALTHCHECK --interval=5s --timeout=3s --retries=12 \
+  CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1

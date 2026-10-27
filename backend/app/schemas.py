@@ -29,6 +29,8 @@ class HealthLiveResponse(BaseModel):
 
 
 class ApiError(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     code: str
     message: str
     details: dict[str, Any] = Field(default_factory=dict)
@@ -36,10 +38,14 @@ class ApiError(BaseModel):
 
 
 class ApiErrorEnvelope(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     error: ApiError
 
 
 class DataPackResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str
     name: str
     status: Literal["ready", "planned"]
@@ -53,12 +59,16 @@ class RegionResponse(BaseModel):
 
 
 class FreightSummaryCommodity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     code: str
     name: str
     tonnage: float
 
 
 class FreightSummaryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     data_pack: str
     total_tonnage: float
     total_value_usd: float
@@ -87,11 +97,15 @@ class HazardDetailResponse(BaseModel):
 
 
 class HazardExposureCommodity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     code: str
     tonnage: float
 
 
 class HazardExposureResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     hazard_id: str
     affected_edge_ids: list[str]
     affected_edge_count: int
@@ -108,11 +122,15 @@ class HazardExposureResponse(BaseModel):
 
 
 class RiskFactorContribution(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     feature: str
     contribution: float
 
 
 class RiskPredictionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     entity_type: str
     entity_id: int
     probability: float = Field(ge=0.0, le=1.0)
@@ -156,6 +174,8 @@ class RiskPredictResponse(BaseModel):
 
 
 class LineStringGeometry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     type: Literal["LineString"]
     coordinates: list[tuple[float, float]]
 
@@ -172,6 +192,8 @@ class LineStringGeometry(BaseModel):
 
 
 class RouteVariant(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     status: Literal["ok", "unavailable"] = "ok"
     edge_ids: list[str] = Field(default_factory=list)
     distance_m: float | None = None
@@ -221,6 +243,8 @@ class RouteVariant(BaseModel):
 
 
 class RouteComparisonResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     shortest: RouteVariant
     safest: RouteVariant
     graph_version: str
@@ -228,6 +252,8 @@ class RouteComparisonResponse(BaseModel):
 
 
 class Coordinate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     lat: float = Field(ge=-90.0, le=90.0)
     lon: float = Field(ge=-180.0, le=180.0)
 
@@ -248,7 +274,7 @@ class RouteCompareRequest(BaseModel):
     nearest road node in the selected graph snapshot.
     """
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     data_pack: str = "dev-mini"
     origin_node_id: str | None = None
@@ -256,6 +282,7 @@ class RouteCompareRequest(BaseModel):
     origin: Coordinate | None = None
     destination: Coordinate | None = None
     risk_context: RiskRouteContext | None = None
+    scenario_id: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def require_one_endpoint_mode_per_side(self) -> RouteCompareRequest:
@@ -304,6 +331,8 @@ class RoadFeatureCollection(BaseModel):
 
 
 class DemoHazardInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str
     type: str
     severity: float | None = Field(ge=0.0, le=1.0)
@@ -316,6 +345,8 @@ class DemoHazardInput(BaseModel):
 
 
 class DemoStateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     data_packs: list[DataPackResponse]
     freight_summary: FreightSummaryResponse
     hazards: list[DemoHazardInput]
