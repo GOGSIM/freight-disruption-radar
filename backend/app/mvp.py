@@ -29,7 +29,10 @@ class MvpContext(BaseModel):
     graph_version: str
     impact_version: str
     computed_at: str
-    routing_data_pack: str | None = None
+    routing_data_pack: None = None
+    routing_unavailable_reason: str = (
+        "ML API не подтверждает выпуск события и расчёт: ML-слой и сравнение маршрутов недоступны."
+    )
 
 
 class MvpRoute(BaseModel):
@@ -107,11 +110,14 @@ def snapshot(run_id, freight_release_id, assignment_version, period_start, perio
             WITH flows AS (
                 SELECT f.* FROM core.freight_flows f JOIN core.transport_modes m ON m.id=f.transport_mode_id
                 WHERE f.source_release_id=%s AND f.period_start=%s AND f.period_end=%s AND m.code='road'
+            ), outbound AS (
+                SELECT origin_zone_id, sum(tonnage) AS tonnage FROM flows GROUP BY origin_zone_id
             ), selected AS (SELECT origin_zone_id AS id FROM flows UNION SELECT destination_zone_id FROM flows)
             SELECT z.id::text AS zone_id,z.name,ST_AsGeoJSON(z.geom)::json AS geometry,
-                coalesce((SELECT sum(f.tonnage) FROM flows f WHERE f.origin_zone_id=z.id),0)::double precision AS outbound_tonnage,
+                coalesce(o.tonnage,0)::double precision AS outbound_tonnage,
                 count(*) OVER() AS feature_count
-            FROM core.freight_zones z JOIN selected s ON s.id=z.id ORDER BY z.id
+            FROM core.freight_zones z JOIN selected s ON s.id=z.id
+            LEFT JOIN outbound o ON o.origin_zone_id=z.id ORDER BY z.id
         ''', (freight_release_id, period_start, period_end))
         affected = layer(conn, '''
             SELECT e.id::text AS edge_id,i.full_edge_length_m,ST_AsGeoJSON(e.geom)::json AS geometry,
@@ -185,7 +191,7 @@ def mvp(request: Request, period_start: date, period_end: date,
         raise HTTPException(503, 'Database is not configured')
     try:
         result = snapshot(run_id, freight_release_id, assignment_version, period_start, period_end)
-        result['context']['routing_data_pack'] = routing_pack(request.app.state.router_registry, result)
+        result['context']['routing_data_pack'] = None
         return MvpResponse.model_validate(result)
     except LookupError:
         raise HTTPException(404, 'Unknown analytics context') from None

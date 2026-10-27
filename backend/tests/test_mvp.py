@@ -43,3 +43,15 @@ def test_mvp_response_contract_is_frozen():
     from backend.app.mvp import MvpResponse
     expected=json.loads((Path(__file__).parents[2]/'contracts/mvp-response-v1.json').read_text())
     assert MvpResponse.model_json_schema()==expected
+
+
+def test_db_mvp_cannot_enable_legacy_ml_even_for_matching_graph():
+    import pytest
+    from pydantic import ValidationError
+    from backend.app.mvp import MvpContext
+    values = {name: 'same' for name, field in MvpContext.model_fields.items() if field.is_required()}
+    context = MvpContext(**values)
+    assert context.routing_data_pack is None
+    assert 'выпуск события' in context.routing_unavailable_reason
+    with pytest.raises(ValidationError):
+        MvpContext(**values, routing_data_pack='dev-mini')

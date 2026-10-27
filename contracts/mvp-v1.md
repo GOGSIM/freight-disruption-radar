@@ -17,8 +17,8 @@ All database reads share one REPEATABLE READ / READ ONLY transaction. Empty data
 
 Status codes: 422 for invalid parameters; 404 for missing run/release/assignment context; 503 for unavailable DB, incompatible data or timeout. Internal database errors are not returned to the client.
 
-`routing_data_pack` is set only when the registered router graph has the same network release, version, complete edge set, topology, lengths and geometries. Truncated maps cannot establish that match. Routes and ML are optional, independent requests to existing `/routes/compare` and `/risk/predict`; their failure must preserve freight and hazard analytics. Requests use the selected event's source key and impact version. Responses must match graph/event/model context before display. Changing the selection removes previous overlays/results immediately.
+`routing_data_pack` is always null for the DB dashboard. `routing_unavailable_reason` explains why ML and risk-routing are disabled: the current inference/routing contracts cannot prove the hazard source release and impact calculation identity. Matching the graph, event source key and impact version alone is insufficient after reimporting an event. The UI sends neither ML nor route comparison requests in this state; freight/hazard analytics and stored OD coverage remain available. Re-enabling these features requires release/calculation identity in requests and verified responses throughout the pipeline.
 
-The ML layer colors only edges returned by inference. Uncolored roads do not mean zero risk. Route metrics use the routing contract's overlay plus base risks for edges without ML overrides; the dev-mini base risks are synthetic. This is not a loss estimate or an all-edges ML prediction.
+Zone outbound tonnage is aggregated once by origin zone and joined to the union of origins and destinations. Destination-only zones retain zero outbound tonnage; map limits do not alter aggregates.
 
 This freezes the participant 1 addition. It does not replace participant 3's team-wide OpenAPI freeze or real-source end-to-end acceptance.

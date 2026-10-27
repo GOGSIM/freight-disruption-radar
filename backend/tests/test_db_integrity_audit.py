@@ -106,3 +106,20 @@ def test_audit_connection_forbids_writes(monkeypatch):
     monkeypatch.setattr('scripts.audit_db_integrity.inspect_connection', attempt_write)
     with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
         audit_database(os.environ['DATABASE_URL'])
+
+
+def test_duplicate_synthetic_release_keys_are_reported_without_index(conn):
+    conn.execute('DROP INDEX meta.uq_dataset_releases_synthetic_key')
+    first, second = source(conn), source(conn)
+    statement = """INSERT INTO meta.dataset_releases
+        (source_id,provenance_kind,upstream_version,synthetic_key,spatial_scope,temporal_scope,schema_version)
+        VALUES (%s,'synthetic',%s,'same-key','test','2026','v1')"""
+    conn.execute(statement, (first, 'v1'))
+    conn.execute(statement, (second, 'v1'))
+    assert 'duplicate_synthetic_releases' not in codes(inspect_connection(conn))
+    conn.execute(statement, (first, 'v2'))
+    report = inspect_connection(conn)
+    assert not report['ok']
+    finding = next(f for f in report['findings'] if f['code'] == 'duplicate_synthetic_releases')
+    assert finding['severity'] == 'error'
+    assert finding['items'] == [dict(source_id=first, synthetic_key='same-key', count=2)]

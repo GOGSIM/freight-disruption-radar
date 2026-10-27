@@ -36,6 +36,7 @@ def test_mvp_preserves_period_versions_and_deduplicates_flows(context):
     assert (row.total_flows,row.assigned_flows,row.exposed_flows)==(3,2,2)
     assert result.layers['affected'].total==2
     assert result.layers['freight'].total==2
+    assert sorted(f['properties']['outbound_tonnage'] for f in result.layers['freight'].features)==[25,150]
     assert [f['properties']['tonnage'] for f in result.layers['load'].features]==[150,150]
     assert len(result.routes)==1
     assert result.context.freight_provenance=='synthetic'
@@ -63,3 +64,12 @@ def test_map_truncation_never_changes_analytics(context,monkeypatch):
     assert len(result['layers']['roads']['features'])==1
     assert result['exposure']['commodities'][0]['exposed_tonnage']==150
     assert routing_pack(build_router_registry(),result) is None
+
+
+def test_destination_only_zone_is_kept_with_zero_outbound():
+    selected = context.__wrapped__()
+    with db.connect() as conn:
+        conn.execute("DELETE FROM core.freight_flows WHERE source_release_id=%s AND source_record_id='missing-route'", (selected[1],))
+    result = snapshot(*selected)
+    assert result['layers']['freight']['total'] == 2
+    assert sorted(f['properties']['outbound_tonnage'] for f in result['layers']['freight']['features']) == [0, 150]
