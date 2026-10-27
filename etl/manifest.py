@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -14,12 +15,20 @@ class ManifestSource(BaseModel):
     url: str | None = None
     sha256: str | None = Field(default=None, min_length=64, max_length=64)
     file_size: int | None = Field(default=None, ge=0)
+    retrieved_at: datetime | None = None
 
     @field_validator("id", "upstream_version")
     @classmethod
     def require_content(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("must not be blank")
+        return value
+
+    @field_validator("retrieved_at")
+    @classmethod
+    def require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.utcoffset() is None:
+            raise ValueError("retrieved_at must include a timezone")
         return value
 
 
@@ -32,6 +41,9 @@ class DataPackManifest(BaseModel):
     spatial_scope: str
     temporal_scope: str
     sources: list[ManifestSource]
+    freight_source_id: str | None = None
+    dataset_code: str | None = None
+    selection: dict[str, list[str]] = Field(default_factory=dict)
     notes: str | None = None
 
     @field_validator("name", "spatial_scope", "temporal_scope")
