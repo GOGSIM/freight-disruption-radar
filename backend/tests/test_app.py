@@ -72,7 +72,11 @@ class AppTests(unittest.TestCase):
             response = self.client.get("/health/ready")
 
         self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["detail"]["configured"], False)
+        self.assertEqual(
+            response.json()["error"]["details"]["checks"]["database"]["configured"],
+            False,
+        )
+        self.assertEqual(response.headers["X-Request-ID"], response.json()["error"]["request_id"])
 
     def test_openapi_contains_week_1_routes(self) -> None:
         openapi = self.client.get("/openapi.json").json()
@@ -256,7 +260,7 @@ class AppTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 503)
-        self.assertIn("artifact not configured", response.json()["detail"])
+        self.assertIn("artifact not configured", response.json()["error"]["message"])
 
     def test_batch_risk_prediction_returns_404_for_unknown_hazard(self) -> None:
         class UnknownHazardService:
@@ -274,7 +278,7 @@ class AppTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
-        self.assertIn("unknown hazard", response.json()["detail"])
+        self.assertIn("unknown hazard", response.json()["error"]["message"])
 
     def test_batch_risk_prediction_returns_503_when_features_are_not_ready(self) -> None:
         class PendingFeaturesService:
@@ -292,7 +296,7 @@ class AppTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 503)
-        self.assertIn("has not started", response.json()["detail"])
+        self.assertIn("has not started", response.json()["error"]["message"])
 
     def test_batch_risk_prediction_allows_completed_empty_result(self) -> None:
         class EmptyReadyService:
