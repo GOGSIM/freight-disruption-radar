@@ -121,6 +121,12 @@ def inspect_connection(conn):
             GROUP BY source_id, upstream_version, sha256 HAVING count(*) > 1
             ORDER BY source_id, upstream_version, sha256
         """).fetchall())
+        record('duplicate_synthetic_releases', 'error', conn.execute("""
+            SELECT source_id, synthetic_key, count(*) AS count
+            FROM meta.dataset_releases WHERE provenance_kind='synthetic'
+            GROUP BY source_id, synthetic_key HAVING count(*) > 1
+            ORDER BY source_id, synthetic_key
+        """).fetchall())
     if 'core.freight_zones' in names:
         record('freight_zones_outside_wgs84', 'error', conn.execute("""
             SELECT id FROM core.freight_zones

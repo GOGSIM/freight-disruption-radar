@@ -182,16 +182,14 @@
           "type": "string"
         },
         "routing_data_pack": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "title": "Routing Data Pack"
+          "title": "Routing Data Pack",
+          "type": "null"
+        },
+        "routing_unavailable_reason": {
+          "default": "ML API не подтверждает выпуск события и расчёт: ML-слой и сравнение маршрутов недоступны.",
+          "title": "Routing Unavailable Reason",
+          "type": "string"
         }
       },
       "required": [
