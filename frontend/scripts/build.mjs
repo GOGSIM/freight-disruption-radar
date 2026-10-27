@@ -30,7 +30,7 @@ function jsonForHtml(value) {
 
 await mkdir(resolve(root, "dist"), { recursive: true });
 await writeFile(
-  resolve(root, "dist/index.html"),
+  resolve(root, "dist/demo.html"),
   `<!doctype html>
 <html lang="en">
   <head>
@@ -288,7 +288,7 @@ await writeFile(
     <main>
       <header>
         <div>
-          <h1>Freight Disruption Radar</h1>
+          <h1>Freight Disruption Radar</h1><p><a href="./mvp.html" style="color:#83dcc9">MVP: карта и аналитика из БД →</a></p>
           <p><a href="./exposure.html" style="color:#89d7c6">Freight exposure →</a></p>
           <p><a href="./impacts.html" style="color:#89d7c6">Road impacts →</a></p>
           <p><a href="./analytics.html" style="color:#89d7c6">Open Freight Analytics preview →</a></p>
@@ -610,3 +610,10 @@ await writeFile(resolve(root, "dist/impacts-config.json"), JSON.stringify({url: 
 await writeFile(resolve(root, "dist/exposure-config.json"), JSON.stringify({apiUrl}));
 
 await writeFile(resolve(root, "dist/exposure.js"), (await readFile(resolve(root, "src/features/exposure/exposure.js"), "utf8")).replace("../impacts/impacts.js", "./impacts.js"));
+
+await copyFile(resolve(root, "src/features/mvp/mvp.html"), resolve(root, "dist/mvp.html"));
+await writeFile(resolve(root, "dist/mvp.js"), (await readFile(resolve(root, "src/features/mvp/mvp.js"), "utf8"))
+  .replace("../exposure/exposure.js", "./exposure.js").replace("../hazards/hazard-map.js", "./hazard-map.js").replace("../map/road-map.js", "./road-map.js"));
+await writeFile(resolve(root, "dist/mvp-config.json"), JSON.stringify({apiUrl}));
+
+await copyFile(resolve(root, "src/features/mvp/mvp.html"), resolve(root, "dist/index.html"));

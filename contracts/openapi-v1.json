@@ -740,6 +740,186 @@
         "title": "LineStringGeometry",
         "type": "object"
       },
+      "MapLayer": {
+        "properties": {
+          "features": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "type": {
+            "default": "FeatureCollection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "features",
+          "total",
+          "truncated"
+        ],
+        "title": "MapLayer",
+        "type": "object"
+      },
+      "MvpContext": {
+        "properties": {
+          "computed_at": {
+            "title": "Computed At",
+            "type": "string"
+          },
+          "freight_provenance": {
+            "title": "Freight Provenance",
+            "type": "string"
+          },
+          "graph_version": {
+            "title": "Graph Version",
+            "type": "string"
+          },
+          "hazard_id": {
+            "title": "Hazard Id",
+            "type": "string"
+          },
+          "hazard_key": {
+            "title": "Hazard Key",
+            "type": "string"
+          },
+          "hazard_provenance": {
+            "title": "Hazard Provenance",
+            "type": "string"
+          },
+          "hazard_source": {
+            "title": "Hazard Source",
+            "type": "string"
+          },
+          "hazard_type": {
+            "title": "Hazard Type",
+            "type": "string"
+          },
+          "impact_version": {
+            "title": "Impact Version",
+            "type": "string"
+          },
+          "network_provenance": {
+            "title": "Network Provenance",
+            "type": "string"
+          },
+          "network_release_id": {
+            "title": "Network Release Id",
+            "type": "string"
+          },
+          "routing_data_pack": {
+            "title": "Routing Data Pack",
+            "type": "null"
+          },
+          "routing_unavailable_reason": {
+            "default": "ML API \u043d\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u044b\u043f\u0443\u0441\u043a \u0441\u043e\u0431\u044b\u0442\u0438\u044f \u0438 \u0440\u0430\u0441\u0447\u0451\u0442: ML-\u0441\u043b\u043e\u0439 \u0438 \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u0435 \u043c\u0430\u0440\u0448\u0440\u0443\u0442\u043e\u0432 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b.",
+            "title": "Routing Unavailable Reason",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "hazard_id",
+          "hazard_key",
+          "hazard_type",
+          "hazard_source",
+          "hazard_provenance",
+          "freight_provenance",
+          "network_provenance",
+          "network_release_id",
+          "graph_version",
+          "impact_version",
+          "computed_at"
+        ],
+        "title": "MvpContext",
+        "type": "object"
+      },
+      "MvpResponse": {
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/MvpContext"
+          },
+          "exposure": {
+            "$ref": "#/components/schemas/FreightExposureResponse"
+          },
+          "layers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MapLayer"
+            },
+            "title": "Layers",
+            "type": "object"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/MvpRoute"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "routes_truncated": {
+            "title": "Routes Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "context",
+          "exposure",
+          "layers",
+          "routes",
+          "routes_truncated"
+        ],
+        "title": "MvpResponse",
+        "type": "object"
+      },
+      "MvpRoute": {
+        "properties": {
+          "assignment_id": {
+            "title": "Assignment Id",
+            "type": "string"
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "destination_node_id": {
+            "title": "Destination Node Id",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_node_id": {
+            "title": "Origin Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "origin",
+          "destination",
+          "origin_node_id",
+          "destination_node_id"
+        ],
+        "title": "MvpRoute",
+        "type": "object"
+      },
       "RegionResponse": {
         "properties": {
           "country_code": {
@@ -2171,6 +2351,129 @@
           }
         },
         "summary": "Impacts"
+      }
+    },
+    "/api/v1/mvp": {
+      "get": {
+        "operationId": "mvp_api_v1_mvp_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Period Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Period End",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Run Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "freight_release_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Freight Release Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assignment_version",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Assignment Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MvpResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Version or context conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Required service unavailable"
+          }
+        },
+        "summary": "Mvp"
       }
     },
     "/api/v1/regions": {
