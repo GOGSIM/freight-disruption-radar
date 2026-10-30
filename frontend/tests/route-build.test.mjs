@@ -21,7 +21,7 @@ function build(overrides = {}) {
 }
 
 async function assertSharedRequest(expected) {
-  const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../dist/demo.html", import.meta.url), "utf8");
   const config = JSON.parse(await readFile(new URL("../dist/map-config.json", import.meta.url), "utf8"));
   const body = html.match(/body: JSON\.stringify\((\{[^\r\n]+\})\),/);
   assert.ok(body, "dashboard must embed the configured route request");
@@ -94,7 +94,7 @@ test("preview route context identifies the fixture rather than a custom API requ
 test("dashboard keeps freight and events on routing failure, clears stale metrics and recovers", async () => {
   const result = build();
   assert.equal(result.status, 0, result.stderr);
-  const html = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../dist/demo.html", import.meta.url), "utf8");
   const elements = new Map();
   const document = { querySelector(selector) {
     if (!elements.has(selector)) elements.set(selector, {

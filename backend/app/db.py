@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.app.settings import psycopg_database_url
 
-EXPECTED_ALEMBIC_VERSION = "202610220001"
+EXPECTED_ALEMBIC_VERSION = "202610230001"
 FOUNDATION_TABLES = (
     "meta.data_sources",
     "meta.dataset_releases",
@@ -18,15 +18,30 @@ FOUNDATION_TABLES = (
     "core.road_nodes",
     "core.road_edges",
     "core.zone_connectors",
+    "core.freight_zones",
     "core.freight_flows",
     "analytics.od_route_assignments",
     "analytics.od_route_edges",
+    "analytics.route_graph_snapshots",
+    "analytics.mv_edge_freight_load",
     "analytics.impact_runs",
     "analytics.hazard_road_impacts",
     "core.hazard_types",
     "core.hazard_events",
     "core.hazard_geometries",
+    "app.data_packs",
+    "app.freight_summary",
+    "app.freight_summary_commodities",
+    "app.hazards",
+    "app.hazard_exposures",
+    "app.hazard_exposure_commodities",
+    "app.risk_prediction",
+    "app.route_comparison",
 )
+
+
+class DatabaseUnavailable(RuntimeError):
+    """Raised when a configured PostgreSQL dependency cannot serve a request."""
 
 
 def database_url() -> str | None:
@@ -50,17 +65,27 @@ def connect():
 
 
 def _fetch_all(query: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
-    with connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(query, params)
-            return list(cur.fetchall())
+    try:
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, params)
+                return list(cur.fetchall())
+    except DatabaseUnavailable:
+        raise
+    except Exception as exc:
+        raise DatabaseUnavailable("Configured PostgreSQL database is unavailable") from exc
 
 
 def _fetch_one(query: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
-    with connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(query, params)
-            return cur.fetchone()
+    try:
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(query, params)
+                return cur.fetchone()
+    except DatabaseUnavailable:
+        raise
+    except Exception as exc:
+        raise DatabaseUnavailable("Configured PostgreSQL database is unavailable") from exc
 
 
 def list_data_packs() -> list[dict[str, Any]]:
@@ -292,7 +317,7 @@ def ready_status() -> dict[str, Any]:
         "missing_tables": missing_tables,
         "has_road_mode": has_road_mode,
         "postgis_version": postgis_version,
-        "error": None if ok else "Database foundation is not at the expected Week 6 state",
+        "error": None if ok else "Database is not at the expected migration head",
     }
 
 
@@ -472,7 +497,9 @@ def list_impacts(limit: int = 100) -> list[dict[str, Any]]:
         GROUP BY r.id,h.source_record_id,r.hazard_id,r.network_release_id,r.graph_version,
                  r.impact_version,r.method,r.buffer_m,r.computed_at,s.provenance_kind
         ORDER BY r.computed_at DESC,r.id DESC
-        """, (limit,))
+        """,
+        (limit,),
+    )
 
 
 def exposure_options() -> dict[str, Any]:
@@ -492,7 +519,9 @@ def exposure_options() -> dict[str, Any]:
     }
 
 
-def route_freight_exposure(run_id, freight_release_id, assignment_version, period_start, period_end):
+def route_freight_exposure(
+    run_id, freight_release_id, assignment_version, period_start, period_end
+):
     # Read metadata and aggregates from one consistent snapshot.
     with connect() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
@@ -501,7 +530,8 @@ def route_freight_exposure(run_id, freight_release_id, assignment_version, perio
                 WHERE a.network_release_id=r.network_release_id AND a.graph_version=r.graph_version
                   AND a.assignment_version=%s) AS has_assignments,
                 (h.start_at < %s::date::timestamp AT TIME ZONE 'UTC'
-                 AND (h.end_at IS NULL OR h.end_at >= %s::date::timestamp AT TIME ZONE 'UTC')) AS temporal_overlap
+                 AND (h.end_at IS NULL OR h.end_at >= %s::date::timestamp AT TIME ZONE 'UTC'))
+                 AS temporal_overlap
             FROM analytics.impact_runs r JOIN core.hazard_events h ON h.id=r.hazard_id
             WHERE r.id=%s AND EXISTS(SELECT 1 FROM meta.dataset_releases WHERE id=%s)
         """, (assignment_version,period_end,period_start,run_id,freight_release_id)).fetchone()

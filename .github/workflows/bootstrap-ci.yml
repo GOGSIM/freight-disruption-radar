@@ -195,7 +195,7 @@ jobs:
       - name: Install DB dependencies
         run: >
           python -m pip install "alembic>=1.16" "psycopg[binary]>=3.2"
-          "sqlalchemy>=2.0" "pydantic>=2.13" PyYAML pytest
+          "sqlalchemy>=2.0" "pydantic>=2.13" "fastapi>=0.140" PyYAML pytest
       - name: Start PostGIS
         run: >
           docker run -d --name freight-db
@@ -221,6 +221,10 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: alembic upgrade head
+      - name: Apply idempotent demo application seed
+        run: |
+          docker cp database freight-db:/tmp/database
+          docker exec freight-db psql -U freight -d freight -X -v ON_ERROR_STOP=1 -f /tmp/database/supabase_demo.sql
       - name: Load real OSM road snapshot
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
@@ -273,9 +277,44 @@ jobs:
           cmake -S cpp-router -B build/w7-native -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
           cmake --build build/w7-native --parallel 2
           python -m pytest backend/tests/test_od_assignment_db.py backend/tests/test_route_immutability_db.py -q
+      - name: Check Week 8 integrity and MVP analytics
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated
+          PYTHONPATH: build/w7-native
+        run: |
+          python -m pytest backend/tests/test_db_integrity_audit.py backend/tests/test_week8_migration_db.py backend/tests/test_seed_mvp_demo_db.py backend/tests/test_mvp_db.py backend/tests/test_impacts_db.py -q
+          python scripts/audit_db_integrity.py /tmp/week-8-audit.json
+          alembic downgrade 202610220001
+          alembic upgrade head
+          python -m pytest backend/tests/test_route_immutability_db.py backend/tests/test_mvp_db.py -q
       - name: Check downgrade and repeat upgrade
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: |
           alembic downgrade base
           alembic upgrade head
+
+  week8-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start clean synthetic MVP
+        run: docker compose -p freight-week8-ci up --build -d
+      - name: Verify API, DB/native risk path, and frontend
+        run: |
+          python scripts/verify_compose_mvp.py
+          docker compose -p freight-week8-ci exec -T -e WEEK8_DISPOSABLE_TEST_DB=1 api \
+            python -m pytest backend/tests/test_week8_db_native_e2e.py -q
+      - name: Repeat bootstrap and API restart on the same volume
+        run: |
+          docker compose -p freight-week8-ci run --rm bootstrap
+          docker compose -p freight-week8-ci restart api
+          python scripts/verify_compose_mvp.py
+          docker compose -p freight-week8-ci exec -T -e WEEK8_DISPOSABLE_TEST_DB=1 api \
+            python -m pytest backend/tests/test_week8_db_native_e2e.py -q
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose -p freight-week8-ci logs --no-color
+      - name: Remove clean-start project
+        if: always()
+        run: docker compose -p freight-week8-ci down -v --remove-orphans
