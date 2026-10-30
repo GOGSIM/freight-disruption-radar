@@ -41,7 +41,7 @@ def test_mvp_response_contract_is_frozen():
     import json
     from pathlib import Path
     from backend.app.mvp import MvpResponse
-    expected=json.loads((Path(__file__).parents[2]/'contracts/mvp-response-v1.json').read_text())
+    expected=json.loads((Path(__file__).parents[2]/'contracts/mvp-response-v1.json').read_text(encoding='utf-8'))
     assert MvpResponse.model_json_schema()==expected
 
 

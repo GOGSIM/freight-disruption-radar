@@ -71,7 +71,7 @@ Read-only `git merge-tree` is used for each combination. Tests run from exported
 temporary combined trees rather than merging their work into this branch.
 Our native module is rebuilt from the current source for the Python runs.
 
-**Existing cross-PR gate:** combining #22 and #23 without this branch already
+**Historical cross-PR gate (2026-10-25):** combining the exact #22/#23 heads above without this branch already
 fails `test_openapi_v1_matches_generated_snapshot`: #23 adds `/api/v1/mvp` and
 its schema while #22 freezes a snapshot without them. This is independently
 reproduced on tree `9993151cb978ab1aab33c3ae679cceca24f82d0b` (1 failed,
@@ -101,3 +101,21 @@ check passed, including the existing strict NumPy scalar matrix. No local Docker
 engine or migrated disposable PostgreSQL was available for a new DB clean-start;
 those are not claimed as local results. Existing upstream CI is not a substitute
 for combined-schema freeze reconciliation.
+
+## Review recheck on current main (2026-10-30)
+
+The branch now includes main `7102b87`, where the reviewed #22/#23 integration
+and updated OpenAPI snapshot have landed. The cross-PR snapshot mismatch above
+describes the original heads, not a current unresolved blocker. No frozen schema
+or API is changed by our review fix.
+
+Scenario lifecycle tests now exercise the actual module entrypoint through
+repeated persisted pagehide/pageshow cycles and final teardown, with ready drafts
+and pending configuration. Cached pages preserve their controller; a real final
+exit still aborts requests and prevents late responses from restoring controls.
+The page explains that a cached draft is memory-only, not persistently saved.
+
+The full Windows Python run additionally exposed a portable-test issue already
+present on main: the MVP contract test used the system cp1251 decoder for a UTF-8
+JSON file containing Cyrillic text. Explicit UTF-8 matches the generated schema;
+only the test's encoding is corrected, not the artifact or production model.

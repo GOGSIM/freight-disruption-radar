@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 import { mountScenarios, validateScenarioConfig, validateScenarioDraft } from "../src/features/scenarios/scenarios.js";
-import { buildRouteRequest } from "../src/features/routing/route-planner.js";
+import { buildRouteRequest, validateRiskLambda, validateRiskRouteRequest } from "../src/features/routing/route-planner.js";
 
 function fixture() { return { request: buildRouteRequest("zone-west", "zone-east") }; }
 function root() {
@@ -17,6 +18,74 @@ function root() {
   } };
 }
 const response = (value) => ({ ok: true, json: async () => structuredClone(value) });
+
+async function bootPage(fetcher) {
+  // Execute the real module's bootstrap once, as on a BFCache restoration:
+  // Back/Forward redispatches lifecycle events but does not reevaluate modules.
+  const document = root(), window = new EventTarget();
+  const source = (await readFile(new URL("../src/features/scenarios/scenarios.js", import.meta.url), "utf8"))
+    .replace(/^import[^\r\n]+\r?\n/, "")
+    .replace(/^export /gm, "");
+  vm.runInNewContext(source, {
+    document, window, fetch: fetcher, AbortController, structuredClone,
+    validateRiskLambda, validateRiskRouteRequest,
+  });
+  function transition(type, persisted) {
+    const event = new Event(type);
+    Object.defineProperty(event, "persisted", { value: persisted });
+    window.dispatchEvent(event);
+  }
+  return { document, transition, field: (id) => document.querySelector(`#${id}`) };
+}
+
+test("page bootstrap survives repeated cached Back/Forward restores and disposes on final exit", async () => {
+  const requests = [];
+  const { field, transition } = await bootPage(async (url, options) => {
+    requests.push({ url, options }); return response(fixture());
+  });
+  await new Promise(setImmediate);
+  assert.equal(field("scenario-status").dataset.state, "ready");
+  field("scenario-name").value = "Preserved draft";
+  field("scenario-lambda").value = "0";
+  field("scenario-form").handlers.submit({ preventDefault() {} });
+  for (let visit = 0; visit < 2; visit++) {
+    transition("pagehide", true);
+    transition("pageshow", true);
+    assert.equal(field("scenario-save").disabled, false);
+    assert.equal(field("scenario-name").value, "Preserved draft");
+    assert.equal(field("scenario-lambda").value, "0");
+    assert.equal(field("scenario-status").dataset.state, "draft");
+    assert.equal(requests[0].options.signal.aborted, false);
+    assert.equal(requests.length, 1, "restoration does not remount or reload the module");
+    field("scenario-form").handlers.submit({ preventDefault() {} });
+    assert.match(field("scenario-summary").textContent, /Preserved draft/);
+  }
+  await field("scenario-reload").handlers.click();
+  assert.equal(requests.length, 2, "reload still works after restoration");
+  assert.equal(field("scenario-status").dataset.state, "ready");
+  transition("pagehide", false);
+  assert.equal(requests[1].options.signal.aborted, true);
+  assert.equal(field("scenario-save").disabled, true);
+  await field("scenario-reload").handlers.click();
+  assert.equal(requests.length, 2, "final exit permanently disposes the controller");
+});
+
+for (const persisted of [true, false]) test(`pagehide persisted=${persisted} handles an in-flight config request`, async () => {
+  let finish, signal;
+  const { field, transition } = await bootPage((url, options) => {
+    signal = options.signal;
+    return new Promise((resolve) => { finish = resolve; });
+  });
+  assert.equal(field("scenario-status").dataset.state, "loading");
+  transition("pagehide", persisted);
+  if (persisted) transition("pageshow", true);
+  assert.equal(signal.aborted, !persisted);
+  finish(response(fixture()));
+  await new Promise(setImmediate);
+  assert.equal(field("scenario-save").disabled, !persisted);
+  assert.equal(field("scenario-data-pack").textContent, persisted ? "dev-mini" : "—");
+  assert.equal(field("scenario-status").dataset.state, persisted ? "ready" : "loading");
+});
 
 test("scenario drafts validate name and explicit lambda without accepting blank zero coercion", () => {
   assert.deepEqual(validateScenarioDraft("  Safer option  ", "0"), { name: "Safer option", risk_lambda: 0 });
@@ -109,5 +178,6 @@ test("scenario page explicitly discloses unavailable simulation and contains no 
   assert.match(html, /Scenario simulation is unavailable/);
   assert.match(html, /no baseline route has been requested/i);
   assert.match(html, /do not produce route or risk results/);
+  assert.match(html, /Returning with Back\/Forward may preserve it in browser memory/);
   assert.doesNotMatch(html, /<svg|<canvas|localStorage|sessionStorage/);
 });

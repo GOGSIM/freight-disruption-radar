@@ -102,6 +102,13 @@ export function mountScenarios(root, fetcher = fetch) {
 
 if (typeof document !== "undefined" && document.querySelector("#scenario-form")) {
   const controller = mountScenarios(document);
-  window.addEventListener("pagehide", () => controller.dispose(), { once: true });
+  const onPageHide = (event) => {
+    // A cached document resumes with this controller; modules are not rerun.
+    if (event.persisted) return;
+    controller.dispose();
+    window.removeEventListener("pagehide", onPageHide);
+  };
+  // Do not use once: a cached visit must not consume the final-exit cleanup.
+  window.addEventListener("pagehide", onPageHide);
   controller.reload();
 }

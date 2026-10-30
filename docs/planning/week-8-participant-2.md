@@ -30,8 +30,8 @@ objective and lambda-zero equivalence. Native tests cover signed IDs, directed
 disconnection, repeated calls, zero routes and numeric extremes.
 
 The shared REST/OpenAPI/error-envelope work belongs to participant 3, PR #22.
-On current main, unreachable routes map to HTTP 422; PR #22 introduces
-RouteNotFound and maps them to 404. The new HTTP regression chooses that exact
+On the original base `1ce6c0e`, unreachable routes map to HTTP 422; merged PR #22
+introduces RouteNotFound and maps them to 404. The new HTTP regression chooses that exact
 published behavior based on the adapter type present, rather than accepting
 either status indiscriminately. This branch does not rewrite shared API/schema
 files or create a competing OpenAPI snapshot. Invalid request 422, unknown pack
@@ -51,10 +51,12 @@ explicitly outside the Week 8 skeleton requirement.
 
 ## Other participants and limits
 
-PR #22 head `9199c0b`: PostgreSQL feature source, safe errors/OpenAPI freeze and
+Original compatibility snapshots: PR #22 head `9199c0b`: PostgreSQL feature source, safe errors/OpenAPI freeze and
 Compose orchestration. PR #23 head `fc6d3ef`: DB integrity, final MVP analytics
-and map. Neither is merged into this delivery branch. Integration checks use
-temporary combined snapshots, preserving authorship and a participant-2-only diff.
+and map. Initial integration checks used temporary combined snapshots. On
+2026-10-30 the delivery branch was synchronized with main `7102b87`, which
+already contains both participants' reviewed implementations. The PR diff
+against main still contains only participant 2's changes.
 Scenario navigation is inside the existing route-planner panel so PR #23 can
 rename the legacy dashboard to `demo.html` and keep its own MVP entrypoint.
 
@@ -68,3 +70,15 @@ and real-data acceptance remain the integration gates owned by participants 1/3.
 Run the normal frontend tests/build and Python/native checks. Native benchmark
 instructions, actual measurements and compatibility snapshot results are recorded
 in `docs/benchmarks/week-8-router.md`. Required reviews: participants 1 and 3.
+
+## Review follow-up: page lifecycle (2026-10-30)
+
+The real scenario entrypoint now preserves its controller, draft and pending
+configuration request on `pagehide` with `persisted=true`. The HTML lifecycle
+[defines this as a reusable cached document](https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-pagetransitionevent-interface),
+not a final teardown. Modules are not reexecuted on restoration. A later
+non-persisted exit still disposes the controller, aborts the request and removes
+the listener; a cached visit must not consume a once-only listener. VM/DOM
+regressions execute the real bootstrap once and dispatch multiple cache/restore
+cycles plus final exits, both with loaded drafts and in-flight configuration.
+This does not add a scenario backend, route calculation or persistent storage.
