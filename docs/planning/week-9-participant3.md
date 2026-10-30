@@ -15,8 +15,10 @@ an explicit valid interval and map zone and commodity codes for its release.
 The Week 3 FAF CLI, summary/EDA and staging JSON keys are preserved. Eurostat
 v0 parses a pinned local JSON-stat 2.0 `road_go_cta_gtt` extract. It is
 cross-trade only. One `THS_T` unit becomes 1000 metric tonnes; total-category,
-flagged, missing and invalid cells are counted as rejections. NST 2007 codes
-remain source codes. Monetary fields remain null. No Eurostat pack can route
+flagged, missing and invalid cells are counted as rejections. Detailed NST 2007
+codes are `GT01` through `GT20` and remain source codes; `TOTAL` is excluded.
+The transport-type selection must choose either `TOTAL` or its components
+(`OWN`/`HIRE`) to avoid double counting. Monetary fields remain null. No Eurostat pack can route
 until a compatible graph exists. Participant №1 can use the coding schemes,
 nullable monetary fields and `planned` pack in the future EU schema/selector.
 Participant №2 continues to see only the two loaded graph packs through the

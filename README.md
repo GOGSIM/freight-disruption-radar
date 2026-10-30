@@ -264,7 +264,9 @@ Week 9 adds a source-neutral freight provider boundary. The `road_go_cta_gtt`
 Eurostat adapter reads a **pinned local** JSON-stat 2.0 file; it does not fetch
 the changing upstream dataset during a run. The committed
 `eurostat-cross-trade-v0` input is a hand-authored teaching fixture, and its
-catalog entry is `planned` with no graph. To check the adapter and write a
+catalog entry is `planned` with no graph. It accepts detailed `GT01`–`GT20`
+commodity codes and rejects a selection combining `TOTAL` transport with
+`OWN`/`HIRE` components. To check the adapter and write a
 reproducibility report:
 
 ```powershell

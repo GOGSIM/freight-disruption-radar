@@ -34,7 +34,7 @@ def test_pinned_cross_trade_extract_is_reproducible(tmp_path: Path) -> None:
     assert (row.origin_zone_code, row.destination_zone_code, row.commodity_code) == (
         "NL",
         "DE",
-        "01",
+        "GT01",
     )
     assert row.tonnage == 1500
     assert (row.monetary_value, row.currency_code, row.price_basis) == (None, None, None)
@@ -100,3 +100,45 @@ def test_missing_cell_and_wrong_unit_are_explicit(tmp_path: Path) -> None:
     result = provider.validate(provider.extract())
     assert not result.ok
     assert any(issue.code == "EUROSTAT_UNIT" for issue in result.issues)
+
+
+def test_only_detailed_nst_codes_are_loaded() -> None:
+    provider = EurostatProvider(PACK / "manifest.yaml", PACK / "observations.json")
+    raw = provider.extract()
+    del raw["dimension"]["nst07"]["category"]["index"]["GT02"]
+    raw["dimension"]["nst07"]["category"]["index"]["GT20"] = 1
+    provider.manifest.selection["nst07"] = ["GT01", "GT20", "TOTAL"]
+    raw["status"] = {}
+
+    assert provider.validate(raw).ok
+    rows = provider.normalize(raw)
+    assert [row.commodity_code for row in rows] == ["GT01", "GT20"]
+    assert sum(row.tonnage for row in rows) == 4250
+    assert provider.rejection_reasons == {"aggregate_or_unsupported_code": 1}
+
+
+def test_total_and_transport_components_cannot_be_selected_together() -> None:
+    provider = EurostatProvider(PACK / "manifest.yaml", PACK / "observations.json")
+    raw = provider.extract()
+    raw["size"][2] = 3
+    raw["dimension"]["tra_type"]["category"]["index"] = {
+        "TOTAL": 0,
+        "OWN": 1,
+        "HIRE": 2,
+    }
+    raw["value"] = {"0": 10, "3": 4, "6": 6}
+    raw["status"] = {}
+    provider.manifest.selection["nst07"] = ["GT01"]
+    provider.manifest.selection["tra_type"] = ["TOTAL", "OWN", "HIRE"]
+
+    result = provider.validate(raw)
+    assert not result.ok
+    assert any(
+        issue.code == "EUROSTAT_OVERLAPPING_TRA_TYPE" for issue in result.issues
+    )
+
+    provider.manifest.selection["tra_type"] = ["OWN", "HIRE"]
+    assert provider.validate(raw).ok
+    rows = provider.normalize(raw)
+    assert len(rows) == 2
+    assert sum(row.tonnage for row in rows) == 10000

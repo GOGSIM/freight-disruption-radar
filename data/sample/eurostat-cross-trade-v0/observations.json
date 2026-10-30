@@ -9,7 +9,7 @@
     "tra_type": {"category": {"index": {"TOTAL": 0}}},
     "c_load": {"category": {"index": {"NL": 0}}},
     "c_unload": {"category": {"index": {"DE": 0}}},
-    "nst07": {"category": {"index": {"01": 0, "02": 1, "TOTAL": 2}}},
+    "nst07": {"category": {"index": {"GT01": 0, "GT02": 1, "TOTAL": 2}}},
     "geo": {"category": {"index": {"BE": 0}}},
     "time": {"category": {"index": {"2024": 0}}}
   },

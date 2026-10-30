@@ -19,6 +19,7 @@ from etl.providers.freight import (
 )
 
 DATASET_CODE = "road_go_cta_gtt"
+DETAILED_NST07_CODE = re.compile(r"GT(?:0[1-9]|1[0-9]|20)")
 REQUIRED_DIMENSIONS = frozenset(
     {"freq", "unit", "tra_type", "c_load", "c_unload", "nst07", "geo", "time"}
 )
@@ -91,6 +92,13 @@ class EurostatProvider(FreightProvider):
             issues.append(
                 ValidationIssue(
                     code="EUROSTAT_UNIT", message="expected annual data in thousand tonnes"
+                )
+            )
+        if "TOTAL" in selection["tra_type"] and len(selection["tra_type"]) > 1:
+            issues.append(
+                ValidationIssue(
+                    code="EUROSTAT_OVERLAPPING_TRA_TYPE",
+                    message="TOTAL cannot be selected with its transport-type components",
                 )
             )
         try:
@@ -191,7 +199,7 @@ class EurostatProvider(FreightProvider):
         if (
             not re.fullmatch(r"[A-Z]{2}", dims["c_load"])
             or not re.fullmatch(r"[A-Z]{2}", dims["c_unload"])
-            or not re.fullmatch(r"[0-9]{2}", dims["nst07"])
+            or not DETAILED_NST07_CODE.fullmatch(dims["nst07"])
         ):
             return "aggregate_or_unsupported_code"
         if not re.fullmatch(r"[0-9]{4}", dims["time"]) or not 1 <= int(dims["time"]) <= 9998:
