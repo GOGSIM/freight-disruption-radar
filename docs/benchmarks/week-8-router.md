@@ -119,3 +119,11 @@ The full Windows Python run additionally exposed a portable-test issue already
 present on main: the MVP contract test used the system cp1251 decoder for a UTF-8
 JSON file containing Cyrillic text. Explicit UTF-8 matches the generated schema;
 only the test's encoding is corrected, not the artifact or production model.
+
+Follow-up verification: frontend 81/81 plus production build, native Release
+CTest 46/46 and extended pybind checks pass. Python: 151 passed, 70 skipped,
+44 subtests passed; skips still require local DB/ML/artifact dependencies.
+Read-only merge checks against Week 9 heads `943ae86` (participant 1) and
+`38f33c5` (participant 3) are text-conflict-free. Our packaging test was moved
+within its existing file, unchanged, to avoid competing EOF insertions with the
+data-pack test. This is not a claim of complete Week 9 functional acceptance.
