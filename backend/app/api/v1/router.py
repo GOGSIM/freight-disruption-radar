@@ -40,6 +40,7 @@ from backend.app.schemas import (
     RouteCompareRequest,
     RouteComparisonResponse,
 )
+from etl.data_packs import catalog_rows
 from ml.inference.service import (
     RiskContextMismatch,
     RiskEntityNotFound,
@@ -119,11 +120,12 @@ def get_demo_state() -> DemoStateRequest:
 
 
 @router.get("/data-packs", response_model=list[DataPackResponse])
-def list_data_packs() -> list[DataPackResponse]:
+def list_data_packs(request: Request) -> list[DataPackResponse]:
     rows = try_database(db.list_data_packs)
-    if rows is not None:
-        return [DataPackResponse.model_validate(item) for item in rows]
-    return [DataPackResponse.model_validate(item) for item in load_example("data-packs.json")]
+    return [
+        DataPackResponse.model_validate(item)
+        for item in catalog_rows(request.app.state.router_registry, rows)
+    ]
 
 
 @router.get("/regions", response_model=list[RegionResponse])

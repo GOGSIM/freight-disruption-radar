@@ -17,6 +17,7 @@ from backend.app.schemas import (
     RouteComparisonResponse,
     RouteVariant,
 )
+from etl.data_packs import ROUTABLE_MANIFESTS
 from etl.providers.road_graph import (
     RoadGraphSnapshot,
     RoadNodeRecord,
@@ -24,11 +25,7 @@ from etl.providers.road_graph import (
 )
 from ml.inference.service import RiskContextMismatch, RiskPredictionBatch
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA_PACKS = {
-    "dev-mini": ROOT / "data" / "sample" / "dev-mini" / "manifest.yaml",
-    "osm-houston-downtown": (ROOT / "data" / "sample" / "osm-houston-downtown" / "manifest.yaml"),
-}
+DATA_PACKS = ROUTABLE_MANIFESTS
 RISK_VERSIONS = {
     "dev-mini": "fixture-risk-v1",
     "osm-houston-downtown": "osm-road-class-proxy-v1",
