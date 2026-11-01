@@ -119,11 +119,15 @@ def get_demo_state() -> DemoStateRequest:
 
 
 @router.get("/data-packs", response_model=list[DataPackResponse])
-def list_data_packs() -> list[DataPackResponse]:
+def list_data_packs(request: Request) -> list[DataPackResponse]:
     rows = try_database(db.list_data_packs)
+    names = {row["id"]: row for row in load_example("data-packs.json")}
     if rows is not None:
-        return [DataPackResponse.model_validate(item) for item in rows]
-    return [DataPackResponse.model_validate(item) for item in load_example("data-packs.json")]
+        names.update({row["id"]: row for row in rows})
+    return [
+        DataPackResponse.model_validate(item)
+        for item in request.app.state.router_registry.catalog_rows(list(names.values()))
+    ]
 
 
 @router.get("/regions", response_model=list[RegionResponse])
