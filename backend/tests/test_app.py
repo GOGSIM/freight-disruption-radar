@@ -99,6 +99,40 @@ class AppTests(unittest.TestCase):
 
         self.assertTrue(expected_paths.issubset(paths))
 
+    def test_database_catalog_includes_registered_houston_graph(self) -> None:
+        rows = [
+            {"id": "dev-mini", "name": "DB Mini", "status": "ready",
+             "graph_version": "old-version"},
+            {"id": "us-gulf", "name": "US Gulf", "status": "planned",
+             "graph_version": None},
+        ]
+        with patch("backend.app.db.is_configured", return_value=True), patch(
+            "backend.app.db.list_data_packs", return_value=rows
+        ):
+            response = self.client.get("/api/v1/data-packs")
+        self.assertEqual(response.status_code, 200)
+        catalog = {row["id"]: row for row in response.json()}
+        self.assertEqual(catalog["dev-mini"]["name"], "DB Mini")
+        self.assertEqual(catalog["us-gulf"]["status"], "planned")
+        for pack in ("dev-mini", "osm-houston-downtown"):
+            roads = self.client.get("/api/v1/roads", params={"data_pack": pack})
+            self.assertEqual(roads.status_code, 200)
+            self.assertEqual(catalog[pack]["status"], "ready")
+            self.assertEqual(catalog[pack]["graph_version"], roads.json()["graph_version"])
+
+    def test_catalog_does_not_advertise_unregistered_graph_as_ready(self) -> None:
+        from backend.app.routing import RouterRegistry
+
+        self.client.app.state.router_registry = RouterRegistry({})
+        rows = [{"id": "custom-pack", "name": "Custom", "status": "ready",
+                 "graph_version": "custom-v1"}]
+        with patch("backend.app.db.list_data_packs", return_value=rows):
+            response = self.client.get("/api/v1/data-packs")
+        self.assertEqual(response.status_code, 200)
+        for row in response.json():
+            self.assertEqual(row["status"], "planned")
+            self.assertIsNone(row["graph_version"])
+
     def test_hazards_support_week_5_filters(self) -> None:
         response = self.client.get(
             "/api/v1/hazards",

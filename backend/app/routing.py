@@ -84,6 +84,20 @@ class RouterRegistry:
         except KeyError as exc:
             raise UnknownDataPack(f"Unknown data pack: {data_pack}") from exc
 
+    def catalog_rows(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        catalog = {
+            row["id"]: {**row, "status": "planned", "graph_version": None}
+            for row in rows
+        }
+        for pack_id, entry in self._entries.items():
+            catalog[pack_id] = {
+                "id": pack_id,
+                "name": catalog.get(pack_id, {}).get("name", pack_id),
+                "status": "ready",
+                "graph_version": entry.snapshot.graph_version,
+            }
+        return sorted(catalog.values(), key=lambda row: (row["status"] != "ready", row["id"]))
+
     def shortest_path(self, data_pack: str, source: int, target: int) -> dict[str, Any]:
         entry = self.entry_for(data_pack)
         if entry.graph is None:
