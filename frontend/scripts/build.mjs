@@ -343,6 +343,7 @@ await writeFile(
 
         <article class="panel wide">
           <h2>Route Planner</h2>
+          <p><a href="./scenarios.html" style="color:#89d7c6">Scenario draft workspace (not applied to routes) →</a></p>
           <form class="route-planner" id="route-planner">
             <label class="route-field">
               Origin
@@ -562,6 +563,13 @@ await copyFile(
 );
 
 console.log("frontend demo build ok");
+
+// Week 8 participant 2: a draft-only workspace, not a scenario backend.
+await copyFile(resolve(root, "src/features/scenarios/scenarios.html"), resolve(root, "dist/scenarios.html"));
+await writeFile(resolve(root, "dist/scenarios.js"), (await readFile(
+  resolve(root, "src/features/scenarios/scenarios.js"), "utf8",
+)).replace("../routing/route-planner.js", "./route-planner.js"));
+await writeFile(resolve(root, "dist/scenarios-config.json"), JSON.stringify({ request: routeRequest }, null, 2) + "\n");
 
 for (const [source, target] of [
   ["src/features/freight/analytics.html", "analytics.html"],
