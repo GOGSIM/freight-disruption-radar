@@ -13,7 +13,12 @@ ROUTABLE_MANIFESTS = {
     "osm-houston-downtown": ROOT / "data" / "sample" / "osm-houston-downtown" / "manifest.yaml",
 }
 EUROSTAT_MANIFEST = ROOT / "data" / "sample" / "eurostat-cross-trade-v0" / "manifest.yaml"
-PLANNED_NAMES = {"us-gulf": "US Gulf", "eurostat-cross-trade-v0": "Eurostat Cross-trade v0"}
+EUROSTAT_REAL_MANIFEST = ROOT / "data" / "packs" / "eu-nl-de-be-2024" / "manifest.yaml"
+PLANNED_NAMES = {
+    "us-gulf": "US Gulf",
+    "eurostat-cross-trade-v0": "Eurostat Cross-trade v0",
+    "eu-nl-de-be-2024": "NL to DE, Belgian carriers (2024)",
+}
 READY_NAMES = {
     "dev-mini": "Development Mini Pack",
     "osm-houston-downtown": "OpenStreetMap Houston Downtown",
@@ -44,14 +49,21 @@ def catalog_rows(
         )
         rows[pack_id] = {
             "id": pack_id,
-            "name": rows.get(pack_id, {}).get("name", READY_NAMES[pack_id]),
+            "name": rows.get(pack_id, {}).get(
+                "name", READY_NAMES.get(pack_id, PLANNED_NAMES.get(pack_id, pack_id))
+            ),
             "status": "ready" if ready else "planned",
             "graph_version": manifest.graph_version if ready else None,
         }
     eurostat = load_manifest(EUROSTAT_MANIFEST)
     if eurostat.name != "eurostat-cross-trade-v0" or eurostat.graph_version is not None:
         raise ValueError("Eurostat v0 must remain a freight-only planned pack")
+    real_eurostat = load_manifest(EUROSTAT_REAL_MANIFEST)
+    if real_eurostat.name != "eu-nl-de-be-2024" or real_eurostat.type != "real":
+        raise ValueError("Invalid real Eurostat pack manifest")
     for pack_id, name in PLANNED_NAMES.items():
+        if pack_id in ROUTABLE_MANIFESTS:
+            continue
         rows[pack_id] = {
             "id": pack_id,
             "name": rows.get(pack_id, {}).get("name", name),

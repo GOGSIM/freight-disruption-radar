@@ -263,6 +263,10 @@ def impacts(limit: int = Query(default=100, ge=1, le=200)):
 @router.post("/risk/predict", response_model=RiskPredictResponse)
 def predict_risk(payload: RiskPredictRequest, request: Request) -> RiskPredictResponse:
     try:
+        if payload.data_pack == "eu-nl-de-be-2024":
+            raise RiskServiceUnavailable(
+                "EU risk inference is unavailable: no validated EU feature calculation or model"
+            )
         entry = request.app.state.router_registry.entry_for(payload.data_pack)
         prediction = request.app.state.risk_service.predict(
             data_pack=payload.data_pack,
@@ -307,8 +311,11 @@ def freight_exposure(
     if not db.is_configured():
         raise HTTPException(status_code=503, detail="Database is not configured")
     try:
-        return FreightExposureResponse.model_validate(db.route_freight_exposure(
-            run_id, freight_release_id, assignment_version, period_start, period_end))
+        return FreightExposureResponse.model_validate(
+            db.route_freight_exposure(
+                run_id, freight_release_id, assignment_version, period_start, period_end
+            )
+        )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception:

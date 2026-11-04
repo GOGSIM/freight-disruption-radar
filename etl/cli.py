@@ -11,7 +11,10 @@ from etl.manifest import load_manifest
 from etl.providers.eurostat import EurostatProvider
 from etl.providers.faf import FafJsonStore, FafProvider, build_eda_summary, build_freight_summary
 from etl.providers.freight import FreightJsonStore
+from etl.providers.gdacs_geojson import GdacsGeoJsonProvider
 from etl.providers.hazards import HazardProvider, build_hazard_list
+from etl.providers.postgres_freight import MissingFreightMapping, PostgresFreightStore
+from etl.providers.postgres_gdacs import PostgresGdacsStore
 from etl.providers.road_graph import RoadGraphProvider
 
 
@@ -45,6 +48,22 @@ def build_parser() -> argparse.ArgumentParser:
     eurostat.add_argument("--input", required=True, help="Local JSON-stat 2.0 file")
     eurostat.add_argument("--state-path", default="data/processed/eurostat-state.json")
     eurostat.add_argument("--report-json", default="data/processed/eurostat-report.json")
+    eurostat.add_argument("--database-url", help="Load a pinned real extract into PostgreSQL")
+    eurostat.add_argument(
+        "--zone-release-id", type=int, help="Reviewed boundary release containing NL/DE zones"
+    )
+    eurostat.add_argument(
+        "--prepare-only",
+        action="store_true",
+        help="Create release and NST mappings before zone setup",
+    )
+    gdacs_geojson = ingest_subparsers.add_parser(
+        "gdacs-geojson", help="Ingest a pinned GDACS Events API FeatureCollection"
+    )
+    gdacs_geojson.add_argument("--manifest", required=True)
+    gdacs_geojson.add_argument("--input", required=True)
+    gdacs_geojson.add_argument("--database-url")
+    gdacs_geojson.add_argument("--report-json", default="data/processed/gdacs-report.json")
     road_graph = ingest_subparsers.add_parser(
         "road-graph",
         help="Validate and normalize a road graph snapshot",
@@ -106,21 +125,87 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     if args.command == "ingest" and args.provider == "eurostat":
-        provider = EurostatProvider(
-            args.manifest, args.input, store=FreightJsonStore(args.state_path)
+        manifest = load_manifest(args.manifest)
+        if args.prepare_only and not args.database_url:
+            print("error: --prepare-only requires --database-url")
+            return 1
+        store = (
+            PostgresFreightStore(args.database_url, manifest, args.zone_release_id)
+            if args.database_url
+            else FreightJsonStore(args.state_path)
         )
-        result = provider.run()
+        provider = EurostatProvider(args.manifest, args.input, store=store)
+        if args.prepare_only:
+            raw = provider.extract()
+            validation = provider.validate(raw)
+            if not validation.ok:
+                for issue in validation.issues:
+                    print(f"{issue.severity}: {issue.code}: {issue.message}")
+                return 1
+            print(f"eurostat release prepared: release_id={store.prepare_release()}")
+            return 0
+        try:
+            result = provider.run()
+        except MissingFreightMapping as exc:
+            _write_json(
+                args.report_json,
+                {
+                    "provider": "eurostat",
+                    "status": "failed_mapping",
+                    "input_sha256": provider.input_sha256,
+                    "error": str(exc),
+                },
+            )
+            print(f"error: EUROSTAT_MAPPING: {exc}")
+            return 1
         if not result.validation.ok:
             for issue in result.validation.issues:
                 print(f"{issue.severity}: {issue.code}: {issue.message}")
+            _write_json(
+                args.report_json,
+                {
+                    "provider": "eurostat",
+                    "status": "failed_validation",
+                    "input_sha256": provider.input_sha256,
+                    "issues": [issue.model_dump() for issue in result.validation.issues],
+                },
+            )
             return 1
-        _write_json(args.report_json, provider.record_provenance())
+        report = provider.record_provenance()
+        if args.database_url:
+            report["database_release_id"] = store.release_id
+            report["zone_release_id"] = store.zone_release_id
+        _write_json(args.report_json, report)
         print(
             "eurostat ingest ok: "
             f"inserted={result.load.inserted_count} "
             f"updated={result.load.updated_count} "
             f"skipped={result.load.skipped_count} "
             f"rejected={provider.rejected_count}"
+        )
+        return 0
+    if args.command == "ingest" and args.provider == "gdacs-geojson":
+        store = PostgresGdacsStore(args.database_url) if args.database_url else None
+        provider = GdacsGeoJsonProvider(args.manifest, args.input, store=store)
+        result = provider.run()
+        if not result.validation.ok:
+            for issue in result.validation.issues:
+                print(f"{issue.severity}: {issue.code}: {issue.message}")
+            _write_json(
+                args.report_json,
+                {
+                    **provider.record_provenance(),
+                    "status": "failed_validation",
+                    "issues": [issue.model_dump() for issue in result.validation.issues],
+                },
+            )
+            return 1
+        _write_json(args.report_json, provider.record_provenance())
+        print(
+            "gdacs ingest ok: "
+            f"inserted={result.load.inserted_count} "
+            f"skipped={result.load.skipped_count} "
+            f"outside_scope={provider.rejection_reasons.get('outside_selected_countries', 0)}"
         )
         return 0
     if args.command == "ingest" and args.provider == "road-graph":
