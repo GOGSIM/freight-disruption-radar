@@ -17,6 +17,7 @@ from backend.app.schemas import (
     RouteComparisonResponse,
     RouteVariant,
 )
+from etl.data_packs import ROUTABLE_MANIFESTS
 from etl.providers.road_graph import (
     RoadGraphSnapshot,
     RoadNodeRecord,
@@ -24,11 +25,7 @@ from etl.providers.road_graph import (
 )
 from ml.inference.service import RiskContextMismatch, RiskPredictionBatch
 
-ROOT = Path(__file__).resolve().parents[2]
-DATA_PACKS = {
-    "dev-mini": ROOT / "data" / "sample" / "dev-mini" / "manifest.yaml",
-    "osm-houston-downtown": (ROOT / "data" / "sample" / "osm-houston-downtown" / "manifest.yaml"),
-}
+DATA_PACKS = ROUTABLE_MANIFESTS
 RISK_VERSIONS = {
     "dev-mini": "fixture-risk-v1",
     "osm-houston-downtown": "osm-road-class-proxy-v1",
@@ -83,20 +80,6 @@ class RouterRegistry:
             return self._entries[data_pack]
         except KeyError as exc:
             raise UnknownDataPack(f"Unknown data pack: {data_pack}") from exc
-
-    def catalog_rows(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        catalog = {
-            row["id"]: {**row, "status": "planned", "graph_version": None}
-            for row in rows
-        }
-        for pack_id, entry in self._entries.items():
-            catalog[pack_id] = {
-                "id": pack_id,
-                "name": catalog.get(pack_id, {}).get("name", pack_id),
-                "status": "ready",
-                "graph_version": entry.snapshot.graph_version,
-            }
-        return sorted(catalog.values(), key=lambda row: (row["status"] != "ready", row["id"]))
 
     def shortest_path(self, data_pack: str, source: int, target: int) -> dict[str, Any]:
         entry = self.entry_for(data_pack)

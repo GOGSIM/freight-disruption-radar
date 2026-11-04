@@ -32,6 +32,22 @@ async function assertSharedRequest(expected) {
   assert.equal(Object.hasOwn(config.request, "risk_lambda"), false);
 }
 
+test("scenario skeleton is packaged with the validated baseline, without enabling simulation", async () => {
+  const result = build({ VITE_ROUTE_RISK_LAMBDA: "0" });
+  assert.equal(result.status, 0, result.stderr);
+  const config = JSON.parse(await readFile(new URL("../dist/scenarios-config.json", import.meta.url), "utf8"));
+  assert.deepEqual(config.request, { ...fixture,
+    risk_context: { ...fixture.risk_context, risk_lambda: 0 } });
+  const html = await readFile(new URL("../dist/scenarios.html", import.meta.url), "utf8");
+  const script = await readFile(new URL("../dist/scenarios.js", import.meta.url), "utf8");
+  assert.match(html, /scenarios\.js/);
+  assert.match(script, /from "\.\/route-planner\.js"/);
+  assert.doesNotMatch(script, /from "\.\.\/routing\//);
+  assert.match(script, /Scenario simulation is unavailable/);
+  const exposure = await readFile(new URL("../dist/exposure.html", import.meta.url), "utf8");
+  assert.match(exposure, /href="\.\/scenarios\.html"/);
+});
+
 test("production build shares nested default and custom risk contexts with dashboard and map", async () => {
   let result = build();
   assert.equal(result.status, 0, result.stderr);

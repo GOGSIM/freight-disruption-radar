@@ -129,7 +129,7 @@ RouteResult shortest_path(
     std::vector<NodeId> nodes{target};
     std::vector<EdgeId> edges;
     double total_distance = 0.0;
-    double risk_distance_sum = 0.0;
+    double maximum_edge_distance = 0.0;
     double max_edge_risk = 0.0;
     NodeId current = target;
     while (current != source) {
@@ -137,7 +137,10 @@ RouteResult shortest_path(
         const double edge_distance = previous_edge_distances.at(current);
         const double edge_risk = previous_edge_risks.at(current);
         total_distance += edge_distance;
-        risk_distance_sum += edge_distance * edge_risk;
+        if (!std::isfinite(total_distance)) {
+            throw std::invalid_argument("route distance must remain finite");
+        }
+        maximum_edge_distance = std::max(maximum_edge_distance, edge_distance);
         max_edge_risk = std::max(max_edge_risk, edge_risk);
         current = previous_nodes.at(current);
         nodes.push_back(current);
@@ -145,12 +148,25 @@ RouteResult shortest_path(
 
     std::reverse(nodes.begin(), nodes.end());
     std::reverse(edges.begin(), edges.end());
+    // Scaling by the largest selected edge avoids distance*risk underflow for
+    // subnormal distances without changing the weighted-mean definition.
+    double scaled_distance_sum = 0.0;
+    double scaled_risk_sum = 0.0;
+    for (std::size_t index = 1; index < nodes.size(); ++index) {
+        const auto node = nodes[index];
+        const double weight = previous_edge_distances.at(node) / maximum_edge_distance;
+        scaled_distance_sum += weight;
+        scaled_risk_sum += weight * previous_edge_risks.at(node);
+    }
+    // The mathematical weighted mean cannot exceed the largest selected risk;
+    // correct only the possible final division/summation roundoff, not inputs.
+    const double weighted_risk = std::min(scaled_risk_sum / scaled_distance_sum, max_edge_risk);
     return {
         RouteStatus::ok,
         std::move(nodes),
         std::move(edges),
         total_distance,
-        risk_distance_sum / total_distance,
+        weighted_risk,
         max_edge_risk,
         expanded_nodes,
     };

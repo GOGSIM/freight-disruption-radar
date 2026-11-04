@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scenario drafts · Freight Disruption Radar</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101e28; color: #edf4f7; font: 16px/1.55 system-ui, sans-serif; }
+    main { max-width: 900px; margin: auto; padding: 28px 20px; }
+    a { color: #8be1cd; } h1 { margin-bottom: 8px; } h2 { font-size: 20px; }
+    section { padding: 22px; margin: 20px 0; border: 1px solid #41606d; border-radius: 10px; }
+    p { overflow-wrap: anywhere; } .muted { color: #b1c4ce; }
+    .notice { border-left: 4px solid #eeb76f; padding: 12px 18px; background: #263540; }
+    dl { display: grid; grid-template-columns: minmax(140px, 1fr) 3fr; gap: 8px 16px; }
+    dt { color: #b1c4ce; } dd { margin: 0; overflow-wrap: anywhere; }
+    label { display: block; margin: 16px 0; }
+    input { display: block; width: 100%; margin-top: 6px; padding: 11px; background: #203846; color: inherit; border: 1px solid #61818f; border-radius: 5px; font: inherit; }
+    button { padding: 11px 16px; margin: 6px 10px 6px 0; background: #254957; color: inherit; border: 1px solid #61818f; border-radius: 5px; cursor: pointer; font: inherit; }
+    button:disabled, input:disabled { opacity: .6; cursor: not-allowed; }
+    :focus-visible { outline: 3px solid #f3c47e; outline-offset: 3px; }
+    #scenario-status { min-height: 3em; } [data-state="error"] { color: #ffb5a5; }
+    @media (max-width: 600px) { dl { grid-template-columns: 1fr; gap: 4px; } dd { margin-bottom: 10px; } section { padding: 16px; } }
+  </style>
+</head>
+<body>
+<main>
+  <nav aria-label="Project pages"><a href="./index.html">Dashboard</a> · <a href="./map.html">Route map</a></nav>
+  <h1>Scenario draft workspace</h1>
+  <p class="notice">Week 8 skeleton only. Scenario simulation is unavailable. Drafts are not sent to the API, do not modify the baseline, and do not produce route or risk results.</p>
+  <section aria-labelledby="baseline-heading">
+    <h2 id="baseline-heading">Configured baseline context</h2>
+    <p class="muted">Context only: no baseline route has been requested on this page. Model and graph availability are not verified here.</p>
+    <dl>
+      <dt>Data pack</dt><dd id="scenario-data-pack">—</dd>
+      <dt>Hazard ID</dt><dd id="scenario-hazard-id">—</dd>
+      <dt>Impact version</dt><dd id="scenario-impact-version">—</dd>
+      <dt>Requested model</dt><dd id="scenario-model-version">—</dd>
+      <dt>Baseline risk lambda</dt><dd id="scenario-baseline-lambda">—</dd>
+    </dl>
+    <button id="scenario-reload" type="button">Reload baseline context</button>
+  </section>
+  <section aria-labelledby="draft-heading">
+    <h2 id="draft-heading">Edit a draft</h2>
+    <form id="scenario-form" aria-busy="true" novalidate>
+      <label for="scenario-name">Draft name<input id="scenario-name" maxlength="80" autocomplete="off" required disabled></label>
+      <label for="scenario-lambda">Draft risk lambda<input id="scenario-lambda" type="number" min="0" step="any" required aria-describedby="lambda-help" disabled></label>
+      <p id="lambda-help" class="muted">Finite non-negative value. Explicit zero is allowed. Changing this draft does not recalculate a route.</p>
+      <button id="scenario-save" type="submit" disabled>Keep draft in memory</button>
+      <button id="scenario-reset" type="button" disabled>Discard draft</button>
+    </form>
+    <p id="scenario-summary" aria-live="polite">No draft saved.</p>
+  </section>
+  <p id="scenario-status" role="status" aria-live="polite" data-state="loading">Loading baseline context…</p>
+  <p class="muted">Reloading or closing this page discards the draft. Returning with Back/Forward may preserve it in browser memory, but does not save it persistently. Full scenario computation and persistence require a separately approved backend contract.</p>
+</main>
+<script type="module" src="./scenarios.js"></script>
+</body>
+</html>

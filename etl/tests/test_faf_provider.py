@@ -13,7 +13,6 @@ from etl.providers.faf import (
     synthetic_release_key,
 )
 
-
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "data" / "sample" / "dev-mini" / "manifest.yaml"
 
@@ -38,6 +37,19 @@ class FafProviderTests(unittest.TestCase):
             state = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(len(state["freight_flows"]), 2)
             self.assertEqual(len(state["ingestion_runs"]), 1)
+            self.assertEqual(
+                set(state["freight_flows"][0]),
+                {
+                    "data_pack",
+                    "manifest_version",
+                    "source_record_id",
+                    "origin_zone_id",
+                    "destination_zone_id",
+                    "commodity_code",
+                    "weight_tons",
+                    "value_usd",
+                },
+            )
 
     def test_dev_mini_summary_matches_api_contract(self) -> None:
         provider = FafProvider(MANIFEST)
@@ -55,12 +67,20 @@ class FafProviderTests(unittest.TestCase):
         self.assertEqual(eda["od_pair_count"], 1)
         self.assertEqual(eda["commodity_count"], 2)
 
+    def test_summary_rejects_mixed_price_bases(self) -> None:
+        provider = FafProvider(MANIFEST)
+        provider.run()
+        records = list(provider.normalized_records)
+        records[1] = records[1].model_copy(update={"price_basis": "other-basis"})
+        with self.assertRaisesRegex(ValueError, "price bases"):
+            build_freight_summary(records)
+
     def test_synthetic_release_key_is_stable(self) -> None:
         provider = FafProvider(MANIFEST)
 
         self.assertEqual(
             synthetic_release_key(provider.manifest),
-            '[\"dev-mini\",\"1\",\"synthetic\",[[\"synthetic\",\"local-v1\"]]]',
+            '["dev-mini","1","synthetic",[["synthetic","local-v1"]]]',
         )
 
     def test_invalid_faf_rows_stop_before_load(self) -> None:

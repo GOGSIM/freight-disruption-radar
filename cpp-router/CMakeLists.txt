@@ -58,6 +58,7 @@ if(BUILD_TESTING)
         tests/risk_aware_test.cpp
         tests/road_graph_test.cpp
         tests/smoke_test.cpp
+        tests/stability_test.cpp
     )
 
     target_link_libraries(freight_router_tests
@@ -79,6 +80,18 @@ if(FREIGHT_ROUTER_BUILD_BENCHMARKS)
     )
     target_link_libraries(freight_router_benchmark PRIVATE freight_router::core)
     enable_router_warnings(freight_router_benchmark)
+    if(BUILD_TESTING)
+        add_test(NAME routing_benchmark_sanity COMMAND freight_router_benchmark
+            --corridor 12 --branches 3 --iterations 3 --warmup 1)
+        set_tests_properties(routing_benchmark_sanity PROPERTIES
+            PASS_REGULAR_EXPRESSION "risk_aware" TIMEOUT 30)
+        add_test(NAME routing_benchmark_rejects_zero_iterations COMMAND freight_router_benchmark
+            --iterations 0)
+        set_tests_properties(routing_benchmark_rejects_zero_iterations PROPERTIES WILL_FAIL TRUE TIMEOUT 30)
+        add_test(NAME routing_benchmark_rejects_cost_overflow COMMAND freight_router_benchmark
+            --risk-lambda 1.7976931348623157e308 --iterations 1 --warmup 0)
+        set_tests_properties(routing_benchmark_rejects_cost_overflow PROPERTIES WILL_FAIL TRUE TIMEOUT 30)
+    endif()
 endif()
 
 option(FREIGHT_ROUTER_BUILD_PYTHON_MODULE "Build the pybind11 Python routing module" ON)
