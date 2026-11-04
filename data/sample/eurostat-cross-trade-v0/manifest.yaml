@@ -1,0 +1,23 @@
+name: eurostat-cross-trade-v0
+version: 2
+type: synthetic
+spatial_scope: "BE-reported NL to DE cross-trade teaching fixture"
+temporal_scope: "2024 annual observation"
+dataset_code: road_go_cta_gtt
+selection:
+  freq: [A]
+  unit: [THS_T]
+  tra_type: [TOTAL]
+  c_load: [NL]
+  c_unload: [DE]
+  nst07: [GT01, GT02, TOTAL]
+  geo: [BE]
+  time: ["2024"]
+sources:
+  - id: eurostat-jsonstat-teaching-fixture
+    upstream_version: hand-authored-v2
+    url: "https://ec.europa.eu/eurostat/databrowser/product/view/ROAD_GO_CTA_GTT"
+    sha256: 73606ce36b926f1d3b0b568657cfab7a3d0b65cba92346548d5447eab846587c
+    file_size: 681
+    retrieved_at: null
+notes: "Hand-authored JSON-stat structure fixture, not an official Eurostat extract or EU acceptance data."

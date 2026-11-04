@@ -16,5 +16,11 @@
     "name": "US Gulf",
     "status": "planned",
     "graph_version": null
+  },
+  {
+    "id": "eurostat-cross-trade-v0",
+    "name": "Eurostat Cross-trade v0",
+    "status": "planned",
+    "graph_version": null
   }
 ]

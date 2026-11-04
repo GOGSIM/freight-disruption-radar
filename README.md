@@ -260,10 +260,33 @@ uv run python -m etl.cli ingest road-graph --manifest data/sample/osm-houston-do
 
 ### Data packs
 
+Week 9 adds a source-neutral freight provider boundary. The `road_go_cta_gtt`
+Eurostat adapter reads a **pinned local** JSON-stat 2.0 file; it does not fetch
+the changing upstream dataset during a run. The committed
+`eurostat-cross-trade-v0` input is a hand-authored teaching fixture, and its
+catalog entry is `planned` with no graph. It accepts detailed `GT01`–`GT20`
+commodity codes and rejects a selection combining `TOTAL` transport with
+`OWN`/`HIRE` components. To check the adapter and write a
+reproducibility report:
+
+```powershell
+uv run python -m etl.cli ingest eurostat --manifest data/sample/eurostat-cross-trade-v0/manifest.yaml --input data/sample/eurostat-cross-trade-v0/observations.json --state-path data/processed/eurostat-state.json --report-json data/processed/eurostat-report.json
+```
+
+The report records exact input SHA-256/size, selected dimensions, upstream
+reference, extraction time when known, accepted/rejected observations and
+normalization units. FAF keeps its existing CLI and staging JSON format; use
+`--report-json` to export the same provenance report. Eurostat cross-trade is
+only one transport category. Week 10 owns real EU ingestion, commodity mapping,
+graph integration and model compatibility checks. See
+`docs/planning/week-9-participant3.md` and
+`docs/adr/0001-week9-freight-provider.md`.
+
 | Набор | Тип | Для чего |
 |---|---|---|
 | `dev-mini` | synthetic | быстрые детерминированные тесты; не использовать для научных выводов |
 | `osm-houston-downtown` | real snapshot | реальная топология дорог центра Хьюстона и E2E routing |
+| `eurostat-cross-trade-v0` | synthetic JSON-stat structure fixture | проверка Eurostat adapter; не маршрутизируется |
 
 Каждый набор содержит `manifest.yaml` с версией, spatial/temporal scope, источником и provenance. Большие raw/processed-артефакты не коммитятся.
 

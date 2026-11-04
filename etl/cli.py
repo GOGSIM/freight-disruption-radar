@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from etl.manifest import load_manifest
+from etl.providers.eurostat import EurostatProvider
 from etl.providers.faf import FafJsonStore, FafProvider, build_eda_summary, build_freight_summary
+from etl.providers.freight import FreightJsonStore
 from etl.providers.hazards import HazardProvider, build_hazard_list
 from etl.providers.road_graph import RoadGraphProvider
 
@@ -35,6 +37,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     faf.add_argument("--summary-json", help="Optional path for a freight summary JSON export")
     faf.add_argument("--eda-json", help="Optional path for a compact EDA JSON export")
+    faf.add_argument("--report-json", help="Optional provenance and rejection report JSON")
+    eurostat = ingest_subparsers.add_parser(
+        "eurostat", help="Normalize a pinned local road_go_cta_gtt JSON-stat extract"
+    )
+    eurostat.add_argument("--manifest", required=True, help="Versioned data-pack manifest")
+    eurostat.add_argument("--input", required=True, help="Local JSON-stat 2.0 file")
+    eurostat.add_argument("--state-path", default="data/processed/eurostat-state.json")
+    eurostat.add_argument("--report-json", default="data/processed/eurostat-report.json")
     road_graph = ingest_subparsers.add_parser(
         "road-graph",
         help="Validate and normalize a road graph snapshot",
@@ -46,8 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     road_graph.add_argument(
         "--database-url",
         help=(
-            "Optional PostgreSQL URL; when set, replace this snapshot in "
-            "core.road_nodes/road_edges"
+            "Optional PostgreSQL URL; when set, replace this snapshot in core.road_nodes/road_edges"
         ),
     )
     hazards = ingest_subparsers.add_parser(
@@ -87,12 +96,31 @@ def main(argv: list[str] | None = None) -> int:
         eda = build_eda_summary(provider.normalized_records)
         _write_json(args.summary_json, summary)
         _write_json(args.eda_json, eda)
+        _write_json(args.report_json, provider.record_provenance())
         print(
             "faf ingest ok: "
             f"inserted={result.load.inserted_count} "
             f"updated={result.load.updated_count} "
             f"skipped={result.load.skipped_count} "
             f"total_tonnage={summary['total_tonnage']}"
+        )
+        return 0
+    if args.command == "ingest" and args.provider == "eurostat":
+        provider = EurostatProvider(
+            args.manifest, args.input, store=FreightJsonStore(args.state_path)
+        )
+        result = provider.run()
+        if not result.validation.ok:
+            for issue in result.validation.issues:
+                print(f"{issue.severity}: {issue.code}: {issue.message}")
+            return 1
+        _write_json(args.report_json, provider.record_provenance())
+        print(
+            "eurostat ingest ok: "
+            f"inserted={result.load.inserted_count} "
+            f"updated={result.load.updated_count} "
+            f"skipped={result.load.skipped_count} "
+            f"rejected={provider.rejected_count}"
         )
         return 0
     if args.command == "ingest" and args.provider == "road-graph":

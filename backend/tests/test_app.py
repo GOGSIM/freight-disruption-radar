@@ -133,6 +133,21 @@ class AppTests(unittest.TestCase):
             self.assertEqual(row["status"], "planned")
             self.assertIsNone(row["graph_version"])
 
+    def test_data_pack_catalog_marks_freight_only_pack_as_planned(self) -> None:
+        response = self.client.get("/api/v1/data-packs")
+        self.assertEqual(response.status_code, 200)
+        rows = {row["id"]: row for row in response.json()}
+        self.assertEqual(rows["dev-mini"]["status"], "ready")
+        self.assertEqual(rows["eurostat-cross-trade-v0"], {
+            "id": "eurostat-cross-trade-v0",
+            "name": "Eurostat Cross-trade v0",
+            "status": "planned",
+            "graph_version": None,
+        })
+        self.assertEqual(self.client.get(
+            "/api/v1/roads?data_pack=eurostat-cross-trade-v0"
+        ).status_code, 404)
+
     def test_hazards_support_week_5_filters(self) -> None:
         response = self.client.get(
             "/api/v1/hazards",
