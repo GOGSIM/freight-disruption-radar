@@ -629,3 +629,8 @@ await copyFile(resolve(root, "src/features/mvp/mvp.html"), resolve(root, "dist/i
 await copyFile(resolve(root, "src/features/data-packs/data-packs.html"), resolve(root, "dist/data-packs.html"));
 await writeFile(resolve(root, "dist/data-packs.js"), (await readFile(resolve(root, "src/features/data-packs/data-packs.js"), "utf8")).replace("../map/road-map.js", "./road-map.js"));
 await writeFile(resolve(root, "dist/data-packs-config.json"), JSON.stringify({apiUrl}));
+
+for (const extension of ["html", "js"]) {
+  await copyFile(resolve(root, `src/features/international/international.${extension}`), resolve(root, `dist/international.${extension}`));
+}
+await writeFile(resolve(root, "dist/international-config.json"), JSON.stringify({apiUrl}));

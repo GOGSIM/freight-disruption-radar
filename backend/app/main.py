@@ -226,8 +226,10 @@ def create_app():
             )
         return readiness
 
+    from backend.app.international import router as international_router
     from backend.app.mvp import router as mvp_router
 
+    app.include_router(international_router)
     app.include_router(mvp_router)
     app.include_router(v1_router)
 

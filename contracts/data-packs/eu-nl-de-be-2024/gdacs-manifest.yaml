@@ -1,0 +1,13 @@
+name: eu-nl-de-be-2024
+version: 1
+type: real
+spatial_scope: "GDACS global flood search; ETL selects NL, DE and BE event countries"
+temporal_scope: "2024-07-09 through 2024-07-24"
+sources:
+  - id: gdacs-fl-2024-jul09-jul24
+    upstream_version: gdacs-fl-2024-jul09-jul24-20261104-35be8545
+    url: "https://www.gdacs.org/gdacsapi/api/Events/geteventlist/SEARCH?eventlist=FL&fromdate=2024-07-09&todate=2024-07-24&alertlevel=green"
+    retrieved_at: "2026-11-04T13:55:14Z"
+    file_size: 62567
+    sha256: 35be85450e69479dcd6bbece231338e512873c9f86b812dab915323ffe0cbba3
+notes: "Original GDACS search returns 48 features. Event geometry in this list is a source centroid, not a flood footprint."
