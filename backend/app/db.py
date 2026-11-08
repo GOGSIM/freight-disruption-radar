@@ -509,7 +509,7 @@ def exposure_options() -> dict[str, Any]:
                    r.provenance_kind,f.period_start,f.period_end
             FROM core.freight_flows f JOIN meta.dataset_releases r ON r.id=f.source_release_id
             JOIN core.transport_modes m ON m.id=f.transport_mode_id AND m.code='road'
-            ORDER BY freight_release_id,period_start,period_end
+            ORDER BY period_start DESC,period_end DESC,freight_release_id DESC
         """),
         "assignment_versions": _fetch_all("""
             SELECT DISTINCT network_release_id::text,graph_version,assignment_version
