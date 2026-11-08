@@ -294,6 +294,10 @@ jobs:
           alembic downgrade 202610220001
           alembic upgrade head
           python -m pytest backend/tests/test_route_immutability_db.py backend/tests/test_mvp_db.py -q
+      - name: Check Week 9 source-agnostic schema and lookups
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated
+        run: python -m pytest backend/tests/test_source_agnostic_db.py -q
       - name: Check downgrade and repeat upgrade
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
