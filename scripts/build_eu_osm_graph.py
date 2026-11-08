@@ -358,7 +358,7 @@ def write_graph(output, nodes, edges, source, *, sample=False):
         ),
     }
     (output / "manifest.yaml").write_text(
-        yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8"
+        yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8", newline="\n"
     )
     hashes = {
         name: hashlib.sha256((output / name).read_bytes()).hexdigest()

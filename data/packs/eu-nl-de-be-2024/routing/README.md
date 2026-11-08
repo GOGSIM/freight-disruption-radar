@@ -6,7 +6,7 @@ Source: actual OpenStreetMap/Overpass snapshot `2026-11-08T11:08:07Z`, bbox
 are pinned in `source.json`. Source bytes are 70,402,501 bytes and stay under
 ignored `data/raw/`; they are not included in Git or the API image.
 
-`graph.tar.gz` is a bounded **normalized road data release**, 11,866,148 bytes,
+`graph.tar.gz` is a bounded **normalized road data release**, under 12 MB,
 not a raw OSM dump or compiled binary. It contains CSV graph arrays, physical
 geometry, static restrictions, state-to-OSM provenance and a file checksum index.
 Its exact SHA-256 is in `release.json`. Keeping this compact normalized release

@@ -20,7 +20,9 @@ def package(folder: Path, output: Path):
         name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
         for name in sorted(FILES - {"graph-files.json"})
     }
-    (folder / "graph-files.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
+    (folder / "graph-files.json").write_text(
+        json.dumps(checks, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as bundle:
         for name in sorted(FILES):
@@ -28,7 +30,10 @@ def package(folder: Path, output: Path):
             member = tarfile.TarInfo(name)
             member.size = len(data)
             bundle.addfile(member, io.BytesIO(data))
-    archive = gzip.compress(buffer.getvalue(), mtime=0)
+    compressed = io.BytesIO()
+    with gzip.GzipFile(filename="", fileobj=compressed, mode="wb", mtime=0) as stream:
+        stream.write(buffer.getvalue())
+    archive = compressed.getvalue()
     if len(archive) > 15_000_000:
         raise ValueError("Normalized release exceeds the reviewed 15 MB budget")
     metadata = {
