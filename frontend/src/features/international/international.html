@@ -1,0 +1,16 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EU · Freight Disruption Radar</title><link rel="stylesheet" href="./maplibre-gl.css"><style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#101b24;color:#edf3f7}*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:24px}a{color:#83dcc9}h1{font-size:32px}.muted{color:#afc2cf}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{background:#162733;padding:20px;border-radius:8px}.value{display:block;font-size:26px}button{font:inherit;padding:10px 18px;background:#24483f;border:1px solid #64c9b4;border-radius:6px;color:inherit;cursor:pointer}#eu-map{height:430px;margin-top:16px;border:1px solid #47606f;border-radius:8px}#eu-status[data-state=error]{color:#ffb4a4}.bar{background:#64c9b4;height:22px;min-width:0;margin:8px 0 22px}.bar-label{overflow-wrap:anywhere}label{margin-right:20px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #47606f}.scroll{overflow:auto}button:focus-visible,a:focus-visible{outline:3px solid #ffc779}#eu-releases{overflow-wrap:anywhere}@media(max-width:650px){main{padding:16px}.cards{grid-template-columns:1fr}#eu-map{height:300px}}
+</style></head><body><main>
+<nav><a href="./data-packs.html">Наборы данных</a> · <a href="./index.html">MVP</a></nav>
+<h1>Нидерланды → Германия</h1><p>2024 · Перевозки бельгийских операторов · Eurostat</p>
+<p class="muted">Два вида товаров: сельскохозяйственная продукция и продукты питания. Это выбранный срез, не весь грузопоток NL → DE.</p>
+<button id="eu-reload" type="button">Обновить данные</button><p id="eu-status" role="status" aria-live="polite">Загрузка…</p>
+<div class="cards"><div class="card">Тоннаж<span id="eu-tonnage" class="value">—</span></div><div class="card">Денежная стоимость<span id="eu-value" class="value">—</span></div><div class="card">События GDACS<span id="eu-events" class="value">—</span></div></div>
+<p id="eu-releases" class="muted">—</p><h2>Тоннаж по товарам</h2><div id="eu-chart" aria-label="Тоннаж по категориям товаров"></div>
+<h2>Карта источников</h2><label><input type="checkbox" id="show-zones" checked>Границы стран</label><label><input type="checkbox" id="show-hazards" checked>Центроиды GDACS</label>
+<div id="eu-map" role="region" aria-label="Карта границ NL/DE и центроидов событий"></div><p id="eu-map-status" role="status"></p>
+<p class="muted">Границы © EuroGeographics, GISCO 2024, масштаб 1:20 млн. <a href="https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units/countries">Источник и условия использования</a>.</p>
+<p>Точки GDACS — центроиды событий, а не контуры затопления. Пересечение с дорогами и подверженность грузов не рассчитаны. EU-модель риска не подтверждена; ML и безопасный маршрут недоступны.</p>
+<h2>События в выбранном выпуске</h2><div class="scroll"><table><thead><tr><th>Событие</th><th>Начало</th><th>Окончание</th><th>Геометрия</th></tr></thead><tbody id="eu-table"></tbody></table></div>
+<p class="muted">Грузовые наблюдения за весь 2024 год не являются известными на момент июльских событий данными и не используются здесь для прогноза.</p>
+</main><script type="module" src="./international.js"></script></body></html>
