@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,13 +41,26 @@ def test_eu_offline_sample_runs_through_existing_rest(monkeypatch):
     monkeypatch.setenv(
         "ROUTING_EU_GRAPH_MANIFEST", str(ROOT / "data/sample/eu-osm-offline/manifest.yaml")
     )
-    monkeypatch.setenv("ROUTING_GEOMETRY_SOURCE", "file")
+    monkeypatch.setenv("ROUTING_GEOMETRY_SOURCE", "auto")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unused/unrelated-database")
     from backend.app.main import create_app
 
     expected = json.loads(
         (ROOT / "data/sample/eu-osm-offline/expected-route.json").read_text(encoding="utf-8")
     )
-    with TestClient(create_app()) as client:
+    with (
+        patch(
+            "backend.app.db.road_features", side_effect=AssertionError("EU file pack queried DB")
+        ),
+        patch(
+            "backend.app.db.route_edge_geometries",
+            side_effect=AssertionError("EU file pack queried DB"),
+        ),
+        TestClient(create_app()) as client,
+    ):
+        roads = client.get("/api/v1/roads?data_pack=eu-nl-de-be-2024")
+        assert roads.status_code == 200, roads.text
+        assert len(roads.json()["features"]) == 12
         result = client.post("/api/v1/routes/compare", json=expected["request"])
         assert result.status_code == 200, result.text
         assert result.json()["shortest"]["edge_ids"] == expected["edge_ids"]
@@ -58,7 +72,7 @@ def test_eu_offline_sample_runs_through_existing_rest(monkeypatch):
 def test_full_eu_release_six_routes_versions_and_risk_guard(monkeypatch, tmp_path):
     manifest = materialize(tmp_path / "eu-graph")
     monkeypatch.setenv("ROUTING_EU_GRAPH_MANIFEST", str(manifest))
-    monkeypatch.setenv("ROUTING_GEOMETRY_SOURCE", "file")
+    monkeypatch.setenv("ROUTING_GEOMETRY_SOURCE", "auto")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     from backend.app.main import create_app
     from scripts.verify_eu_routes import audit_restrictions, verify_path

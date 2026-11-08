@@ -69,3 +69,11 @@ All six participant 2 requirements across W9/W10 have implementation and tests;
 the pending merge dependency is W9 PR #33. PR #35 targets that branch so its file
 diff contains only W10. After the owner's squash merge, retarget/recheck against
 the accepted main before merging W10.
+
+The W9 review fixes are propagated by a normal merge: auto geometry now follows
+the manifest's per-pack source (file by default), and native readiness covers all
+configured graphs using their actual node IDs. The EU offline REST regression runs
+in auto mode with an unrelated DATABASE_URL and fails if a road-geometry DB reader
+is called; the full EU release also runs in auto mode. Local post-review results:
+**210 Python/native/OpenAPI passed, 74 skipped, 44 subtests**, **93 frontend passed**,
+Ruff and diff checks pass. Local skipped DB/ML checks remain unverified locally.
