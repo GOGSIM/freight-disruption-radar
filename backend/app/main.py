@@ -180,13 +180,8 @@ def create_app():
         registry = app.state.router_registry
         native_error = None
         try:
-            entry = registry.entry_for("dev-mini")
-            if entry.graph is None:
-                registry.shortest_path("dev-mini", 1, 1)
-            native_ready = all(
-                callable(getattr(entry.graph, name, None))
-                for name in ("shortest_path_with_risk", "risk_aware_path")
-            )
+            registry.check_native_ready()
+            native_ready = True
         except Exception as exc:  # pragma: no cover - deployment diagnostic
             native_ready = False
             native_error = type(exc).__name__

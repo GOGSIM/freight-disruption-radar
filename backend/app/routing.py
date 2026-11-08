@@ -90,6 +90,26 @@ class RouterRegistry:
         except KeyError as exc:
             raise UnknownDataPack(f"Unknown data pack: {data_pack}") from exc
 
+    def check_native_ready(self) -> None:
+        """Check every configured graph without assuming a particular pack or node ID."""
+        if not self._entries:
+            raise RouterBindingUnavailable("No routing graphs are configured")
+        for data_pack, entry in self._entries.items():
+            if not entry.snapshot.nodes:
+                raise RouterBindingUnavailable(f"Routing graph has no nodes: {data_pack}")
+            if entry.graph is None:
+                entry.graph = _build_router_graph(entry.snapshot)
+            if not all(
+                callable(getattr(entry.graph, name, None))
+                for name in (
+                    "shortest_path", "astar_path", "shortest_path_with_risk", "risk_aware_path"
+                )
+            ):
+                raise RouterBindingUnavailable(f"Native routing methods are missing: {data_pack}")
+            node_id = entry.snapshot.nodes[0].node_id
+            if self.shortest_path(data_pack, node_id, node_id).get("status") != "ok":
+                raise RouterBindingUnavailable(f"Native routing self-check failed: {data_pack}")
+
     def shortest_path(self, data_pack: str, source: int, target: int) -> dict[str, Any]:
         entry = self.entry_for(data_pack)
         if entry.graph is None:
@@ -394,6 +414,11 @@ def _postgis_enabled() -> bool:
 
 
 def _uses_postgis(snapshot: RoadGraphSnapshot) -> bool:
+    if (
+        os.getenv("ROUTING_GEOMETRY_SOURCE", "auto") == "auto"
+        and snapshot.road_geometry_source == "file"
+    ):
+        return False
     return snapshot.data_pack_id != "dev-mini" and _postgis_enabled()
 
 

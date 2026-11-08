@@ -6,7 +6,7 @@ import csv
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -69,6 +69,7 @@ class RoadGraphSnapshot:
     network_release_id: int
     nodes: tuple[RoadNodeRecord, ...]
     edges: tuple[RoadEdgeRecord, ...]
+    road_geometry_source: Literal["file", "postgis"] = "file"
 
     @property
     def node_count(self) -> int:
@@ -270,6 +271,7 @@ class RoadGraphProvider(BaseProvider):
             network_release_id=self.manifest.network_release_id or self.manifest.version,
             nodes=nodes,
             edges=edges,
+            road_geometry_source=self.manifest.road_geometry_source,
         )
         return self.snapshot
 

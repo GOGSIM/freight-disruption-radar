@@ -3,6 +3,7 @@ version: 1
 network_release_id: 2026101201
 type: real
 graph_version: osm-houston-downtown-20261012
+road_geometry_source: postgis
 spatial_scope: "Downtown Houston bbox 29.748,-95.377,29.758,-95.365"
 temporal_scope: "OSM snapshot 2026-10-12T07:58:33Z"
 sources:

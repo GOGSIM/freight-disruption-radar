@@ -368,6 +368,11 @@ scripts/          environment, smoke and fixture utilities
 
 Для локальной сборки frontend всегда задавайте `VITE_API_URL` явно, иначе build script использует URL развёрнутого demo API.
 
+В режиме геометрии `auto` manifest каждого дорожного набора задаёт
+`road_geometry_source: file|postgis` (по умолчанию `file`). Наличие `DATABASE_URL`
+само по себе не переключает новый файловый набор на БД. Houston manifest сохраняет
+выбор PostGIS; глобальные режимы `file` и `postgis` позволяют переопределить источник.
+
 ## Команда и зоны ответственности
 
 | Участник | Основная зона |
