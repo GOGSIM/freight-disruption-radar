@@ -13,12 +13,14 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "data" / "sample" / "dev-mini" / "manifest.yaml"
 HAZARD_ID = "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD"
 ASSIGNMENT_VERSION = "dev-mini-shortest-v1"
-FREIGHT_PERIOD_START = "2026-01-01"
-FREIGHT_PERIOD_END = "2027-01-01"
+BASELINE_PERIOD = ("2025-01-01", "2026-01-01")
+EXPOSURE_PERIOD = ("2026-01-01", "2027-01-01")
 
 
-def seed_synthetic_freight(connection) -> int:
-    """Create a versioned synthetic freight release overlapping the demo hazard."""
+def seed_synthetic_freight(
+    connection, *, release_key: str, period: tuple[str, str], temporal_scope: str
+) -> int:
+    """Create a versioned synthetic freight release on the dev-mini graph."""
     with connection.cursor() as cursor:
         cursor.execute("""
             insert into meta.data_sources(code,name)
@@ -31,18 +33,22 @@ def seed_synthetic_freight(connection) -> int:
                 (id,source_id,provenance_kind,upstream_version,synthetic_key,
                  spatial_scope,temporal_scope,schema_version)
             values ((select coalesce(max(id),0)+1 from meta.dataset_releases),
-                    %s,'synthetic','local-v1','dev-mini-freight-v2',
-                    'dev-mini','2026','synthetic-freight-v1')
+                    %s,'synthetic','local-v1',%s,
+                    'dev-mini',%s,'synthetic-freight-v1')
             on conflict (source_id,provenance_kind,upstream_version,synthetic_key)
             do update set spatial_scope=excluded.spatial_scope returning id
-        """, (source_id,))
+        """, (source_id, release_key, temporal_scope))
         release_id = cursor.fetchone()[0]
-        cursor.execute("""
-            select id from meta.dataset_releases
-            where source_id=%s and provenance_kind='synthetic'
-              and upstream_version='local-v1' and synthetic_key='dev-mini-freight-v1'
-        """, (source_id,))
-        legacy_release = cursor.fetchone()
+        legacy_release = None
+        if release_key == "dev-mini-freight-v2":
+            cursor.execute("""
+                select id from meta.dataset_releases
+                where source_id=%s and provenance_kind='synthetic'
+                  and upstream_version='local-v1' and synthetic_key='dev-mini-freight-v1'
+            """, (source_id,))
+            legacy_release = cursor.fetchone()
+            if legacy_release is None:
+                raise ValueError("The approved dev-mini freight baseline is missing")
         zones = {}
         for code, lon, lat in (("origin", -95.4, 29.75),
                                ("destination", -95.34, 29.75),
@@ -102,7 +108,7 @@ def seed_synthetic_freight(connection) -> int:
                 values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'USD','synthetic')
                 on conflict (source_release_id,source_record_id) do nothing
             """, (release_id, code, zones[origin], zones[destination],
-                  commodity_id, mode_id, FREIGHT_PERIOD_START, FREIGHT_PERIOD_END,
+                  commodity_id, mode_id, *period,
                   tonnage, value))
     return release_id
 
@@ -199,7 +205,19 @@ def main() -> int:
                 raise RuntimeError("existing dev demo freight seed was not applied")
 
     with psycopg.connect(database_url) as connection:
-        freight_release_id = seed_synthetic_freight(connection)
+        baseline_release_id = seed_synthetic_freight(
+            connection, release_key="dev-mini-freight-v1",
+            period=BASELINE_PERIOD, temporal_scope="2025",
+        )
+    assign_routes(road_provider.snapshot.network_release_id,
+                  road_provider.snapshot.graph_version,
+                  ASSIGNMENT_VERSION, baseline_release_id)
+
+    with psycopg.connect(database_url) as connection:
+        freight_release_id = seed_synthetic_freight(
+            connection, release_key="dev-mini-freight-v2",
+            period=EXPOSURE_PERIOD, temporal_scope="2026",
+        )
     assign_routes(road_provider.snapshot.network_release_id,
                   road_provider.snapshot.graph_version,
                   ASSIGNMENT_VERSION, freight_release_id)
