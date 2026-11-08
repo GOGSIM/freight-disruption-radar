@@ -162,6 +162,18 @@ jobs:
           assert payload["shortest"]["edge_ids"] == expected["edge_ids"]
           assert payload["graph_version"] == "osm-houston-downtown-20261012"
           PY
+      - name: Check data-pack catalog in API image
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.request
+
+          with urllib.request.urlopen("http://localhost:8000/api/v1/data-packs") as response:
+              assert response.status == 200
+              rows = {row["id"]: row for row in json.load(response)}
+          assert rows["eu-nl-de-be-2024"]["status"] == "planned"
+          assert rows["dev-mini"]["status"] == "ready"
+          PY
       - name: Show API logs on failure
         if: failure()
         run: docker logs freight-api-native

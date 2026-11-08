@@ -29,6 +29,7 @@ RUN pip install --no-cache-dir \
 COPY backend ./backend
 COPY contracts ./contracts
 COPY cpp-router ./cpp-router
+COPY data/packs ./data/packs
 COPY data/sample ./data/sample
 COPY database ./database
 COPY etl ./etl
