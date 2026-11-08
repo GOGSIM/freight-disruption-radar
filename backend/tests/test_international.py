@@ -1,3 +1,4 @@
+import json
 import os
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -8,6 +9,58 @@ from fastapi.testclient import TestClient
 
 from backend.app import international as eu
 from backend.app.main import create_app
+from etl.manifest import load_manifest
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        None,
+        "reporter",
+        "commodity",
+        "unit",
+        "swapped",
+        "duplicate",
+        "malformed",
+    ],
+)
+def test_pinned_record_identity(mutation):
+    rows = [
+        {
+            "source_record_id": json.dumps(
+                [
+                    "road_go_cta_gtt",
+                    "A",
+                    "TOTAL",
+                    "NL",
+                    "DE",
+                    source,
+                    "THS_T",
+                    "BE",
+                    "2024",
+                ]
+            ),
+            "code": code,
+        }
+        for source, code in [("GT01", "agriculture"), ("GT04", "food")]
+    ]
+    if mutation in ("reporter", "commodity", "unit"):
+        record = json.loads(rows[0]["source_record_id"])
+        index, value = {"reporter": (7, "FR"), "commodity": (5, "GT02"), "unit": (6, "T")}[mutation]
+        record[index] = value
+        rows[0]["source_record_id"] = json.dumps(record)
+    if mutation == "swapped":
+        rows[0]["code"], rows[1]["code"] = rows[1]["code"], rows[0]["code"]
+    if mutation == "duplicate":
+        rows[1]["source_record_id"] = rows[0]["source_record_id"]
+    if mutation == "malformed":
+        rows[0]["source_record_id"] = "GT01"
+    manifest = load_manifest(eu.ROOT / "manifest.yaml")
+    if mutation:
+        with pytest.raises(LookupError):
+            eu.validate_freight_records(rows, manifest)
+    else:
+        eu.validate_freight_records(rows, manifest)
 
 
 def test_eu_requires_database_and_has_no_fixture_fallback():
@@ -25,7 +78,19 @@ def test_eu_reports_incomplete_context():
 
 
 @pytest.mark.skipif(not os.getenv("DATABASE_URL"), reason="Requires migrated disposable PostgreSQL")
-@pytest.mark.parametrize("damage", [None, "money", "zone", "mapping", "missing", "other_period"])
+@pytest.mark.parametrize(
+    "damage",
+    [
+        None,
+        "money",
+        "zone",
+        "mapping",
+        "missing",
+        "other_period",
+        "other_record",
+        "swapped_categories",
+    ],
+)
 def test_eu_release_scoped_null_analytics(tmp_path, monkeypatch, damage):
     import psycopg
     from psycopg.rows import dict_row
@@ -92,7 +157,26 @@ def test_eu_release_scoped_null_analytics(tmp_path, monkeypatch, damage):
                     """INSERT INTO
                     core.freight_flows(source_release_id,source_record_id,origin_zone_id,destination_zone_id,commodity_id,transport_mode_id,period_start,period_end,tonnage)
                     VALUES (%s,%s,%s,%s,%s,%s,'2024-01-01','2025-01-01',%s) RETURNING id""",
-                    (ids["eurostat"], source, *zones, cid, mode, tonnage),
+                    (
+                        ids["eurostat"],
+                        json.dumps(
+                            [
+                                "road_go_cta_gtt",
+                                "A",
+                                "TOTAL",
+                                "NL",
+                                "DE",
+                                source,
+                                "THS_T",
+                                "BE",
+                                "2024",
+                            ]
+                        ),
+                        *zones,
+                        cid,
+                        mode,
+                        tonnage,
+                    ),
                 ).fetchone()["id"]
             )
         ht = conn.execute(
@@ -135,6 +219,34 @@ def test_eu_release_scoped_null_analytics(tmp_path, monkeypatch, damage):
                 """UPDATE core.freight_flows SET
                 period_start='2023-01-01',period_end='2024-01-01' WHERE id=%s""",
                 (flows[0],),
+            )
+        if damage == "other_record":
+            conn.execute(
+                "UPDATE core.freight_flows SET source_record_id=%s WHERE id=%s",
+                (
+                    json.dumps(
+                        [
+                            "road_go_cta_gtt",
+                            "A",
+                            "TOTAL",
+                            "NL",
+                            "DE",
+                            "GT01",
+                            "THS_T",
+                            "FR",
+                            "2024",
+                        ]
+                    ),
+                    flows[0],
+                ),
+            )
+        if damage == "swapped_categories":
+            conn.execute(
+                """UPDATE core.freight_flows SET commodity_id=CASE
+                WHEN id=%s THEN (SELECT commodity_id FROM core.freight_flows WHERE id=%s)
+                ELSE (SELECT commodity_id FROM core.freight_flows WHERE id=%s) END
+                WHERE id IN (%s,%s)""",
+                (flows[0], flows[1], flows[0], *flows),
             )
 
         class TransactionView:
