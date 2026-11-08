@@ -43,3 +43,29 @@ Team gates remain separate: #30 Decimal/float and geometry idempotency reviews,
 accepted Eurostat/GDACС/GISCO integration, and persisted connector policy_version.
 No DB migration, ETL/ML rewrite, EU charts or freight-to-road assignment is added.
 No assertion that 2024 country-level freight took these 2026 roads is made.
+
+## Final integration verification (8 November 2026)
+
+Synchronized with main `9dc6029` (accepted participant 1 W9, #28). Its source
+branch history was also recorded by a normal merge after proving the resulting
+tree was identical: this avoids duplicate squash-related conflicts with #31.
+No code from the unaccepted #30/#31 was installed into our feature branches.
+
+Combined temporary tree `46c9364f902c4cbbade59b0ffc572d69b7cf3c63`
+contains our W9/W10 plus #30 `3b31b8a` and #31 `42d1951` (including #28).
+Python/native/OpenAPI: **199 passed, 83 skipped, 44 subtests passed**.
+Frontend: **97 passed**. Skips require DB/ML extras; this combined run does not
+claim full PostgreSQL/Compose acceptance of the two unaccepted PRs.
+Own synchronized frontend: **93 passed**, syntax checks and production build pass.
+The EU snapshot DB integration and packaged-release tests pass in GitHub jobs;
+final run URLs and exact heads are kept in PR #35.
+
+Actual browser checks used the complete Release graph: Rotterdam→Frankfurt,
+same-node zero result, return from another page and reload. The final path is
+456,831.175 m; EU overlays/model remain explicitly unavailable. Visual checking
+also corrected the inherited checkbox input width for the new node-ID fields.
+
+All six participant 2 requirements across W9/W10 have implementation and tests;
+the pending merge dependency is W9 PR #33. PR #35 targets that branch so its file
+diff contains only W10. After the owner's squash merge, retarget/recheck against
+the accepted main before merging W10.
