@@ -1,0 +1,77 @@
+{
+  "data_pack": "eu-nl-de-be-2024",
+  "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v1",
+  "network_release_id": 2026110801,
+  "node_count": 77262,
+  "edge_count": 84654,
+  "endpoints": {
+    "rotterdam": {
+      "node_id": "3033147320779766953",
+      "requested_lat_lon": [
+        51.94,
+        4.435
+      ],
+      "node_lat_lon": [
+        51.93924,
+        4.4293618
+      ],
+      "snap_distance_m": 395.6336704849355
+    },
+    "ruhr-duisburg": {
+      "node_id": "5583644712853929487",
+      "requested_lat_lon": [
+        51.4546,
+        6.7803
+      ],
+      "node_lat_lon": [
+        51.4501297,
+        6.7787643
+      ],
+      "snap_distance_m": 508.33743996364376
+    },
+    "frankfurt-am-main": {
+      "node_id": "1278274435477266339",
+      "requested_lat_lon": [
+        50.128,
+        8.596
+      ],
+      "node_lat_lon": [
+        50.1284144,
+        8.5905859
+      ],
+      "snap_distance_m": 388.67945970674936
+    }
+  },
+  "expected_distances_m": [
+    {
+      "origin": "rotterdam",
+      "destination": "ruhr-duisburg",
+      "distance_m": 219309.2112180002
+    },
+    {
+      "origin": "rotterdam",
+      "destination": "frankfurt-am-main",
+      "distance_m": 456831.1749869997
+    },
+    {
+      "origin": "ruhr-duisburg",
+      "destination": "rotterdam",
+      "distance_m": 214156.0796300002
+    },
+    {
+      "origin": "ruhr-duisburg",
+      "destination": "frankfurt-am-main",
+      "distance_m": 251882.14010800005
+    },
+    {
+      "origin": "frankfurt-am-main",
+      "destination": "rotterdam",
+      "distance_m": 461677.8463599998
+    },
+    {
+      "origin": "frankfurt-am-main",
+      "destination": "ruhr-duisburg",
+      "distance_m": 253405.68460399995
+    }
+  ]
+}

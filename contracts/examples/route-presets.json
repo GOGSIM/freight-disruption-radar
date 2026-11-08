@@ -1,0 +1,14 @@
+{
+  "dev-mini": {
+    "origin_node_id": "1",
+    "destination_node_id": "6"
+  },
+  "osm-houston-downtown": {
+    "origin_node_id": "8719227769",
+    "destination_node_id": "10038109778"
+  },
+  "eu-nl-de-be-2024": {
+    "origin_node_id": "3033147320779766953",
+    "destination_node_id": "1278274435477266339"
+  }
+}

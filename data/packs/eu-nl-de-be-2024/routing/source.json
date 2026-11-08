@@ -1,0 +1,8 @@
+{
+  "url": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A180%5D%5Bmaxsize%3A268435456%5D%3B%0Away%5B%22highway%22~%22%5E%28motorway%7Cmotorway_link%7Ctrunk%7Ctrunk_link%29%24%22%5D%2849.9%2C4.3%2C52.0%2C8.9%29-%3E.roads%3B%0A%28.roads%3Brel%28bw.roads%29%5B%22type%22%3D%22restriction%22%5D%3B%29%3Bout+body%3B%3E%3Bout+skel+qt%3B",
+  "query": "[out:json][timeout:180][maxsize:268435456];\nway[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link)$\"](49.9,4.3,52.0,8.9)->.roads;\n(.roads;rel(bw.roads)[\"type\"=\"restriction\"];);out body;>;out skel qt;",
+  "sha256": "56f41ba47f7c1527ab8852c9ba91abc09dcf6e38630c52538f430e3a871dd2a5",
+  "file_size": 70402501,
+  "osm_timestamp": "2026-11-08T11:08:07Z",
+  "retrieved_at": "2026-11-08T11:19:17.872581+00:00"
+}

@@ -18,17 +18,19 @@ from backend.app.schemas import (
     RouteVariant,
 )
 from etl.data_packs import ROUTABLE_MANIFESTS
+from etl.eu_routing import configured_manifest
 from etl.providers.road_graph import (
     RoadGraphSnapshot,
     RoadNodeRecord,
     load_road_graph_snapshot,
 )
-from ml.inference.service import RiskContextMismatch, RiskPredictionBatch
+from ml.inference.service import RiskContextMismatch, RiskPredictionBatch, RiskServiceUnavailable
 
 DATA_PACKS = ROUTABLE_MANIFESTS
 RISK_VERSIONS = {
     "dev-mini": "fixture-risk-v1",
     "osm-houston-downtown": "osm-road-class-proxy-v1",
+    "eu-nl-de-be-2024": "eu-risk-unavailable-v1",
 }
 
 
@@ -127,7 +129,11 @@ class RouterRegistry:
 
 
 def build_router_registry() -> RouterRegistry:
-    return RouterRegistry.from_data_packs()
+    manifests = dict(DATA_PACKS)
+    eu_manifest = configured_manifest()
+    if eu_manifest is not None:
+        manifests["eu-nl-de-be-2024"] = eu_manifest
+    return RouterRegistry.from_data_packs(manifests)
 
 
 def compare_shortest_route(
@@ -137,6 +143,10 @@ def compare_shortest_route(
     risk_service: Any | None = None,
 ) -> RouteComparisonResponse:
     registry = registry or build_router_registry()
+    if request.data_pack == "eu-nl-de-be-2024" and request.risk_context is not None:
+        raise RiskServiceUnavailable(
+            "EU risk inference is unavailable: no validated EU feature calculation or model"
+        )
     entry = registry.entry_for(request.data_pack)
     snapshot = entry.snapshot
     origin_node_id = _resolve_node(

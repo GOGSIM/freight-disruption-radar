@@ -1,0 +1,11 @@
+{
+  "policy_version": "osm-motor-vehicle-major-roads-v1",
+  "graph_version": "eu-osm-sample-20261108-56f41ba47f7c-v1",
+  "sha256": {
+    "manifest.yaml": "242854573349ab5b4cc0e51d977e9e514028a7c76a38959a4e9ce98eb2666a06",
+    "road_nodes.csv": "3ca2fee4f5c09c6a0f21b1dadb9e59f97f96f196650350cff8fc96cca5101e2a",
+    "road_edges.csv": "7e58687d755ea24cb1a82c5a7e4ceca677b4a8598209164b964f8b88502695a0"
+  },
+  "node_count": 13,
+  "edge_count": 12
+}

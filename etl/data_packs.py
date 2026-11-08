@@ -25,6 +25,10 @@ def catalog_rows(
 ) -> list[dict[str, Any]]:
     """Expose only snapshots verified against their manifest as routable packs."""
     rows = {row["id"]: dict(row) for row in database_rows or []}
+    rows.setdefault("eu-nl-de-be-2024", {
+        "id": "eu-nl-de-be-2024", "name": "EU NL-DE representative road POC",
+        "status": "planned", "graph_version": None,
+    })
     manifests = getattr(router_registry, "manifests", ROUTABLE_MANIFESTS)
     for pack_id, manifest_path in manifests.items():
         manifest = load_manifest(manifest_path)

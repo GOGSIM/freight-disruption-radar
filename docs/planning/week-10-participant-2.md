@@ -1,0 +1,45 @@
+# Week 10 — participant №2
+
+Tracking: #34. Depends on Week 9 PR #33. Separate branch
+`konash/week-10-participant-2-eu-routing`; no main merge is performed.
+The request to implement both weeks in one task supersedes the plan's sequential
+waiting rule: W10 is a dependent PR against W9, then retargeted after W9 squash.
+
+| README requirement | Delivery | Acceptance evidence |
+|---|---|---|
+| EU OSM graph | Pinned real major-road graph; normalized archive + materializer; optional runtime registration | 77,262 state nodes / 84,654 physical directed transitions; source/file/archive checksums and independent release metadata |
+| Rotterdam/Ruhr/Frankfurt correctness | Rotterdam, Duisburg/Ruhr, Frankfurt am Main approach points, all six directions | Native Dijkstra/A*, ordered edge/physical geometry audit, pinned distances, 4,363 original restriction relations audited |
+| Performance smoke | Release pybind/native measurements on full graph, deterministic offline tests | `docs/benchmarks/week-10-eu-router.md`; no machine-dependent CI latency threshold |
+
+The same public routes API, C++ engine, core DB schema and existing map remain.
+The map accepts shortest-only requests, routes the selected ready pack, validates
+signed IDs and clears stale state. EU never borrows US risk context or unscoped
+US hazard/freight overlays. Safest/model probabilities remain unavailable.
+The scenario risk validator stays strict; no scenario execution was added.
+
+Static turn-history compilation in the OSM producer is necessary for actual
+correctness: the first plain node graph violated a via-way relation. Neither
+deleting that relation nor fabricating connector distances was accepted. All
+stored edge distances/geometry remain physical; read the release README for the
+explicit motor-vehicle profile and limitations, including derived state IDs.
+
+Artifact acquisition and deployment commands, license, source SHA and the small
+sample/full-graph distinction are in
+`data/packs/eu-nl-de-be-2024/routing/README.md`.
+The bounded normalized archive is committed to provide a real offline clean start;
+the original 70 MB raw source remains ignored. This documented refinement removes
+the plan's dependency on unconfigured external artifact storage.
+
+Local Python/native suite: 188 passed /71 skipped before final review refinements;
+Release C++ build succeeds, original 48 CTest checks remain applicable. Frontend:
+85 passed, build and syntax checks passed. Ruff covers all new Python modules.
+Final exact-head CI and compatibility outcomes are recorded on the PR.
+Local Docker/PostgreSQL are unavailable; CI explicitly checks EU snapshot repeat
+loading/immutability/ordered PostGIS geometry with rollback, and the packaged graph
+through TestClient inside the API image. Skipped local DB checks are not claimed
+as passed. Browser checks use the actual static build and local Release API.
+
+Team gates remain separate: #30 Decimal/float and geometry idempotency reviews,
+accepted Eurostat/GDACС/GISCO integration, and persisted connector policy_version.
+No DB migration, ETL/ML rewrite, EU charts or freight-to-road assignment is added.
+No assertion that 2024 country-level freight took these 2026 roads is made.

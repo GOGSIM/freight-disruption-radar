@@ -43,6 +43,16 @@
   <section class="workspace" aria-label="Road map workspace">
     <aside>
       <h2>Map layers</h2>
+      <form id="map-route-form">
+        <label for="map-pack">Route data pack</label>
+        <select id="map-pack" disabled></select>
+        <label for="map-origin">Origin node ID</label>
+        <input id="map-origin" type="text" inputmode="text" disabled>
+        <label for="map-destination">Destination node ID</label>
+        <input id="map-destination" type="text" inputmode="text" disabled>
+        <button id="map-route-submit" disabled>Build shortest route</button>
+      </form>
+      <p id="map-route-note">Choose endpoints for the selected graph.</p>
       <label><input id="roads-toggle" type="checkbox" checked disabled><span class="swatch"></span>Road network</label>
       <label><input id="shortest-route-toggle" type="checkbox" checked disabled><span class="swatch shortest-route"></span>Shortest route</label>
       <label><input id="safest-route-toggle" type="checkbox" checked disabled><span class="swatch safest-route"></span>Safest route</label>
@@ -64,7 +74,7 @@
     <div id="hazard-detail" aria-live="polite">Choose a hazard to see its source and geometry quality.</div>
     <button id="hazard-detail-retry" disabled>Reload selected event</button>
   </section>
-  <footer><p>Drag to pan · scroll or use +/− to zoom. Local background without basemap tiles.</p><a href="./mvp.html">MVP analytics →</a></footer>
+  <footer><p>Drag to pan · scroll or use +/− to zoom. Local background without basemap tiles.</p><p>Road data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL.</p><a href="./mvp.html">MVP analytics →</a></footer>
 </main>
 <script type="module" src="./map-page.js"></script>
 </body>

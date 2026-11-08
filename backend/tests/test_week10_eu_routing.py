@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from etl.eu_routing import configured_manifest
+from scripts.materialize_eu_graph import RELEASE, materialize
+
+ROOT = Path(__file__).resolve().parents[2]
+NATIVE = importlib.util.find_spec("freight_router_py") is not None
+
+
+def test_optional_graph_and_corrupt_configuration_fail_explicitly(monkeypatch, tmp_path):
+    monkeypatch.delenv("ROUTING_EU_GRAPH_MANIFEST", raising=False)
+    assert configured_manifest() is None
+    monkeypatch.setenv("ROUTING_EU_GRAPH_MANIFEST", str(tmp_path / "missing.yaml"))
+    with pytest.raises(FileNotFoundError):
+        configured_manifest()
+    sample = ROOT / "data/sample/eu-osm-offline/manifest.yaml"
+    monkeypatch.setenv("ROUTING_EU_GRAPH_MANIFEST", str(sample))
+    assert configured_manifest() == sample.resolve()
+
+
+def test_normalized_release_is_idempotent_and_rejects_modified_output(tmp_path):
+    output = tmp_path / "graph"
+    manifest = materialize(output)
+    assert materialize(output) == manifest
+    with (output / "road_nodes.csv").open("a", encoding="utf-8") as stream:
+        stream.write("broken")
+    with pytest.raises(ValueError, match="modified release"):
+        materialize(output)
+
+
+@pytest.mark.skipif(not NATIVE, reason="native module required")
+def test_eu_offline_sample_runs_through_existing_rest(monkeypatch):
+    monkeypatch.setenv(
+        "ROUTING_EU_GRAPH_MANIFEST", str(ROOT / "data/sample/eu-osm-offline/manifest.yaml")
+    )
+    monkeypatch.setenv("ROUTING_GEOMETRY_SOURCE", "file")
+    from backend.app.main import create_app
+
+    expected = json.loads(
+        (ROOT / "data/sample/eu-osm-offline/expected-route.json").read_text(encoding="utf-8")
+    )
+    with TestClient(create_app()) as client:
+        result = client.post("/api/v1/routes/compare", json=expected["request"])
+        assert result.status_code == 200, result.text
+        assert result.json()["shortest"]["edge_ids"] == expected["edge_ids"]
+        assert result.json()["shortest"]["distance_m"] == pytest.approx(expected["distance_m"])
+        assert result.json()["graph_version"].startswith("eu-osm-sample-")
+
+
+@pytest.mark.skipif(not NATIVE, reason="native module required")
+def test_full_eu_release_six_routes_versions_and_risk_guard(monkeypatch, tmp_path):
+    manifest = materialize(tmp_path / "eu-graph")
+    monkeypatch.setenv("ROUTING_EU_GRAPH_MANIFEST", str(manifest))
+    monkeypatch.setenv("ROUTING_GEOMETRY_SOURCE", "file")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    from backend.app.main import create_app
+    from scripts.verify_eu_routes import audit_restrictions, verify_path
+
+    controls = json.loads((RELEASE / "control-routes.json").read_text(encoding="utf-8"))
+    with TestClient(create_app()) as client:
+        pack = next(
+            row
+            for row in client.get("/api/v1/data-packs").json()
+            if row["id"] == controls["data_pack"]
+        )
+        assert pack["status"] == "ready" and pack["graph_version"] == controls["graph_version"]
+        entry = client.app.state.router_registry.entry_for(pack["id"])
+        assert entry.snapshot.node_count == controls["node_count"]
+        assert entry.snapshot.edge_count == controls["edge_count"]
+        relations = json.loads(manifest.with_name("restrictions.json").read_text(encoding="utf-8"))
+        states = json.loads(manifest.with_name("turn-states.json").read_text(encoding="utf-8"))
+        edges = {edge.edge_id: edge for edge in entry.snapshot.edges}
+        for origin_name, origin in controls["endpoints"].items():
+            for destination_name, destination in controls["endpoints"].items():
+                source, target = int(origin["node_id"]), int(destination["node_id"])
+                request = {
+                    "data_pack": pack["id"],
+                    "origin_node_id": str(source),
+                    "destination_node_id": str(target),
+                }
+                response = client.post("/api/v1/routes/compare", json=request)
+                assert response.status_code == 200, response.text
+                result = response.json()
+                assert result["safest"]["status"] == "unavailable"
+                assert result["risk_version"] == "eu-risk-unavailable-v1"
+                dijkstra = entry.graph.shortest_path(source, target)
+                if source != target:
+                    frozen = next(
+                        p
+                        for p in controls["expected_distances_m"]
+                        if p["origin"] == origin_name and p["destination"] == destination_name
+                    )
+                    assert dijkstra["distance_m"] == pytest.approx(frozen["distance_m"])
+                astar = entry.graph.astar_path(source, target)
+                assert astar["distance_m"] == pytest.approx(dijkstra["distance_m"])
+                verify_path(dijkstra, entry.snapshot, source, target)
+                assert not audit_restrictions(dijkstra, edges, relations, states)
+                if source == target:
+                    assert result["shortest"]["geometry"] is None
+        risk = client.post(
+            "/api/v1/routes/compare",
+            json={
+                **request,
+                "risk_context": {
+                    "hazard_id": "eu-hazard",
+                    "impact_version": "none",
+                    "risk_lambda": 2,
+                },
+            },
+        )
+        assert risk.status_code == 503
+        bad = client.post("/api/v1/routes/compare", json={**request, "origin_node_id": "0"})
+        assert bad.status_code == 422

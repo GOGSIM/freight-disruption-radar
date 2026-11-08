@@ -1,9 +1,18 @@
 import { createMapController, installLayers, makeLoaders, setLayerVisible } from "./road-map.js";
 import { installHazardLayers, hazardLayers, makeHazardLoaders, createHazardController,
   setOverlayVisible, mountHazardView } from "./hazard-map.js";
+import { requestForPack, configForRequest, overlaysAvailable } from "./map-route-config.js";
 
 const status = document.querySelector("#map-status");
 const controls = [...document.querySelectorAll("button, input")];
+let pageDisposed = false, teardown = () => {};
+const onPageHide = event => {
+  if (event.persisted) return;
+  pageDisposed = true;
+  teardown();
+  window.removeEventListener("pagehide", onPageHide);
+};
+window.addEventListener("pagehide", onPageHide);
 function report({ state, message, graphVersion, riskVersion }) {
   status.dataset.state = state;
   status.textContent = message;
@@ -16,6 +25,7 @@ try {
   const response = await fetch("./map-config.json");
   if (!response.ok) throw new Error("Map configuration unavailable");
   const config = await response.json();
+  if (pageDisposed) throw new Error("Page disposed");
   const routeContext = config.mode === "api" ? config.request?.risk_context : config.routeContext;
   document.querySelector("#route-hazard-id").textContent = routeContext?.hazard_id ?? "Unavailable";
   document.querySelector("#route-impact-version").textContent = routeContext?.impact_version ?? "Unavailable";
@@ -24,7 +34,6 @@ try {
     : config.request?.data_pack === "dev-mini"
       ? "API · synthetic dev-mini graph and risk features"
       : `API · data pack ${config.request?.data_pack}`;
-  const loaders = makeLoaders(config);
   const map = new maplibregl.Map({
     container: "map", center: [-95.37, 29.76], zoom: 12,
     // Local background style: no token, tile service or network needed for preview.
@@ -34,12 +43,41 @@ try {
   });
   map.addControl(new maplibregl.NavigationControl(), "top-right");
   map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+  teardown = () => map.remove();
   map.on("error", () => report({ state: "error", message: "Map rendering failed. Reload this page to retry." }));
   map.on("load", () => {
+    if (pageDisposed) return;
     installHazardLayers(map);
     installLayers(map);
-    const hazards = createHazardController(map, makeHazardLoaders(config), mountHazardView(document));
-    const controller = createMapController(map, loaders, report, hazards.features);
+    let hazards, controller, disposed = false;
+    const empty = () => ({type: "FeatureCollection", features: []});
+    function configure(next) {
+      controller?.dispose(); hazards?.dispose();
+      for (const name of ["hazards", "freight"]) map.getSource(name)?.setData(empty());
+      const showOverlays = overlaysAvailable(next);
+      hazards = showOverlays
+        ? createHazardController(map, makeHazardLoaders(next), mountHazardView(document))
+        : {features: () => [], reload: async () => {}, select() {}, dispose() {}};
+      if (!showOverlays) {
+        document.querySelector("#hazard-select").replaceChildren();
+        document.querySelector("#hazard-detail").textContent = "Hazards unavailable for this graph.";
+        document.querySelector("#hazard-status").textContent = "Pack-scoped hazard overlay unavailable.";
+        document.querySelector("#freight-status").textContent = "Pack-scoped freight overlay unavailable.";
+      }
+      for (const id of ["hazards-toggle", "freight-toggle", "hazard-select", "hazard-detail-retry"]) {
+        document.querySelector(`#${id}`).disabled = !showOverlays;
+      }
+      controller = createMapController(map, makeLoaders(next), report, hazards.features);
+      const context = next.mode === "preview" ? next.routeContext : next.request?.risk_context;
+      document.querySelector("#route-hazard-id").textContent = context?.hazard_id ?? "Unavailable";
+      document.querySelector("#route-impact-version").textContent = context?.impact_version ?? "Unavailable";
+      document.querySelector("#data-mode").textContent = next.mode === "preview"
+        ? "Synthetic dev-mini preview" : `API · ${next.request.data_pack}`;
+      document.querySelector("#map-route-note").textContent = next.request?.data_pack === "eu-nl-de-be-2024"
+        ? "Representative major-road route. EU risk model unavailable. Not an observed freight journey or HGV navigation."
+        : "Distances and geometry come from the selected graph.";
+      reload();
+    }
     controls.forEach((control) => { control.disabled = false; });
     document.querySelector("#roads-toggle").addEventListener("change", (event) =>
       setLayerVisible(map, "roads", event.target.checked));
@@ -57,12 +95,83 @@ try {
       const feature = map.queryRenderedFeatures(event.point, { layers: hazardLayers })[0];
       if (feature) hazards.select(feature.properties.id);
     });
-    function reload() { controller.reload(); hazards.reload().then(controller.fit); }
+    function reload() {
+      if (disposed || !controller) return;
+      const active = controller;
+      active.reload(); hazards.reload().then(() => { if (!disposed && active === controller) active.fit(); });
+    }
     document.querySelector("#retry").addEventListener("click", reload);
-    document.querySelector("#fit").addEventListener("click", controller.fit);
-    window.addEventListener("pagehide", () => { controller.dispose(); hazards.dispose(); map.remove(); }, { once: true });
-    reload();
+    document.querySelector("#fit").addEventListener("click", () => controller?.fit());
+    const catalogRequest = new AbortController();
+    teardown = () => {
+      disposed = true; catalogRequest.abort(); controller?.dispose(); hazards.dispose(); map.remove();
+    };
+    configure(config);
+    const packSelect = document.querySelector("#map-pack");
+    let presets = {};
+    function fill(request) {
+      document.querySelector("#map-origin").value = request.origin_node_id ?? "";
+      document.querySelector("#map-destination").value = request.destination_node_id ?? "";
+    }
+    async function loadCatalog() {
+      if (config.mode !== "api") return;
+      try {
+        const [catalogResponse, presetResponse] = await Promise.all([
+          fetch(`${config.apiUrl}/data-packs`, {signal: catalogRequest.signal}),
+          fetch("./route-presets.json", {signal: catalogRequest.signal}),
+        ]);
+        if (!catalogResponse.ok || !presetResponse.ok) throw new Error("Route catalog unavailable");
+        const [packs, loadedPresets] = await Promise.all([catalogResponse.json(), presetResponse.json()]);
+        if (disposed) return;
+        if (!Array.isArray(packs)) throw new Error("Invalid route catalog");
+        presets = loadedPresets;
+        for (const pack of packs) {
+          const option = document.createElement("option"); option.value = pack.id;
+          option.textContent = `${pack.name} · ${pack.status}`;
+          option.disabled = pack.status !== "ready" || !pack.graph_version;
+          packSelect.append(option);
+        }
+        packSelect.value = config.request.data_pack;
+        if (presets[config.request.data_pack]) fill(presets[config.request.data_pack]);
+        packSelect.disabled = false;
+        const requested = new URLSearchParams(location.search).get("data_pack");
+        if (requested && packs.some(p => p.id === requested && p.status === "ready" && p.graph_version)) {
+          packSelect.value = requested;
+          choosePack();
+        }
+      } catch (error) {
+        if (!disposed) document.querySelector("#map-route-note").textContent = error.message;
+      }
+    }
+    function choosePack() {
+      if (disposed) return;
+      try {
+        const request = requestForPack(packSelect.value, config, presets);
+        fill(presets[packSelect.value] ?? request);
+        configure(configForRequest(config, request));
+      } catch (error) {
+        controller?.dispose(); hazards.dispose();
+        controller = null;
+        for (const name of ["roads", "route", "hazards", "freight"]) map.getSource(name)?.setData(empty());
+        fill({}); report({state: "empty", message: error.message});
+      }
+    }
+    packSelect.addEventListener("change", choosePack);
+    document.querySelector("#map-route-form").addEventListener("submit", event => {
+      event.preventDefault();
+      try {
+        const request = {data_pack: packSelect.value,
+          origin_node_id: document.querySelector("#map-origin").value.trim(),
+          destination_node_id: document.querySelector("#map-destination").value.trim()};
+        configure(configForRequest(config, request));
+      } catch (error) {
+        controller?.dispose(); controller = null;
+        map.getSource("route").setData(empty());
+        report({state: "error", message: error.message});
+      }
+    });
+    loadCatalog();
   });
 } catch (error) {
-  report({ state: "error", message: `${error.message}. Reload this page to retry.` });
+  if (!pageDisposed) report({ state: "error", message: `${error.message}. Reload this page to retry.` });
 }

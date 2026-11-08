@@ -1,3 +1,5 @@
+import { validateRouteRequest } from "../routing/route-planner.js";
+
 export const emptyCollection = () => ({ type: "FeatureCollection", features: [] });
 
 const INT64_MIN = -(2n ** 63n);
@@ -208,6 +210,9 @@ export function createMapController(map, loaders, report, overlayFeatures = () =
       const describeVariant = (name, variant) => {
         if (!variant) return null;
         if (variant.status === "unavailable") return `${name} unavailable: ${variant.reason}`;
+        if (response.risk_version === "eu-risk-unavailable-v1") {
+          return `${name} ${distanceFormat.format(variant.distance_m)} m · EU risk unavailable`;
+        }
         return `${name} ${distanceFormat.format(variant.distance_m)} m · weighted risk ${(
           variant.weighted_risk * 100
         ).toFixed(1)}%`;
@@ -249,18 +254,7 @@ export function makeLoaders(config, fetcher = fetch) {
   if (config.mode !== "api" || !config.roadsUrl || !config.routeUrl || !config.request) {
     throw new Error("Map API configuration is incomplete");
   }
-  const context = config.request.risk_context;
-  const nonblank = (value) => typeof value === "string" && value.trim().length > 0;
-  if (!context || !nonblank(context.hazard_id) || !nonblank(context.impact_version)) {
-    throw new Error("Map route request requires risk_context with hazard_id and impact_version");
-  }
-  if (Object.hasOwn(config.request, "risk_lambda")) {
-    throw new Error("Map route risk_lambda must be inside risk_context");
-  }
-  const riskLambda = context.risk_lambda === undefined ? 2 : context.risk_lambda;
-  if (!Number.isFinite(riskLambda) || riskLambda < 0) {
-    throw new Error("Map route request requires a finite non-negative risk_lambda");
-  }
+  validateRouteRequest(config.request);
   return {
     roads: (signal) => json(config.roadsUrl, { signal, headers: { Accept: "application/json" } }),
     route: (signal) => json(config.routeUrl, { signal, method: "POST",

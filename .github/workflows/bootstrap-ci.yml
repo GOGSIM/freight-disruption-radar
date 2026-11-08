@@ -121,7 +121,7 @@ jobs:
       - name: Run FastAPI to pybind to C++ end-to-end test
         env:
           PYTHONPATH: build/cpp-router-pybind
-        run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py -q
+        run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py backend/tests/test_week10_eu_routing.py etl/tests/test_eu_road_graph.py -q
 
   docker-api-native:
     runs-on: ubuntu-latest
@@ -165,6 +165,9 @@ jobs:
       - name: Show API logs on failure
         if: failure()
         run: docker logs freight-api-native
+
+      - name: Verify packaged EU release through the same API/native boundary
+        run: docker exec freight-api-native python -m pytest backend/tests/test_week10_eu_routing.py -q
 
   frontend-bootstrap:
     runs-on: ubuntu-latest
@@ -225,6 +228,10 @@ jobs:
         run: |
           docker cp database freight-db:/tmp/database
           docker exec freight-db psql -U freight -d freight -X -v ON_ERROR_STOP=1 -f /tmp/database/supabase_demo.sql
+      - name: Verify EU graph idempotency and ordered PostGIS geometry
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
+        run: python -m pytest backend/tests/test_week10_eu_db.py -q
       - name: Load real OSM road snapshot
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
