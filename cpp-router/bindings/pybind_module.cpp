@@ -243,6 +243,10 @@ public:
               edge_base_risk
           )) {}
 
+    [[nodiscard]] const freight_router::GraphMetadata& metadata() const {
+        return graph_.metadata().value();
+    }
+
     [[nodiscard]] py::dict shortest_path(
         const py::object& source_value,
         const py::object& target_value
@@ -413,6 +417,15 @@ PYBIND11_MODULE(freight_router_py, module) {
             "edge_distance"_a,
             "edge_base_risk"_a
         )
+        .def_property_readonly("data_pack_id", [](const RouterGraph& graph) {
+            return graph.metadata().data_pack_id;
+        })
+        .def_property_readonly("graph_version", [](const RouterGraph& graph) {
+            return graph.metadata().graph_version;
+        })
+        .def_property_readonly("network_release_id", [](const RouterGraph& graph) {
+            return graph.metadata().network_release_id;
+        })
         .def("shortest_path", &RouterGraph::shortest_path, "source"_a, "target"_a)
         .def("astar_path", &RouterGraph::astar_path, "source"_a, "target"_a)
         .def(

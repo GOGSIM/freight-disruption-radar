@@ -52,6 +52,18 @@ Loading is all-or-nothing. `build_graph` returns a complete valid `Graph` or
 throws. A partially populated graph is never returned or installed as the
 active router graph.
 
+## Graph identity (Week 9 additive API)
+
+`Graph::metadata()` returns `const std::optional<GraphMetadata>&`. Loaded graphs
+own copies of `data_pack_id`, `graph_version` and `network_release_id`; a manually
+constructed `Graph` has no metadata. No input string views survive construction.
+The pybind `RouterGraph` exposes these three fields as read-only properties.
+Search arguments and RouteResult dictionaries are unchanged. The Python registry
+checks native identity before caching a newly constructed graph, on both eager
+and lazy loading. An older binding without these properties is unavailable (503),
+not an excuse to assume the expected identity. Read-only startup without a binding
+remains supported.
+
 ## Typed boundary
 
 | Field | NumPy dtype | C++ type |

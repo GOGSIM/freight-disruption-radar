@@ -111,7 +111,11 @@ Graph build_graph(const GraphSnapshot& snapshot) {
         }
     }
 
-    Graph graph;
+    Graph graph{GraphMetadata{
+        std::string(snapshot.data_pack_id),
+        std::string(snapshot.graph_version),
+        snapshot.network_release_id,
+    }};
     graph.reserve(snapshot.node_ids.size(), snapshot.edge_ids.size());
     for (std::size_t index = 0; index < snapshot.node_ids.size(); ++index) {
         graph.add_node({

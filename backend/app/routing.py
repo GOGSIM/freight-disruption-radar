@@ -51,8 +51,14 @@ class RouterRegistryEntry:
 
 
 class RouterRegistry:
-    def __init__(self, entries: dict[str, RouterRegistryEntry]) -> None:
+    def __init__(
+        self, entries: dict[str, RouterRegistryEntry], *, manifests: dict[str, Path] | None = None
+    ) -> None:
+        for pack_id, entry in entries.items():
+            if pack_id != entry.snapshot.data_pack_id:
+                raise ValueError("Registry key does not match snapshot data_pack_id")
         self._entries = entries
+        self.manifests = dict(DATA_PACKS if manifests is None else manifests)
 
     @classmethod
     def from_data_packs(
@@ -63,8 +69,11 @@ class RouterRegistry:
         strict: bool = False,
     ) -> RouterRegistry:
         entries: dict[str, RouterRegistryEntry] = {}
-        for data_pack, manifest_path in (data_packs or DATA_PACKS).items():
+        manifests = DATA_PACKS if data_packs is None else data_packs
+        for data_pack, manifest_path in manifests.items():
             snapshot = load_road_graph_snapshot(manifest_path)
+            if snapshot.data_pack_id != data_pack:
+                raise ValueError("Registry key does not match snapshot data_pack_id")
             entry = RouterRegistryEntry(snapshot=snapshot)
             if preload_graphs:
                 try:
@@ -73,7 +82,7 @@ class RouterRegistry:
                     if strict:
                         raise
             entries[data_pack] = entry
-        return cls(entries)
+        return cls(entries, manifests=manifests)
 
     def entry_for(self, data_pack: str) -> RouterRegistryEntry:
         try:
@@ -148,7 +157,7 @@ def compare_shortest_route(
         safest = RouteVariant(
             status="unavailable", reason="risk-aware routing requires risk_context"
         )
-        risk_version = RISK_VERSIONS[request.data_pack]
+        risk_version = RISK_VERSIONS.get(request.data_pack, "graph-base-risk-v1")
     else:
         if risk_service is None:
             raise RouterBindingUnavailable("risk service is not configured")
@@ -288,7 +297,7 @@ def _build_router_graph(snapshot: RoadGraphSnapshot) -> Any:
             "freight_router_py.RouterGraph is not available; rebuild the pybind11 router module"
         ) from exc
 
-    return graph_type(
+    graph = graph_type(
         snapshot.data_pack_id,
         snapshot.graph_version,
         snapshot.network_release_id,
@@ -301,6 +310,16 @@ def _build_router_graph(snapshot: RoadGraphSnapshot) -> Any:
         snapshot.edge_distance,
         snapshot.edge_base_risk,
     )
+    try:
+        actual = (graph.data_pack_id, graph.graph_version, graph.network_release_id)
+    except AttributeError as exc:
+        raise RouterBindingUnavailable(
+            "freight_router_py lacks graph metadata; rebuild the native module"
+        ) from exc
+    expected = (snapshot.data_pack_id, snapshot.graph_version, snapshot.network_release_id)
+    if actual != expected:
+        raise ValueError("Native graph identity does not match the loaded snapshot")
+    return graph
 
 
 def _variant_from_route(snapshot: RoadGraphSnapshot, route: dict[str, Any]) -> RouteVariant:

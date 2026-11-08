@@ -18,6 +18,7 @@ def fake_router_module(status: str = "ok"):
         def __init__(self, *args):
             FakeRouterGraph.constructions += 1
             fake_router_module.last_args = args
+            self.data_pack_id, self.graph_version, self.network_release_id = args[:3]
 
         def shortest_path(self, source: int, target: int):
             fake_router_module.last_route_args = (source, target)

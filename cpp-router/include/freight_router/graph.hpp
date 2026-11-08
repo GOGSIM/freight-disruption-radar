@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
+#include <string>
+#include <utility>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -24,8 +27,19 @@ struct Edge {
     float base_risk;
 };
 
+struct GraphMetadata {
+    std::string data_pack_id;
+    std::string graph_version;
+    std::int64_t network_release_id;
+};
+
 class Graph {
 public:
+    Graph() = default;
+    explicit Graph(GraphMetadata metadata) : metadata_(std::move(metadata)) {}
+    [[nodiscard]] const std::optional<GraphMetadata>& metadata() const noexcept {
+        return metadata_;
+    }
     void reserve(std::size_t node_count, std::size_t edge_count);
     void add_node(Node node);
     void add_edge(Edge edge);
@@ -38,6 +52,7 @@ public:
     [[nodiscard]] double heuristic_scale() const noexcept;
 
 private:
+    std::optional<GraphMetadata> metadata_;
     std::unordered_map<NodeId, Node> nodes_;
     std::unordered_set<EdgeId> edge_ids_;
     std::unordered_map<NodeId, std::vector<Edge>> adjacency_;
