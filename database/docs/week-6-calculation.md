@@ -87,8 +87,7 @@ host/port and contains no database credentials or platform-specific PostgreSQL p
 
 ## Historical local teaching fixture
 
-`w6_learning_demo.sql`, `w6_save_impacts.sql`, `w6_save_both_methods.sql` and
-`check_w6_saved.sql` belong to the old manually created `freight_w6` schema.
+The scripts in `database/examples/week-6/` belong to the old manually created `freight_w6` schema.
 They are not installers for the migrated schema. The old HTML is retained as
 `impacts-learning.html` for reference and is not included in the build.
 Do not run Alembic over that manually initialized database. Use a separate DB

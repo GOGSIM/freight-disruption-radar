@@ -7,7 +7,7 @@ DO $$ BEGIN
         RAISE EXCEPTION 'This learning installer requires freight_w6';
     END IF;
 END $$;
-\ir database/queries/affected_roads.sql
+\ir ../../queries/affected_roads.sql
 
 CREATE TEMP TABLE w6_selected_event ON COMMIT DROP AS
 SELECT h.id AS hazard_id, r.id AS network_release_id

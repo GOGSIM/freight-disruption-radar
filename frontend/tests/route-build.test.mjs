@@ -160,3 +160,17 @@ test("dashboard keeps freight and events on routing failure, clears stale metric
   assert.equal(elements.get("#status").textContent, "API online");
   assert.match(elements.get("#shortest").textContent, /3,000 m/);
 });
+
+
+test("data pack selector is reachable and ships with API configuration", async () => {
+  const result = build({});
+  assert.equal(result.status, 0, result.stderr);
+  const index = await readFile(new URL("../dist/index.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../dist/data-packs.html", import.meta.url), "utf8");
+  const script = await readFile(new URL("../dist/data-packs.js", import.meta.url), "utf8");
+  const config = JSON.parse(await readFile(new URL("../dist/data-packs-config.json", import.meta.url), "utf8"));
+  assert.match(index, /href="\.\/data-packs.html"/);
+  assert.match(html, /id="pack-select"/);
+  assert.match(script, /from '\.\/road-map.js'/);
+  assert.equal(typeof config.apiUrl, "string");
+});
