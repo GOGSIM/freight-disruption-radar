@@ -104,17 +104,17 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/routes/compare
 ### 1. Python и PostGIS
 
 ```powershell
-Copy-Item .env.example .env
-$env:DATABASE_URL = "postgresql+psycopg://freight:change_me@localhost:5432/freight"
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+Remove-Item Env:DATABASE_URL, Env:ALEMBIC_DATABASE_URL -ErrorAction SilentlyContinue
 uv sync --all-extras
 docker compose up -d db
 uv run alembic upgrade head
 ```
 
-Если порт `5432` занят локальным PostgreSQL, задайте свободный порт в `.env`, например
-`POSTGRES_PORT=5434`, и укажите тот же порт в `DATABASE_URL`. Compose опубликует
-контейнер на этом порту. Если `DATABASE_URL` уже задан в текущем PowerShell, обновите
-его значение тоже: переменная окружения имеет приоритет над `.env`.
+Если порт `5432` занят локальным PostgreSQL, до `docker compose up` задайте свободный
+порт в `.env`, например `POSTGRES_PORT=5434`, и укажите тот же порт в `DATABASE_URL`.
+Compose опубликует контейнер на этом порту. Команду `Remove-Item` выполняйте в том же
+окне PowerShell, где запускаете Alembic: старые переменные окружения перекрывают `.env`.
 
 Проверить состояние:
 
@@ -127,7 +127,8 @@ uv run python -m etl.cli doctor
 ### 2. Загрузить OSM snapshot в PostGIS
 
 ```powershell
-uv run python -m etl.cli ingest road-graph --manifest data/sample/osm-houston-downtown/manifest.yaml --database-url $env:DATABASE_URL
+$databaseUrl = uv run python -c "from backend.app.settings import configured_database_url; print(configured_database_url())"
+uv run python -m etl.cli ingest road-graph --manifest data/sample/osm-houston-downtown/manifest.yaml --database-url $databaseUrl
 ```
 
 Команда идемпотентно заменяет выбранную версию snapshot в `core.road_nodes` и `core.road_edges`.
