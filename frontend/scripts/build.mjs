@@ -10,7 +10,8 @@ import {
 } from "../src/features/routing/route-planner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
+// Local builds target the local API. Cloud deployments can set VITE_API_URL explicitly.
+const apiUrl = process.env.VITE_API_URL ?? "http://localhost:8000/api/v1";
 const rawRouteRiskLambda = process.env.VITE_ROUTE_RISK_LAMBDA?.trim();
 const routeRiskLambda = validateRiskLambda(Number(rawRouteRiskLambda || "2"));
 const routeRequest = validateRiskRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST

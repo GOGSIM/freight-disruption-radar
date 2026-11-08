@@ -1,0 +1,22 @@
+# Start only the API; this configuration never bootstraps or migrates the remote database.
+# docker compose --env-file .env.supabase -f compose.supabase.yml up -d --build
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      DATABASE_URL: ${SUPABASE_DATABASE_URL:?Set SUPABASE_DATABASE_URL in .env.supabase}
+      DATABASE_SSLMODE: require
+      RISK_FEATURE_SOURCE: postgres
+      RISK_ARTIFACT_DIR: /app/model-artifacts/synthetic-dev-mini
+      ROUTING_GEOMETRY_SOURCE: file
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 24

@@ -12,6 +12,7 @@
 - [Что умеет проект](#что-умеет-проект)
 - [Быстрый запуск](#быстрый-запуск)
 - [Полное локальное окружение](#полное-локальное-окружение)
+- [Локальный API с Supabase](#локальный-api-с-supabase)
 - [Архитектура](#архитектура)
 - [API](#api)
 - [ETL и наборы данных](#etl-и-наборы-данных)
@@ -173,6 +174,98 @@ uv run python -m http.server 5173 --directory frontend/dist
 - `/index.html` — dashboard;
 - `/analytics.html` — freight analytics;
 - `/map.html` — дорожный граф и маршрут.
+
+## Локальный API с Supabase
+
+Порядок ниже рассчитан на **Windows PowerShell** и запуск из корня репозитория
+`C:\Users\names\Downloads\SIOMA\Projects\freight-disruption-radar`. Нужны запущенный
+Docker Desktop, Node.js 24 и Python. Схема работы: браузер на порту `8768` → FastAPI
+в Docker на порту `8000` → PostgreSQL в Supabase. Yandex Cloud для этого не нужен.
+
+### 1. Подготовить подключение к Supabase (один раз)
+
+Проект Supabase должен быть активен. Если он приостановлен, возобновите его в панели
+Supabase. Возьмите там **PostgreSQL connection URI** существующей базы; при отсутствии
+прямого IPv6-подключения используйте URI session pooler. База должна уже содержать
+нужные схему и данные. Пароль со спецсимволами в URI нужно кодировать как часть URL.
+
+```powershell
+if (!(Test-Path .env.supabase)) { Copy-Item .env.supabase.example .env.supabase }
+notepad .env.supabase
+```
+
+В `.env.supabase` замените пример значения `SUPABASE_DATABASE_URL` настоящим URI.
+Не вставляйте пароль в README, команды терминала или Git: файл исключён из Git.
+Существующий `.env` относится к локальной БД Compose и для этого режима не нужен.
+
+### 2. Запустить backend (первое окно PowerShell)
+
+```powershell
+docker compose --env-file .env.supabase -f compose.supabase.yml up -d --build
+docker compose --env-file .env.supabase -f compose.supabase.yml ps
+Invoke-RestMethod 'http://localhost:8000/api/v1/db/status'
+Invoke-RestMethod 'http://localhost:8000/health/ready'
+```
+
+У `db/status` должны быть `configured: true`, `ok: true` и число `data_pack_count`.
+`health/ready` должен вернуть успешный ответ: он проверяет версию миграции, PostGIS
+и необходимые таблицы. API документация доступна по
+<http://localhost:8000/docs>. Этот Compose-файл запускает только API: он не запускает
+локальную БД, bootstrap, миграции и загрузку данных в Supabase.
+
+### 3. Собрать и открыть frontend (второе окно PowerShell)
+
+```powershell
+Set-Location 'C:\Users\names\Downloads\SIOMA\Projects\freight-disruption-radar'
+Set-Location frontend
+npm ci
+$env:VITE_API_URL = 'http://localhost:8000/api/v1'
+$env:VITE_MAP_MODE = 'api'
+npm run build
+Set-Location ..
+python -m http.server 8768 --directory frontend/dist
+```
+
+Не закрывайте это окно, пока пользуетесь приложением. Откройте в браузере
+**<http://localhost:8768/>** — это главная страница с картой и аналитикой. Адрес API
+записывается при `npm run build`; после изменения `VITE_API_URL` пересоберите frontend.
+Для локальной сборки адрес `localhost:8000` уже задан по умолчанию, команда выше
+фиксирует его явно. Для облачной сборки можно задать другой `VITE_API_URL`.
+
+### Что посмотреть в приложении
+
+| Страница | Что делает |
+|---|---|
+| [Главная — MVP](http://localhost:8768/) | Выберите расчёт события, выпуск и период грузов, версию OD-маршрутов и нажмите **«Показать»**. Появятся общий и затронутый тоннаж, покрытие грузопотоков маршрутами, диаграмма и слои карты. Галочки переключают дороги, грузовые зоны, грузопоток, геометрию события и затронутые дороги. Если для выбранных данных доступен ML-контекст, выберите направление, измените вес риска `λ` и нажмите **«Сравнить»** для кратчайшего и учитывающего риск маршрутов. |
+| [Расчёты событий](http://localhost:8768/impacts.html) | Список сохранённых расчётов воздействия событий на дороги; **«Обновить»** перечитывает данные API. |
+| [Воздействие на грузы](http://localhost:8768/exposure.html) | Выберите расчёт события, период и версию маршрутов, затем **«Показать воздействие»** для грузовой экспозиции по категориям. |
+| [Отдельная карта](http://localhost:8768/map.html) | Дороги, события, грузовые зоны и маршруты; можно включать слои, выбирать событие и приближать карту к данным. По умолчанию маршрут и граф здесь используют учебный `dev-mini`. |
+| [Freight Analytics](http://localhost:8768/analytics.html) | Учебный preview `dev-mini`: фильтры по товару, отправлению и назначению, суммарный тоннаж, стоимость и число записей. |
+| [Черновик сценария](http://localhost:8768/scenarios.html) | Изменение названия и веса риска черновика в памяти браузера; сценарий не запускает новый расчёт маршрута. |
+
+На главной странице пустые списки означают, что в БД ещё нет подходящих сохранённых
+расчётов, грузопотоков или OD-маршрутов. Они сами по себе не означают отсутствие
+воздействия события. Данные `dev-mini` и preview-страницы являются учебными.
+
+### Если страница не загружается
+
+```powershell
+Invoke-RestMethod 'http://localhost:8000/api/v1/impacts?limit=200'
+Invoke-RestMethod 'http://localhost:8000/api/v1/exposure/options'
+docker compose --env-file .env.supabase -f compose.supabase.yml logs api --tail 80
+```
+
+Если `db/status` показывает `configured: false`, проверьте URI в `.env.supabase` и
+пересоздайте контейнер командой из шага 2. Если `configured: true`, но `ok: false`,
+проверьте состояние Supabase, адрес, TLS и наличие таблиц через `health/ready` и логи.
+Ошибка `503` у `impacts` или `exposure/options` означает, что API не смог прочитать
+нужные данные из БД. Если frontend запрашивает Yandex Cloud, пересоберите его командой
+из шага 3 и обновите страницу. Для остановки frontend нажмите `Ctrl+C` во втором окне;
+API останавливается командой
+`docker compose --env-file .env.supabase -f compose.supabase.yml down`.
+
+Не запускайте `bootstrap`, `alembic upgrade` или seed-скрипты против удалённой базы
+без отдельного решения об изменении её схемы и данных.
 
 ## Архитектура
 
@@ -360,7 +453,7 @@ scripts/          environment, smoke and fixture utilities
 | `DATABASE_URL` | SQLAlchemy/PostgreSQL connection URL | local `freight` DB |
 | `DATABASE_SSLMODE` | режим TLS для PostgreSQL | `prefer` |
 | `ADMIN_TOKEN` | защита `PUT /demo-state` | не задан |
-| `VITE_API_URL` | API prefix во frontend build | deployed demo URL |
+| `VITE_API_URL` | API prefix во frontend build | `http://localhost:8000/api/v1` |
 | `VITE_API_MODE` | legacy bootstrap-флаг; текущая сборка его не читает | `mock` |
 | `VITE_MAP_MODE` | `api` или `preview` | `api` |
 | `VITE_MAP_STYLE_URL` | зарезервирован для basemap; сейчас используется локальный фон | пусто |
@@ -372,7 +465,7 @@ scripts/          environment, smoke and fixture utilities
 | `CONNECTOR_MAX_DISTANCE_M` | планируемый лимит zone connector | `25000` |
 | `LOG_LEVEL` | зарезервированный уровень логирования | `INFO` |
 
-Для локальной сборки frontend всегда задавайте `VITE_API_URL` явно, иначе build script использует URL развёрнутого demo API.
+Для локальной сборки frontend использует `http://localhost:8000/api/v1`; заданный в окружении `VITE_API_URL` переопределяет его.
 
 ## Команда и зоны ответственности
 
