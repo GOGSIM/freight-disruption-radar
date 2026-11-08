@@ -173,4 +173,11 @@ test("data pack selector is reachable and ships with API configuration", async (
   assert.match(html, /id="pack-select"/);
   assert.match(script, /from '\.\/road-map.js'/);
   assert.equal(typeof config.apiUrl, "string");
+  assert.match(html, /href="\.\/international.html"/);
+  const euConfig = JSON.parse(await readFile(new URL("../dist/international-config.json", import.meta.url), "utf8"));
+  const euHtml = await readFile(new URL("../dist/international.html", import.meta.url), "utf8");
+  assert.equal(euConfig.apiUrl, config.apiUrl);
+  assert.match(euHtml, /international.js/);
+  assert.equal((await readFile(new URL("../dist/international.js", import.meta.url), "utf8")),
+    await readFile(new URL("../src/features/international/international.js", import.meta.url), "utf8"));
 });
