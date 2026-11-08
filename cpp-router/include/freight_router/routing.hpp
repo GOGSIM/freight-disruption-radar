@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "freight_router/graph.hpp"
@@ -29,6 +30,20 @@ struct RouteResult {
         return status == RouteStatus::ok;
     }
 };
+
+// One search to the cheapest reachable member of a physical endpoint's state set.
+[[nodiscard]] RouteResult dijkstra_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field = RiskField{}
+);
+[[nodiscard]] RouteResult astar_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field = RiskField{}
+);
+[[nodiscard]] RouteResult risk_aware_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, double risk_lambda
+);
 
 [[nodiscard]] RouteResult dijkstra_shortest_path(
     const Graph& graph,

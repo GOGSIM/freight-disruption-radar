@@ -6,6 +6,7 @@ import {
   routePlannerStops,
   buildRouteRequest,
   validateRiskRouteRequest,
+  validateRouteRequest,
   validateRiskLambda,
 } from "../src/features/routing/route-planner.js";
 
@@ -13,7 +14,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
 const rawRouteRiskLambda = process.env.VITE_ROUTE_RISK_LAMBDA?.trim();
 const routeRiskLambda = validateRiskLambda(Number(rawRouteRiskLambda || "2"));
-const routeRequest = validateRiskRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST
+const routeRequest = validateRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST
   ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
   : buildRouteRequest("zone-west", "zone-east", routeRiskLambda));
 const routePlannerMockResponse = JSON.parse(await readFile(
@@ -598,7 +599,7 @@ for (const [source, target] of [
 
 const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
-const mapConfig = { mode: mapMode, routeContext: mapMode === "preview"
+const mapConfig = { apiUrl, mode: mapMode, routeContext: mapMode === "preview"
   ? buildRouteRequest("zone-west", "zone-east").risk_context
   : routeRequest.risk_context };
 if (mapMode === "api") {
@@ -612,6 +613,13 @@ if (mapMode === "api") {
   });
 }
 await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");
+await writeFile(resolve(root, "dist/road-map.js"), (await readFile(
+  resolve(root, "src/features/map/road-map.js"), "utf8",
+)).replace("../routing/route-planner.js", "./route-planner.js"));
+await writeFile(resolve(root, "dist/map-route-config.js"), (await readFile(
+  resolve(root, "src/features/map/map-route-config.js"), "utf8",
+)).replace("../routing/route-planner.js", "./route-planner.js"));
+await copyFile(resolve(root, "../contracts/examples/route-presets.json"), resolve(root, "dist/route-presets.json"));
 
 await writeFile(resolve(root, "dist/impacts-config.json"), JSON.stringify({url: process.env.VITE_IMPACTS_URL ?? `${apiUrl}/impacts`}));
 

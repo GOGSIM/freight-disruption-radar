@@ -72,6 +72,22 @@ source overrides remain available. PostGIS reads retain release/version, complet
 and ordered-edge validation. Native readiness covers the configured registry, not a
 hardcoded pack/node; the database and ML readiness gates are unchanged.
 
+## Coordinate endpoints in turn-expanded graphs (Week 10)
+
+A manifest may declare `turn_state_file: turn-states.json`. Its checksummed sidecar
+maps every state to a physical node and declares exactly one neutral start per
+physical node. Coordinate origins use that start; destinations use the physical
+node's complete state set. Collocated different physical nodes remain separate.
+Explicit NodeIds retain exact-state meaning. Array payload and REST fields do not change.
+
+Native `shortest_path_to_any`, `astar_path_to_any`, `shortest_path_with_risk_to_any`
+and `risk_aware_path_to_any` accept one source and a sequence of target NodeIds.
+They run the existing search engine once and return the selected target in `nodes`.
+An empty target set or any unknown target has `invalid_target`; duplicates are allowed.
+Python targets require exact signed int64, like scalar endpoints. A source in the
+set produces the usual zero route. An old binding without set methods is unavailable
+for a turn-expanded snapshot and is not cached. Existing scalar methods remain compatible.
+
 ## Typed boundary
 
 | Field | NumPy dtype | C++ type |

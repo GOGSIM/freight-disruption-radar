@@ -36,22 +36,23 @@ export function validateRiskLambda(riskLambda) {
   return riskLambda;
 }
 
-export function validateRiskRouteRequest(request) {
+export function validateRouteRequest(request) {
   const nonblank = (value) => typeof value === "string" && value.trim().length > 0;
   const context = request?.risk_context;
-  if (!nonblank(request?.data_pack) || !context || typeof context !== "object"
+  if (!nonblank(request?.data_pack)) throw new TypeError("Route request requires data_pack");
+  if (context != null && (typeof context !== "object"
       || Array.isArray(context) || !nonblank(context.hazard_id)
       || !nonblank(context.impact_version)
       || (context.model_version != null && !nonblank(context.model_version))
       || Object.keys(context).some((key) => ![
         "hazard_id", "impact_version", "model_version", "risk_lambda",
-      ].includes(key))) {
+      ].includes(key)))) {
     throw new TypeError("Route request requires a valid risk_context with hazard_id and impact_version");
   }
   if (Object.hasOwn(request, "risk_lambda")) {
     throw new TypeError("risk_lambda must be inside risk_context");
   }
-  validateRiskLambda(context.risk_lambda === undefined ? 2 : context.risk_lambda);
+  if (context != null) validateRiskLambda(context.risk_lambda === undefined ? 2 : context.risk_lambda);
   for (const endpoint of ["origin", "destination"]) {
     const nodeId = request[`${endpoint}_node_id`];
     const coordinate = request[endpoint];
@@ -68,6 +69,14 @@ export function validateRiskRouteRequest(request) {
         || !Number.isFinite(coordinate.lon) || coordinate.lon < -180 || coordinate.lon > 180)) {
       throw new TypeError(`${endpoint} coordinates require finite latitude [-90, 90] and longitude [-180, 180]`);
     }
+  }
+  return request;
+}
+
+export function validateRiskRouteRequest(request) {
+  validateRouteRequest(request);
+  if (request.risk_context == null) {
+    throw new TypeError("Route request requires a valid risk_context with hazard_id and impact_version");
   }
   return request;
 }

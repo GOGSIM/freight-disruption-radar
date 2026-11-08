@@ -39,6 +39,7 @@ class DataPackManifest(BaseModel):
     type: Literal["synthetic", "real"]
     graph_version: str | None = None
     road_geometry_source: Literal["file", "postgis"] = "file"
+    turn_state_file: Literal["turn-states.json"] | None = None
     spatial_scope: str
     temporal_scope: str
     sources: list[ManifestSource]

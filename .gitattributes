@@ -19,6 +19,7 @@ CMakeLists.txt text eol=lf
 *.sh      text eol=lf
 *.ps1     text eol=crlf
 .github/CODEOWNERS text eol=lf
+data/sample/eu-osm-offline/*.csv text eol=lf
 
 *.png     binary
 *.jpg     binary
