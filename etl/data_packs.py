@@ -55,6 +55,8 @@ def catalog_rows(
     if eurostat.name != "eurostat-cross-trade-v0" or eurostat.graph_version is not None:
         raise ValueError("Eurostat v0 must remain a freight-only planned pack")
     for pack_id, name in PLANNED_NAMES.items():
+        if pack_id in ROUTABLE_MANIFESTS:
+            continue
         if pack_id in manifests:
             continue
         rows[pack_id] = {
