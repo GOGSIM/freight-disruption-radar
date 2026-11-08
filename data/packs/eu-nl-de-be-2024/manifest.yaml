@@ -1,0 +1,23 @@
+name: eu-nl-de-be-2024
+version: 1
+type: real
+spatial_scope: "NL to DE cross-trade reported by BE; country-level OD only"
+temporal_scope: "2024 annual freight"
+dataset_code: road_go_cta_gtt
+selection:
+  freq: [A]
+  unit: [THS_T]
+  tra_type: [TOTAL]
+  c_load: [NL]
+  c_unload: [DE]
+  nst07: [GT01, GT04]
+  geo: [BE]
+  time: ["2024"]
+sources:
+  - id: eurostat-road-go-cta-gtt-2024
+    upstream_version: road_go_cta_gtt-2024-20261104-6909e745
+    url: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/road_go_cta_gtt?freq=A&unit=THS_T&tra_type=TOTAL&c_load=NL&c_unload=DE&nst07=GT01&nst07=GT04&geo=BE&time=2024&lang=EN"
+    retrieved_at: "2026-11-04T13:54:07Z"
+    file_size: 3879
+    sha256: 6909e7454a1c5caf549245401039b17f759325677c3844ddcc080307e73b9db6
+notes: "GT08 was absent in the official 2024 BE-reported NL-to-DE extract; GT01 and GT04 each have a published detailed observation. This is not total NL-to-DE traffic."

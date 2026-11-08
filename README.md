@@ -282,6 +282,12 @@ graph integration and model compatibility checks. See
 `docs/planning/week-9-participant3.md` and
 `docs/adr/0001-week9-freight-provider.md`.
 
+Participant №3's pinned real Eurostat/GDACS Week 10 sources, ETL commands,
+DB prerequisites and ML compatibility audit are documented in
+`docs/planning/week-10-participant3.md` and
+`docs/ml/week-10-eu-compatibility.md`. The EU pack remains planned until a
+reviewed graph, zone mappings and team integration exist.
+
 | Набор | Тип | Для чего |
 |---|---|---|
 | `dev-mini` | synthetic | быстрые детерминированные тесты; не использовать для научных выводов |
