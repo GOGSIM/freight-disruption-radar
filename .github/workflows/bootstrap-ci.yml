@@ -105,7 +105,7 @@ jobs:
       - name: Install pybind dependencies
         run: >
           python -m pip install "pybind11>=3.0" "numpy>=2.0"
-          fastapi httpx2 "pydantic>=2.13" PyYAML pytest
+          fastapi httpx2 "pydantic>=2.13" PyYAML pytest "psycopg[binary]>=3.2"
       - name: Configure pybind module
         run: >
           cmake -S cpp-router -B build/cpp-router-pybind

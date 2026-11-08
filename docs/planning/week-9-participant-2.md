@@ -29,3 +29,18 @@ Week 10 is a separate dependent branch because both weeks were explicitly reques
 in one implementation task. No main merge is performed. Its PR must be retargeted
 after Week 9 is approved and squash-merged; no duplicate W9 changes should be reviewed
 as W10. Plans remain reference documents; actual results take precedence over estimates.
+
+Review corrections: `road_geometry_source` in a manifest selects `file` (default)
+or `postgis` for that pack in `ROUTING_GEOMETRY_SOURCE=auto`. The existing Houston
+manifest opts into PostGIS, preserving its configured-DB behavior. New file packs
+do not query an unrelated DB just because DATABASE_URL is configured. Explicit
+global `file`/`postgis` modes retain their override behavior (and the dev-mini
+fixture keeps its existing file geometry). A selected PostGIS snapshot must still
+be complete and return the exact ordered route edges; failures do not fall back.
+
+Readiness now checks every registered native graph and uses its own first node
+for a same-node search, including signed/zero IDs and lazy loading. Empty registries,
+missing bindings/methods and failed searches remain unavailable. Existing DB,
+model-artifact and feature-source readiness requirements are unchanged. Regressions
+exercise a custom-only registry and real native REST with DATABASE_URL configured;
+CI installs psycopg in the native job so the auto-source regression is exercised.

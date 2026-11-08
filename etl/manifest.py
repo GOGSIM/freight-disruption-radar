@@ -38,6 +38,7 @@ class DataPackManifest(BaseModel):
     network_release_id: int | None = Field(default=None, ge=1)
     type: Literal["synthetic", "real"]
     graph_version: str | None = None
+    road_geometry_source: Literal["file", "postgis"] = "file"
     spatial_scope: str
     temporal_scope: str
     sources: list[ManifestSource]

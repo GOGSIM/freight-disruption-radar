@@ -64,6 +64,14 @@ and lazy loading. An older binding without these properties is unavailable (503)
 not an excuse to assume the expected identity. Read-only startup without a binding
 remains supported.
 
+Python road manifests may additionally declare `road_geometry_source: file|postgis`
+(default `file`). This is deployment metadata, outside the C++ GraphSnapshot payload.
+In API geometry `auto` mode it selects the source per pack; a configured database
+alone does not turn a new file pack into a PostGIS pack. Explicit global geometry
+source overrides remain available. PostGIS reads retain release/version, completeness
+and ordered-edge validation. Native readiness covers the configured registry, not a
+hardcoded pack/node; the database and ML readiness gates are unchanged.
+
 ## Typed boundary
 
 | Field | NumPy dtype | C++ type |
