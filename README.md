@@ -111,6 +111,11 @@ docker compose up -d db
 uv run alembic upgrade head
 ```
 
+Если порт `5432` занят локальным PostgreSQL, задайте свободный порт в `.env`, например
+`POSTGRES_PORT=5434`, и укажите тот же порт в `DATABASE_URL`. Compose опубликует
+контейнер на этом порту. Если `DATABASE_URL` уже задан в текущем PowerShell, обновите
+его значение тоже: переменная окружения имеет приоритет над `.env`.
+
 Проверить состояние:
 
 ```powershell

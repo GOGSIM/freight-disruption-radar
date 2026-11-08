@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-freight}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18+ image uses /var/lib/postgresql as the volume path.
       - postgres_data:/var/lib/postgresql
