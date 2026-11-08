@@ -87,6 +87,9 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/routes/compare
 Актуальные ID контрольного маршрута всегда находятся в `data/sample/osm-houston-downtown/expected-route.json`.
 
 В Docker-only режиме `/health/ready` закономерно отвечает `503`: readiness проверяет настроенную и мигрированную PostgreSQL/PostGIS, а не только процесс API.
+Для главной аналитики с грузами и воздействиями запускайте `docker compose up --build`:
+Compose подготовит данные и подключит API к БД. Отдельный `docker run` и локальный
+`uvicorn` одновременно с Compose API на порту `8000` не нужны.
 
 ## Полное локальное окружение
 
@@ -171,7 +174,7 @@ $env:VITE_API_URL = "http://localhost:8000/api/v1"
 $env:VITE_MAP_MODE = "api"
 npm run build
 Set-Location ..
-uv run python -m http.server 5173 --directory frontend/dist
+uv run python scripts/serve_frontend.py
 ```
 
 Открыть <http://localhost:5173>. Доступны:
@@ -179,6 +182,9 @@ uv run python -m http.server 5173 --directory frontend/dist
 - `/index.html` — dashboard;
 - `/analytics.html` — freight analytics;
 - `/map.html` — дорожный граф и маршрут.
+
+Локальный сервер отдаёт `.mjs` как JavaScript-модуль; стандартный `python -m http.server`
+на Windows может отдать его как `text/plain`, из-за чего карта не загрузится.
 
 ## Архитектура
 
