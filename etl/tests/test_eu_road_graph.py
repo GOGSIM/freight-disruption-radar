@@ -72,7 +72,7 @@ def test_via_way_rule_preserves_legal_approach_instead_of_deleting_the_road():
         ],
     }
     _, expanded, states = expand_turns(nodes, edges, [relation])
-    via_forbidden = {int(k) for k, v in states.items() if v["history"] == (10, 20)}
+    via_forbidden = {int(k) for k, v in states.items() if v["history"] == (1, 3)}
     via_legal = {
         int(k) for k, v in states.items() if v["incoming_way_id"] == 20 and not v["history"]
     }

@@ -1,7 +1,8 @@
 import { createMapController, installLayers, makeLoaders, setLayerVisible } from "./road-map.js";
 import { installHazardLayers, hazardLayers, makeHazardLoaders, createHazardController,
   setOverlayVisible, mountHazardView } from "./hazard-map.js";
-import { requestForPack, configForRequest, overlaysAvailable } from "./map-route-config.js";
+import { requestForPack, configForRequest, overlaysAvailable,
+  endpointInput, requestForInputs } from "./map-route-config.js";
 
 const status = document.querySelector("#map-status");
 const controls = [...document.querySelectorAll("button, input")];
@@ -110,8 +111,8 @@ try {
     const packSelect = document.querySelector("#map-pack");
     let presets = {};
     function fill(request) {
-      document.querySelector("#map-origin").value = request.origin_node_id ?? "";
-      document.querySelector("#map-destination").value = request.destination_node_id ?? "";
+      document.querySelector("#map-origin").value = endpointInput(request, "origin");
+      document.querySelector("#map-destination").value = endpointInput(request, "destination");
     }
     async function loadCatalog() {
       if (config.mode !== "api") return;
@@ -132,7 +133,7 @@ try {
           packSelect.append(option);
         }
         packSelect.value = config.request.data_pack;
-        if (presets[config.request.data_pack]) fill(presets[config.request.data_pack]);
+        fill(config.request);
         packSelect.disabled = false;
         const requested = new URLSearchParams(location.search).get("data_pack");
         if (requested && packs.some(p => p.id === requested && p.status === "ready" && p.graph_version)) {
@@ -147,7 +148,7 @@ try {
       if (disposed) return;
       try {
         const request = requestForPack(packSelect.value, config, presets);
-        fill(presets[packSelect.value] ?? request);
+        fill(request);
         configure(configForRequest(config, request));
       } catch (error) {
         controller?.dispose(); hazards.dispose();
@@ -160,9 +161,9 @@ try {
     document.querySelector("#map-route-form").addEventListener("submit", event => {
       event.preventDefault();
       try {
-        const request = {data_pack: packSelect.value,
-          origin_node_id: document.querySelector("#map-origin").value.trim(),
-          destination_node_id: document.querySelector("#map-destination").value.trim()};
+        const request = requestForInputs(packSelect.value,
+          document.querySelector("#map-origin").value,
+          document.querySelector("#map-destination").value);
         configure(configForRequest(config, request));
       } catch (error) {
         controller?.dispose(); controller = null;

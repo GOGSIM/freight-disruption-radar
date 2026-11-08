@@ -60,7 +60,7 @@ def test_eu_offline_sample_runs_through_existing_rest(monkeypatch):
     ):
         roads = client.get("/api/v1/roads?data_pack=eu-nl-de-be-2024")
         assert roads.status_code == 200, roads.text
-        assert len(roads.json()["features"]) == 12
+        assert len(roads.json()["features"]) == expected["edge_count"]
         result = client.post("/api/v1/routes/compare", json=expected["request"])
         assert result.status_code == 200, result.text
         assert result.json()["shortest"]["edge_ids"] == expected["edge_ids"]
@@ -93,30 +93,33 @@ def test_full_eu_release_six_routes_versions_and_risk_guard(monkeypatch, tmp_pat
         edges = {edge.edge_id: edge for edge in entry.snapshot.edges}
         for origin_name, origin in controls["endpoints"].items():
             for destination_name, destination in controls["endpoints"].items():
-                source, target = int(origin["node_id"]), int(destination["node_id"])
+                source = int(origin["node_id"])
+                targets = tuple(int(n) for n in destination["target_node_ids"])
                 request = {
                     "data_pack": pack["id"],
-                    "origin_node_id": str(source),
-                    "destination_node_id": str(target),
+                    "origin": dict(zip(("lat", "lon"), origin["requested_lat_lon"], strict=True)),
+                    "destination": dict(
+                        zip(("lat", "lon"), destination["requested_lat_lon"], strict=True)
+                    ),
                 }
                 response = client.post("/api/v1/routes/compare", json=request)
                 assert response.status_code == 200, response.text
                 result = response.json()
                 assert result["safest"]["status"] == "unavailable"
                 assert result["risk_version"] == "eu-risk-unavailable-v1"
-                dijkstra = entry.graph.shortest_path(source, target)
-                if source != target:
+                dijkstra = entry.graph.shortest_path_to_any(source, targets)
+                if origin_name != destination_name:
                     frozen = next(
                         p
                         for p in controls["expected_distances_m"]
                         if p["origin"] == origin_name and p["destination"] == destination_name
                     )
                     assert dijkstra["distance_m"] == pytest.approx(frozen["distance_m"])
-                astar = entry.graph.astar_path(source, target)
+                astar = entry.graph.astar_path_to_any(source, targets)
                 assert astar["distance_m"] == pytest.approx(dijkstra["distance_m"])
-                verify_path(dijkstra, entry.snapshot, source, target)
+                verify_path(dijkstra, entry.snapshot, source, targets)
                 assert not audit_restrictions(dijkstra, edges, relations, states)
-                if source == target:
+                if origin_name == destination_name:
                     assert result["shortest"]["geometry"] is None
         risk = client.post(
             "/api/v1/routes/compare",
@@ -130,5 +133,23 @@ def test_full_eu_release_six_routes_versions_and_risk_guard(monkeypatch, tmp_pat
             },
         )
         assert risk.status_code == 503
-        bad = client.post("/api/v1/routes/compare", json={**request, "origin_node_id": "0"})
+        bad = client.post(
+            "/api/v1/routes/compare",
+            json={
+                "data_pack": pack["id"],
+                "origin_node_id": "0",
+                "destination": request["destination"],
+            },
+        )
         assert bad.status_code == 422
+        # This approximate city point snaps to another component of the retained
+        # major-road POC. A coordinate request must not silently choose a farther state.
+        disconnected = client.post(
+            "/api/v1/routes/compare",
+            json={
+                "data_pack": pack["id"],
+                "origin": {"lat": 50.128, "lon": 8.596},
+                "destination": {"lat": 51.94, "lon": 4.435},
+            },
+        )
+        assert disconnected.status_code == 404

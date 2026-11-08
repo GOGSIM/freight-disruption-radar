@@ -19,3 +19,22 @@ export function overlaysAvailable(config) {
   // Existing overlay endpoints have no pack identity/filter. Never mix them with EU roads.
   return config.mode === "preview" || config.request?.data_pack === "dev-mini";
 }
+
+export function endpointInput(request, side) {
+  return request[`${side}_node_id`] ?? (request[side]
+    ? `${request[side].lat}, ${request[side].lon}` : "");
+}
+
+export function requestForInputs(packId, origin, destination) {
+  const endpoint = (side, raw) => {
+    const text = raw.trim();
+    if (!text.includes(",")) return {[`${side}_node_id`]: text};
+    const parts = text.split(",");
+    if (parts.length !== 2 || parts.some(p => !p.trim() || !Number.isFinite(Number(p)))) {
+      throw new Error("Enter a node ID or latitude, longitude.");
+    }
+    return {[side]: {lat: Number(parts[0]), lon: Number(parts[1])}};
+  };
+  return validateRouteRequest({data_pack: packId,
+    ...endpoint("origin", origin), ...endpoint("destination", destination)});
+}

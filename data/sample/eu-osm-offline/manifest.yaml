@@ -1,8 +1,9 @@
 name: eu-nl-de-be-2024
 version: 1
-network_release_id: 2026110802
+network_release_id: 2026110804
 type: real
-graph_version: eu-osm-sample-20261108-56f41ba47f7c-v1
+graph_version: eu-osm-sample-20261108-56f41ba47f7c-v2
+turn_state_file: turn-states.json
 spatial_scope: NL-DE major-road POC bbox 49.9,4.3,52.0,8.9; small offline subset
 temporal_scope: OSM snapshot 2026-11-08T11:08:07Z
 sources:
@@ -11,6 +12,6 @@ sources:
   url: https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A180%5D%5Bmaxsize%3A268435456%5D%3B%0Away%5B%22highway%22~%22%5E%28motorway%7Cmotorway_link%7Ctrunk%7Ctrunk_link%29%24%22%5D%2849.9%2C4.3%2C52.0%2C8.9%29-%3E.roads%3B%0A%28.roads%3Brel%28bw.roads%29%5B%22type%22%3D%22restriction%22%5D%3B%29%3Bout+body%3B%3E%3Bout+skel+qt%3B
   sha256: 56f41ba47f7c1527ab8852c9ba91abc09dcf6e38630c52538f430e3a871dd2a5
   file_size: 70402501
-notes: osm-motor-vehicle-major-roads-v1; static major-road topology, not HGV navigation
+notes: osm-motor-vehicle-major-roads-v2; static major-road topology, not HGV navigation
   or a validated EU risk model. Base risk 0 is an unavailable-model placeholder, not
   an estimated probability.

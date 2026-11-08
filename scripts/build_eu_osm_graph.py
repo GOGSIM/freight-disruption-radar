@@ -10,8 +10,10 @@ import math
 from collections import defaultdict, deque
 from pathlib import Path
 
+from scripts.osm_turn_restrictions import via_way_constraints
+
 PACK = "eu-nl-de-be-2024"
-POLICY = "osm-motor-vehicle-major-roads-v1"
+POLICY = "osm-motor-vehicle-major-roads-v2"
 CLASSES = {"motorway", "motorway_link", "trunk", "trunk_link"}
 MAX_BYTES = 100_000_000
 
@@ -87,6 +89,12 @@ def normalize(document):
         for (kind, _), item in sorted(objects.items())
         if kind == "relation" and item.get("tags", {}).get("type") == "restriction"
     ]
+    for relation in restrictions:
+        relation["way_nodes"] = {
+            str(m["ref"]): objects[("way", m["ref"])]["nodes"]
+            for m in relation.get("members", [])
+            if m["type"] == "way" and ("way", m["ref"]) in objects
+        }
     edges = {}
     omitted = 0
     references = defaultdict(set)
@@ -95,6 +103,17 @@ def normalize(document):
             for node_id in way["nodes"]:
                 references[node_id].add(way_id)
     protected = {node_id for node_id, ways in references.items() if len(ways) > 1}
+    for relation in restrictions:
+        members = relation["members"]
+        ways = relation["way_nodes"]
+        froms = [m["ref"] for m in members if m["role"] == "from" and m["type"] == "way"]
+        vias = [m["ref"] for m in members if m["role"] == "via" and m["type"] == "way"]
+        tos = [m["ref"] for m in members if m["role"] == "to" and m["type"] == "way"]
+        for origin in froms:
+            for target in tos:
+                chain = [origin, *vias, target]
+                for left, right in zip(chain, chain[1:], strict=False):
+                    protected.update(set(ways.get(str(left), ())) & set(ways.get(str(right), ())))
     for (kind, _), relation in objects.items():
         if kind == "relation":
             protected.update(
@@ -170,8 +189,8 @@ def restriction_kind(relation):
 def expand_turns(nodes, edges, relations):
     """Compile static OSM turn constraints into an ordinary directed graph.
 
-    A vertex represents an incoming road segment and the relevant way-history
-    suffix. Each arc traverses exactly one real next road segment; its distance
+    A vertex represents an incoming road segment and the relevant physical-edge
+    suffix, or a neutral coordinate start. Each arc traverses one real segment; its distance
     and geometry remain physical. No zero-length connectors or Python path search.
     """
     adjacency = defaultdict(list)
@@ -179,7 +198,6 @@ def expand_turns(nodes, edges, relations):
     for edge in edges:
         adjacency[edge["from_node"]].append(edge)
     node_rules = defaultdict(list)
-    patterns = []
     for relation in relations:
         kind = restriction_kind(relation)
         if kind is None:
@@ -188,14 +206,12 @@ def expand_turns(nodes, edges, relations):
         origins = [m["ref"] for m in members if m["type"] == "way" and m["role"] == "from"]
         targets = {m["ref"] for m in members if m["type"] == "way" and m["role"] == "to"}
         via_nodes = [m["ref"] for m in members if m["type"] == "node" and m["role"] == "via"]
-        via_ways = [m["ref"] for m in members if m["type"] == "way" and m["role"] == "via"]
         for origin in origins:
             if len(via_nodes) == 1:
                 node_rules[via_nodes[0]].append((origin, targets, kind))
-            elif via_ways:
-                patterns.append(((origin, *via_ways), targets, kind))
+    constraints = via_way_constraints(edges, relations, restriction_kind)
     prefixes = {
-        prefix[:length] for prefix, _, _ in patterns for length in range(1, len(prefix) + 1)
+        prefix[:length] for prefix, _, _ in constraints for length in range(1, len(prefix) + 1)
     }
     prefixes_by_last = defaultdict(list)
     for prefix in prefixes:
@@ -203,17 +219,15 @@ def expand_turns(nodes, edges, relations):
     for candidates in prefixes_by_last.values():
         candidates.sort(key=len, reverse=True)
 
-    def suffix(history, way):
-        expanded = (*history, way)
+    def suffix(history, edge_id):
+        expanded = (*history, edge_id)
         return next(
-            (prefix for prefix in prefixes_by_last[way] if expanded[-len(prefix) :] == prefix), ()
+            (prefix for prefix in prefixes_by_last[edge_id] if expanded[-len(prefix) :] == prefix),
+            (),
         )
 
     pattern_rules = defaultdict(list)
-    for prefix, targets, kind in patterns:
-        if kind.startswith("only_"):
-            for length in range(1, len(prefix)):
-                pattern_rules[prefix[:length]].append(({prefix[length]}, kind))
+    for prefix, targets, kind in constraints:
         pattern_rules[prefix].append((targets, kind))
     active_rules = {
         history: [
@@ -243,7 +257,7 @@ def expand_turns(nodes, edges, relations):
         return states[key]
 
     for edge in edges:
-        state_for(edge, suffix((), edge["osm_way_id"]))
+        state_for(edge, suffix((), edge["edge_id"]))
     expanded_edges = {}
     while queue:
         previous_id, history = queue.popleft()
@@ -255,22 +269,20 @@ def expand_turns(nodes, edges, relations):
                 if origin != previous["osm_way_id"]:
                     continue
                 is_target = edge["osm_way_id"] in targets
-                if kind == "no_u_turn":
+                if kind in {"no_u_turn", "only_u_turn"}:
                     is_target = is_target and edge["to_node"] == previous["from_node"]
                 if (kind.startswith("no_") and is_target) or (
                     kind.startswith("only_") and not is_target
                 ):
                     forbidden = True
-            changed_way = previous["osm_way_id"] != edge["osm_way_id"]
-            if changed_way:
-                for targets, kind in active_rules.get(history, ()):
-                    if (kind.startswith("no_") and edge["osm_way_id"] in targets) or (
-                        kind.startswith("only_") and edge["osm_way_id"] not in targets
-                    ):
-                        forbidden = True
+            for targets, kind in active_rules.get(history, ()):
+                if (kind == "no" and edge["edge_id"] in targets) or (
+                    kind == "only" and edge["edge_id"] not in targets
+                ):
+                    forbidden = True
             if forbidden:
                 continue
-            next_history = suffix(history, edge["osm_way_id"]) if changed_way else history
+            next_history = suffix(history, edge["edge_id"])
             target_id = state_for(edge, next_history)
             identity = f"{state_id}:{edge['edge_id']}:{target_id}".encode()
             edge_id = int.from_bytes(
@@ -292,6 +304,8 @@ def expand_turns(nodes, edges, relations):
             "osm_node_id": by_id[edge_id]["to_node"],
             "incoming_from_node": by_id[edge_id]["from_node"],
             "incoming_way_id": by_id[edge_id]["osm_way_id"],
+            "incoming_edge_id": edge_id,
+            "kind": "arrival",
             "history": history,
         }
         for (edge_id, history), state_id in states.items()
@@ -304,6 +318,43 @@ def expand_turns(nodes, edges, relations):
         }
         for (edge_id, _), state_id in states.items()
     ]
+    # A coordinate origin has no previously traversed road or turn restriction.
+    # These arcs consume a real first segment, with its physical length/geometry.
+    for node in nodes:
+        state_id = int.from_bytes(
+            hashlib.blake2b(f"start:{node['node_id']}".encode(), digest_size=8).digest(),
+            "big",
+            signed=True,
+        )
+        if state_id in state_ids:
+            raise ValueError("Start-state NodeId collision")
+        state_ids.add(state_id)
+        expanded_nodes.append({**node, "node_id": state_id})
+        state_map[str(state_id)] = {
+            "osm_node_id": node["node_id"],
+            "kind": "start",
+            "incoming_way_id": None,
+            "incoming_from_node": None,
+            "incoming_edge_id": None,
+            "history": (),
+        }
+        for edge in adjacency[node["node_id"]]:
+            target_id = states[(edge["edge_id"], suffix((), edge["edge_id"]))]
+            edge_id = int.from_bytes(
+                hashlib.blake2b(
+                    f"{state_id}:{edge['edge_id']}:{target_id}".encode(), digest_size=8
+                ).digest(),
+                "big",
+                signed=True,
+            )
+            if edge_id in expanded_edges:
+                raise ValueError("Start-edge EdgeId collision")
+            expanded_edges[edge_id] = {
+                **edge,
+                "edge_id": edge_id,
+                "from_node": state_id,
+                "to_node": target_id,
+            }
     return (
         sorted(expanded_nodes, key=lambda n: n["node_id"]),
         sorted(expanded_edges.values(), key=lambda e: e["edge_id"]),
@@ -311,7 +362,7 @@ def expand_turns(nodes, edges, relations):
     )
 
 
-def write_graph(output, nodes, edges, source, *, sample=False):
+def write_graph(output, nodes, edges, source, *, sample=False, states=None, restrictions=None):
     output.mkdir(parents=True, exist_ok=True)
     for filename, rows in (("road_nodes.csv", nodes), ("road_edges.csv", edges)):
         with (output / filename).open("w", encoding="utf-8", newline="") as stream:
@@ -329,8 +380,8 @@ def write_graph(output, nodes, edges, source, *, sample=False):
                     }
                 )
     label = "sample" if sample else "corridor"
-    version = f"eu-osm-{label}-20261108-{source['sha256'][:12]}-v1"
-    release = 2026110802 if sample else 2026110801
+    version = f"eu-osm-{label}-20261108-{source['sha256'][:12]}-v2"
+    release = 2026110804 if sample else 2026110803
     import yaml
 
     manifest = {
@@ -339,6 +390,7 @@ def write_graph(output, nodes, edges, source, *, sample=False):
         "network_release_id": release,
         "type": "real",
         "graph_version": version,
+        "turn_state_file": "turn-states.json" if states is not None else None,
         "spatial_scope": "NL-DE major-road POC bbox 49.9,4.3,52.0,8.9"
         + ("; small offline subset" if sample else ""),
         "temporal_scope": "OSM snapshot " + source["osm_timestamp"],
@@ -360,9 +412,18 @@ def write_graph(output, nodes, edges, source, *, sample=False):
     (output / "manifest.yaml").write_text(
         yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8", newline="\n"
     )
+    sidecars = {}
+    if states is not None:
+        sidecars["turn-states.json"] = states
+    if restrictions is not None:
+        sidecars["restrictions.json"] = restrictions
+    for name, content in sidecars.items():
+        (output / name).write_text(
+            json.dumps(content, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+        )
     hashes = {
         name: hashlib.sha256((output / name).read_bytes()).hexdigest()
-        for name in ("manifest.yaml", "road_nodes.csv", "road_edges.csv")
+        for name in ("manifest.yaml", "road_nodes.csv", "road_edges.csv", *sidecars)
     }
     (output / "graph-files.json").write_text(
         json.dumps(
@@ -377,6 +438,7 @@ def write_graph(output, nodes, edges, source, *, sample=False):
         )
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     return version
 
@@ -395,9 +457,9 @@ def main():
         raise ValueError("OSM source bytes do not match the pinned release")
     nodes, edges, restrictions, omitted = normalize(json.loads(raw))
     nodes, edges, states = expand_turns(nodes, edges, restrictions)
-    version = write_graph(args.output, nodes, edges, source)
-    (args.output / "restrictions.json").write_text(json.dumps(restrictions), encoding="utf-8")
-    (args.output / "turn-states.json").write_text(json.dumps(states), encoding="utf-8")
+    version = write_graph(
+        args.output, nodes, edges, source, states=states, restrictions=restrictions
+    )
     print(
         json.dumps(
             {

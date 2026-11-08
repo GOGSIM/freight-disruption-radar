@@ -34,8 +34,8 @@ def package(folder: Path, output: Path):
     with gzip.GzipFile(filename="", fileobj=compressed, mode="wb", mtime=0) as stream:
         stream.write(buffer.getvalue())
     archive = compressed.getvalue()
-    if len(archive) > 15_000_000:
-        raise ValueError("Normalized release exceeds the reviewed 15 MB budget")
+    if len(archive) > 25_000_000:
+        raise ValueError(f"Normalized release exceeds the 25 MB budget: {len(archive)} bytes")
     metadata = {
         "graph_version": checks["graph_version"],
         "archive_sha256": hashlib.sha256(archive).hexdigest(),
@@ -54,7 +54,9 @@ def package(folder: Path, output: Path):
             )
     output.mkdir(parents=True, exist_ok=True)
     (output / "graph.tar.gz").write_bytes(archive)
-    (output / "release.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    (output / "release.json").write_text(
+        json.dumps(metadata, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     return metadata
 
 

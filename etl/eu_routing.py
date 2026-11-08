@@ -35,7 +35,8 @@ def configured_manifest() -> Path | None:
         manifest.name != PACK_ID
         or manifest.type != "real"
         or manifest.graph_version != checks["graph_version"]
-        or checks["policy_version"] != "osm-motor-vehicle-major-roads-v1"
+        or checks["policy_version"] != "osm-motor-vehicle-major-roads-v2"
+        or (manifest.turn_state_file and manifest.turn_state_file not in checks["sha256"])
     ):
         raise ValueError("EU graph identity/policy mismatch")
     return path

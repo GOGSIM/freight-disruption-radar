@@ -1,12 +1,17 @@
 {
   "data_pack": "eu-nl-de-be-2024",
-  "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v1",
-  "network_release_id": 2026110801,
-  "node_count": 77262,
-  "edge_count": 84654,
+  "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+  "network_release_id": 2026110803,
+  "node_count": 148844,
+  "edge_count": 162787,
   "endpoints": {
     "rotterdam": {
-      "node_id": "3033147320779766953",
+      "node_id": "712655440475846078",
+      "physical_node_id": "10020927641",
+      "target_node_ids": [
+        "712655440475846078",
+        "3033147320779766953"
+      ],
       "requested_lat_lon": [
         51.94,
         4.435
@@ -18,7 +23,12 @@
       "snap_distance_m": 395.6336704849355
     },
     "ruhr-duisburg": {
-      "node_id": "5583644712853929487",
+      "node_id": "7904885825345580306",
+      "physical_node_id": "79526894",
+      "target_node_ids": [
+        "5583644712853929487",
+        "7904885825345580306"
+      ],
       "requested_lat_lon": [
         51.4546,
         6.7803
@@ -30,16 +40,21 @@
       "snap_distance_m": 508.33743996364376
     },
     "frankfurt-am-main": {
-      "node_id": "1278274435477266339",
+      "node_id": "-6937437012015137382",
+      "physical_node_id": "11449202642",
+      "target_node_ids": [
+        "-6937437012015137382",
+        "1278274435477266339"
+      ],
       "requested_lat_lon": [
-        50.128,
-        8.596
+        50.1284144,
+        8.5905859
       ],
       "node_lat_lon": [
         50.1284144,
         8.5905859
       ],
-      "snap_distance_m": 388.67945970674936
+      "snap_distance_m": 0.0
     }
   },
   "expected_distances_m": [

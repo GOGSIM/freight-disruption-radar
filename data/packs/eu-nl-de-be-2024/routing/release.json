@@ -1,7 +1,7 @@
 {
-  "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v1",
-  "archive_sha256": "4e44c75ba79daf1633fb5d14272368349b1cfc634ecb6a02f6a36850689bec5a",
-  "archive_size": 11839195,
-  "policy_version": "osm-motor-vehicle-major-roads-v1",
+  "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+  "archive_sha256": "7010f8d2cf4ac8a86ab82fcf5f6f3b9bb0d5d59ef08e8bc0edcfb10f0ca6101c",
+  "archive_size": 22975930,
+  "policy_version": "osm-motor-vehicle-major-roads-v2",
   "source_sha256": "56f41ba47f7c1527ab8852c9ba91abc09dcf6e38630c52538f430e3a871dd2a5"
 }

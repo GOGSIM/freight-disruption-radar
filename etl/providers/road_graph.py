@@ -63,6 +63,43 @@ class RoadEdgeRecord(BaseModel):
 
 
 @dataclass(frozen=True)
+class RoadCoordinateEndpoint:
+    physical_node_id: int
+    start_node: RoadNodeRecord
+    arrival_node_ids: tuple[int, ...]
+
+
+def coordinate_endpoints(path: Path, nodes: tuple[RoadNodeRecord, ...]):
+    states = json.loads(path.read_text(encoding="utf-8"))
+    by_id = {str(n.node_id): n for n in nodes}
+    if not isinstance(states, dict) or set(states) != set(by_id):
+        raise ValueError("Turn-state metadata does not match graph nodes")
+    groups: dict[int, list[tuple[RoadNodeRecord, str]]] = {}
+    for key, state in states.items():
+        if not isinstance(state, dict):
+            raise ValueError("Turn-state metadata entry must be an object")
+        physical = state.get("osm_node_id")
+        kind = state.get("kind")
+        if (
+            isinstance(physical, bool)
+            or not isinstance(physical, int)
+            or not -(2**63) <= physical < 2**63
+            or kind not in {"start", "arrival"}
+        ):
+            raise ValueError("Invalid physical turn-state identity")
+        groups.setdefault(physical, []).append((by_id[key], kind))
+    endpoints = []
+    for physical, group in sorted(groups.items()):
+        starts = [node for node, kind in group if kind == "start"]
+        if len(starts) != 1 or len({(n.lat, n.lon) for n, _ in group}) != 1:
+            raise ValueError("Turn-state endpoint needs one neutral start and coherent coordinates")
+        endpoints.append(
+            RoadCoordinateEndpoint(physical, starts[0], tuple(sorted(n.node_id for n, _ in group)))
+        )
+    return tuple(endpoints)
+
+
+@dataclass(frozen=True)
 class RoadGraphSnapshot:
     data_pack_id: str
     graph_version: str
@@ -70,6 +107,7 @@ class RoadGraphSnapshot:
     nodes: tuple[RoadNodeRecord, ...]
     edges: tuple[RoadEdgeRecord, ...]
     road_geometry_source: Literal["file", "postgis"] = "file"
+    coordinate_endpoints: tuple[RoadCoordinateEndpoint, ...] = ()
 
     @property
     def node_count(self) -> int:
@@ -272,6 +310,13 @@ class RoadGraphProvider(BaseProvider):
             nodes=nodes,
             edges=edges,
             road_geometry_source=self.manifest.road_geometry_source,
+            coordinate_endpoints=(
+                coordinate_endpoints(
+                    self.manifest_path.with_name(self.manifest.turn_state_file), nodes
+                )
+                if self.manifest.turn_state_file
+                else ()
+            ),
         )
         return self.snapshot
 
@@ -334,16 +379,18 @@ class RoadGraphPostgresStore:
                        where edge.network_release_id=%s and edge.graph_version=%s
                        order by edge.id""",
                     (
-                        Json([
-                            {
-                                "edge_id": edge.edge_id,
-                                "geometry": {
-                                    "type": "LineString",
-                                    "coordinates": edge.geometry,
-                                },
-                            }
-                            for edge in snapshot.edges
-                        ]),
+                        Json(
+                            [
+                                {
+                                    "edge_id": edge.edge_id,
+                                    "geometry": {
+                                        "type": "LineString",
+                                        "coordinates": edge.geometry,
+                                    },
+                                }
+                                for edge in snapshot.edges
+                            ]
+                        ),
                         snapshot.network_release_id,
                         snapshot.graph_version,
                     ),
@@ -352,8 +399,15 @@ class RoadGraphPostgresStore:
                 if saved_nodes or saved_edges:
                     expected_nodes = [(n.node_id, n.lon, n.lat) for n in snapshot.nodes]
                     expected_edges = [
-                        (e.edge_id, e.from_node, e.to_node, e.osm_way_id,
-                         e.road_class, e.distance_m, True)
+                        (
+                            e.edge_id,
+                            e.from_node,
+                            e.to_node,
+                            e.osm_way_id,
+                            e.road_class,
+                            e.distance_m,
+                            True,
+                        )
                         for e in snapshot.edges
                     ]
                     if saved_nodes == expected_nodes and saved_edges == expected_edges:

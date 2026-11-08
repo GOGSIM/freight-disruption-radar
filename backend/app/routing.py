@@ -104,7 +104,10 @@ class RouterRegistry:
             if not all(
                 callable(getattr(entry.graph, name, None))
                 for name in (
-                    "shortest_path", "astar_path", "shortest_path_with_risk", "risk_aware_path"
+                    "shortest_path",
+                    "astar_path",
+                    "shortest_path_with_risk",
+                    "risk_aware_path",
                 )
             ):
                 raise RouterBindingUnavailable(f"Native routing methods are missing: {data_pack}")
@@ -112,17 +115,24 @@ class RouterRegistry:
             if self.shortest_path(data_pack, node_id, node_id).get("status") != "ok":
                 raise RouterBindingUnavailable(f"Native routing self-check failed: {data_pack}")
 
-    def shortest_path(self, data_pack: str, source: int, target: int) -> dict[str, Any]:
+    def shortest_path(
+        self, data_pack: str, source: int, target: int | tuple[int, ...]
+    ) -> dict[str, Any]:
         entry = self.entry_for(data_pack)
         if entry.graph is None:
             entry.graph = _build_router_graph(entry.snapshot)
+        if isinstance(target, tuple):
+            method = getattr(entry.graph, "shortest_path_to_any", None)
+            if not callable(method):
+                raise RouterBindingUnavailable("Rebuild native module for endpoint state sets")
+            return dict(method(source, target))
         return dict(entry.graph.shortest_path(source, target))
 
     def compare_with_risk(
         self,
         data_pack: str,
         source: int,
-        target: int,
+        target: int | tuple[int, ...],
         overlay: dict[int, float],
         risk_lambda: float,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -135,8 +145,9 @@ class RouterRegistry:
             raise ValueError("risk overlay probabilities must be finite and within [0, 1]")
         if entry.graph is None:
             entry.graph = _build_router_graph(entry.snapshot)
-        shortest_method = getattr(entry.graph, "shortest_path_with_risk", None)
-        safest_method = getattr(entry.graph, "risk_aware_path", None)
+        suffix = "_to_any" if isinstance(target, tuple) else ""
+        shortest_method = getattr(entry.graph, "shortest_path_with_risk" + suffix, None)
+        safest_method = getattr(entry.graph, "risk_aware_path" + suffix, None)
         if shortest_method is None or safest_method is None:
             raise RouterBindingUnavailable(
                 "freight_router_py does not expose the Week 7 risk overlay contract"
@@ -174,7 +185,7 @@ def compare_shortest_route(
         explicit_node_id=request.origin_node_id,
         coordinate=request.origin,
     )
-    destination_node_id = _resolve_node(
+    destination_node_id = _resolve_destination(
         snapshot,
         explicit_node_id=request.destination_node_id,
         coordinate=request.destination,
@@ -286,6 +297,8 @@ def road_feature_collection(data_pack: str, *, registry: RouterRegistry) -> Road
 
 
 def nearest_node(snapshot: RoadGraphSnapshot, coordinate: Coordinate) -> RoadNodeRecord:
+    if snapshot.coordinate_endpoints:
+        return nearest_endpoint(snapshot, coordinate).start_node
     return min(
         snapshot.nodes,
         key=lambda node: (
@@ -293,6 +306,24 @@ def nearest_node(snapshot: RoadGraphSnapshot, coordinate: Coordinate) -> RoadNod
             node.node_id,
         ),
     )
+
+
+def nearest_endpoint(snapshot: RoadGraphSnapshot, coordinate: Coordinate):
+    return min(
+        snapshot.coordinate_endpoints,
+        key=lambda endpoint: (
+            _haversine_m(
+                coordinate.lat, coordinate.lon, endpoint.start_node.lat, endpoint.start_node.lon
+            ),
+            endpoint.physical_node_id,
+        ),
+    )
+
+
+def _resolve_destination(snapshot, *, explicit_node_id, coordinate):
+    if explicit_node_id is None and coordinate is not None and snapshot.coordinate_endpoints:
+        return nearest_endpoint(snapshot, coordinate).arrival_node_ids
+    return _resolve_node(snapshot, explicit_node_id=explicit_node_id, coordinate=coordinate)
 
 
 def _resolve_node(
@@ -349,6 +380,16 @@ def _build_router_graph(snapshot: RoadGraphSnapshot) -> Any:
     expected = (snapshot.data_pack_id, snapshot.graph_version, snapshot.network_release_id)
     if actual != expected:
         raise ValueError("Native graph identity does not match the loaded snapshot")
+    if snapshot.coordinate_endpoints and not all(
+        callable(getattr(graph, name, None))
+        for name in (
+            "shortest_path_to_any",
+            "astar_path_to_any",
+            "shortest_path_with_risk_to_any",
+            "risk_aware_path_to_any",
+        )
+    ):
+        raise RouterBindingUnavailable("Rebuild native module for endpoint state sets")
     return graph
 
 

@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <numbers>
 #include <queue>
 #include <stdexcept>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace freight_router {
@@ -42,7 +44,7 @@ double haversine_distance_m(const Node& from, const Node& to) {
 RouteResult shortest_path(
     const Graph& graph,
     NodeId source,
-    NodeId target,
+    std::span<const NodeId> targets,
     const RiskField& risk_field,
     SearchAlgorithm algorithm,
     double risk_lambda = 0.0
@@ -50,10 +52,13 @@ RouteResult shortest_path(
     if (!graph.contains_node(source)) {
         return {RouteStatus::invalid_source, {}, {}, std::nullopt, std::nullopt, std::nullopt, 0};
     }
-    if (!graph.contains_node(target)) {
+    if (targets.empty() || std::any_of(targets.begin(), targets.end(), [&](NodeId target) {
+        return !graph.contains_node(target);
+    })) {
         return {RouteStatus::invalid_target, {}, {}, std::nullopt, std::nullopt, std::nullopt, 0};
     }
-    if (source == target) {
+    const std::unordered_set<NodeId> target_set(targets.begin(), targets.end());
+    if (target_set.contains(source)) {
         return {RouteStatus::ok, {source}, {}, 0.0, 0.0, 0.0, 1};
     }
 
@@ -61,8 +66,11 @@ RouteResult shortest_path(
         if (algorithm != SearchAlgorithm::astar) {
             return 0.0;
         }
-        return graph.heuristic_scale()
-            * haversine_distance_m(graph.node(node), graph.node(target));
+        double distance = std::numeric_limits<double>::infinity();
+        for (const auto target : targets) {
+            distance = std::min(distance, haversine_distance_m(graph.node(node), graph.node(target)));
+        }
+        return graph.heuristic_scale() * distance;
     };
 
     using QueueEntry = std::tuple<double, double, NodeId>;
@@ -73,6 +81,7 @@ RouteResult shortest_path(
     std::unordered_map<NodeId, double> previous_edge_distances;
     std::unordered_map<NodeId, float> previous_edge_risks;
     std::size_t expanded_nodes = 0;
+    std::optional<NodeId> reached_target;
 
     objective_costs.emplace(source, 0.0);
     queue.emplace(heuristic(source), 0.0, source);
@@ -86,7 +95,8 @@ RouteResult shortest_path(
             continue;
         }
         ++expanded_nodes;
-        if (node == target) {
+        if (target_set.contains(node)) {
+            reached_target = node;
             break;
         }
 
@@ -114,7 +124,7 @@ RouteResult shortest_path(
         }
     }
 
-    if (!objective_costs.contains(target)) {
+    if (!reached_target) {
         return {
             RouteStatus::unreachable,
             {},
@@ -126,6 +136,7 @@ RouteResult shortest_path(
         };
     }
 
+    const NodeId target = *reached_target;
     std::vector<NodeId> nodes{target};
     std::vector<EdgeId> edges;
     double total_distance = 0.0;
@@ -184,7 +195,7 @@ RouteResult dijkstra_shortest_path(
     NodeId target,
     const RiskField& risk_field
 ) {
-    return shortest_path(graph, source, target, risk_field, SearchAlgorithm::dijkstra);
+    return dijkstra_shortest_path_to_any(graph, source, std::span{&target, 1}, risk_field);
 }
 
 RouteResult astar_shortest_path(const Graph& graph, NodeId source, NodeId target) {
@@ -197,7 +208,7 @@ RouteResult astar_shortest_path(
     NodeId target,
     const RiskField& risk_field
 ) {
-    return shortest_path(graph, source, target, risk_field, SearchAlgorithm::astar);
+    return astar_shortest_path_to_any(graph, source, std::span{&target, 1}, risk_field);
 }
 
 RouteResult risk_aware_path(
@@ -216,13 +227,32 @@ RouteResult risk_aware_path(
     const RiskField& risk_field,
     double risk_lambda
 ) {
+    return risk_aware_path_to_any(graph, source, std::span{&target, 1}, risk_field, risk_lambda);
+}
+
+RouteResult dijkstra_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets, const RiskField& risk_field
+) {
+    return shortest_path(graph, source, targets, risk_field, SearchAlgorithm::dijkstra);
+}
+
+RouteResult astar_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets, const RiskField& risk_field
+) {
+    return shortest_path(graph, source, targets, risk_field, SearchAlgorithm::astar);
+}
+
+RouteResult risk_aware_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, double risk_lambda
+) {
     if (!std::isfinite(risk_lambda) || risk_lambda < 0.0) {
         throw std::invalid_argument("risk lambda must be finite and non-negative");
     }
     return shortest_path(
         graph,
         source,
-        target,
+        targets,
         risk_field,
         SearchAlgorithm::risk_aware,
         risk_lambda

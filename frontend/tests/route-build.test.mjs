@@ -57,7 +57,8 @@ test("production build packages EU shortest-only map config and reusable route p
   const script = await readFile(new URL("../dist/map-route-config.js", import.meta.url), "utf8");
   assert.match(script, /from "\.\/route-planner.js"/);
   const presets = JSON.parse(await readFile(new URL("../dist/route-presets.json", import.meta.url), "utf8"));
-  assert.equal(typeof presets[request.data_pack].origin_node_id, "string");
+  assert.deepEqual(presets[request.data_pack].origin, {lat: 51.94, lon: 4.435});
+  assert.equal(presets[request.data_pack].origin_node_id, undefined);
   const scenarios = JSON.parse(await readFile(new URL("../dist/scenarios-config.json", import.meta.url), "utf8"));
   assert.equal(scenarios.request.data_pack, request.data_pack);
   assert.equal(scenarios.request.risk_context, undefined);
