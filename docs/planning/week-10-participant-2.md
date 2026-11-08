@@ -31,6 +31,11 @@ The scenario validator stays strict; no scenario execution is added.
 - The independent route auditor uses original relation member geometry, separate
   from the compiler. Negative cases exercise prohibited paths on an unrestricted
   graph so a mistaken compiler cannot validate itself.
+- Ambiguous via-way boundaries (multiple entry, intermediate or exit junctions)
+  fail compilation before publication and fail the independent audit. Both no/only
+  rules have two-intersection regressions, including raw member geometry and
+  contracted-edge fallback. None of the pinned 189 applicable via-way relations
+  is ambiguous; the published v2 graph bytes stay unchanged.
 - The map uses coordinate EU presets. Its form accepts node IDs or `lat, lon`
   and preserves the endpoint type across selection and submission.
 

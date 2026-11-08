@@ -25,6 +25,19 @@ def via_way_constraints(edges, relations, kind_for):
                 raw_nodes.get(str(right), by_way_nodes[right])
             )
 
+        # The first-goal traversal is defined only for unambiguous boundaries.
+        # Validate the whole relation before producing any partial constraints.
+        boundaries = [(origin, [vias[0]]) for origin in origins] + [
+            (way, [vias[index + 1]] if index + 1 < len(vias) else targets)
+            for index, way in enumerate(vias)
+        ]
+        for way, following in boundaries:
+            if len(set().union(*(junctions(way, other) for other in following))) > 1:
+                raise ValueError(
+                    f"Ambiguous via-way relation {relation['id']}: multiple junctions "
+                    f"between way {way} and {following}"
+                )
+
         def paths(way, start, goals):
             adjacency = defaultdict(list)
             for edge in by_way[way]:

@@ -121,7 +121,7 @@ jobs:
       - name: Run FastAPI to pybind to C++ end-to-end test
         env:
           PYTHONPATH: build/cpp-router-pybind
-        run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py backend/tests/test_week10_eu_routing.py etl/tests/test_eu_road_graph.py etl/tests/test_eu_turn_endpoints.py -q
+        run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py backend/tests/test_week10_eu_routing.py etl/tests/test_eu_road_graph.py etl/tests/test_eu_turn_endpoints.py etl/tests/test_eu_ambiguous_turns.py -q
 
   docker-api-native:
     runs-on: ubuntu-latest

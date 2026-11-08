@@ -53,6 +53,13 @@ Independent route auditing uses original relation member geometry, not the compi
 restriction matcher. Unit cases include unrelated intersections, same-way bypasses,
 different arrival approaches and mandatory continuations outside this road profile.
 
+Via-way relations with more than one physical junction at an entry, intermediate
+boundary or exit are rejected before graph publication. This includes multiple
+exit locations across `to` members. The independent auditor rejects them too,
+even for a route ending before the first exit. The pinned snapshot has 189
+applicable motorcar via-way relations; none has an ambiguous boundary. This
+validation does not change the published v2 graph or its checksums.
+
 This is a representative **static major-road POC**, not full HGV navigation:
 weight/height/commodity/time-dependent restrictions are outside the profile.
 One source restriction is conditional on weight >3.5; it is not modelled as an

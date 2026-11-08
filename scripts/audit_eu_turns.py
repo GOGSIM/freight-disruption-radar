@@ -45,6 +45,21 @@ def audit_restrictions(route, edges, relations, states):
         def junctions(left, right, raw_nodes=raw_nodes):
             return set(raw_nodes.get(str(left), ())) & set(raw_nodes.get(str(right), ()))
 
+        if vias:
+            # Independently reject ambiguous member geometry, even if the route
+            # stops before the first exit. Never report such a relation as audited.
+            pairs = [(origin, [vias[0]]) for origin in origins]
+            pairs += [
+                (via, [vias[i + 1]] if i + 1 < len(vias) else targets) for i, via in enumerate(vias)
+            ]
+            for left, rights in pairs:
+                shared = {node for right in rights for node in junctions(left, right)}
+                if len(shared) > 1:
+                    raise ValueError(
+                        f"Ambiguous via-way relation {relation['id']}: multiple junctions "
+                        f"between way {left} and {rights}"
+                    )
+
         def bad(relation=relation, kind=kind):
             problems.append({"relation": relation["id"], "restriction": kind})
 
