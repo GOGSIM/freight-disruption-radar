@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -13,6 +14,39 @@ PACK = "eu-nl-de-be-2024"
 ROOT = Path(__file__).resolve().parents[2] / "contracts/data-packs" / PACK
 START, END = date(2024, 1, 1), date(2025, 1, 1)
 router = APIRouter(prefix="/api/v1")
+EUROSTAT_DIMENSIONS = ("freq", "tra_type", "c_load", "c_unload", "nst07", "unit", "geo", "time")
+EUROSTAT_COMMODITIES = {"GT01": "agriculture", "GT04": "food"}
+
+
+def validate_freight_records(rows, manifest):
+    expected = {}
+    for source_code, commodity in EUROSTAT_COMMODITIES.items():
+        dimensions = []
+        for key in EUROSTAT_DIMENSIONS:
+            values = manifest.selection.get(key, [])
+            if key == "nst07":
+                if sorted(values) != sorted(EUROSTAT_COMMODITIES):
+                    raise LookupError("NST selection не соответствует проверенному срезу")
+                dimensions.append(source_code)
+            else:
+                if len(values) != 1:
+                    raise LookupError("Неоднозначный срез Eurostat в manifest")
+                dimensions.append(values[0])
+        expected[(manifest.dataset_code, *dimensions)] = commodity
+    actual = {}
+    for row in rows:
+        try:
+            record = json.loads(row["source_record_id"])
+        except (TypeError, ValueError):
+            raise LookupError("Некорректный идентификатор записи Eurostat") from None
+        if not isinstance(record, list) or not all(isinstance(value, str) for value in record):
+            raise LookupError("Некорректный идентификатор записи Eurostat")
+        key = tuple(record)
+        if key in actual:
+            raise LookupError("Повторная запись Eurostat в закреплённом срезе")
+        actual[key] = row["code"]
+    if actual != expected:
+        raise LookupError("Исходные записи Eurostat или их категории не соответствуют manifest")
 
 
 class EuCommodity(BaseModel):
@@ -85,7 +119,8 @@ def snapshot():
         hr = release(conn, "gdacs", hazards)
         zr = release(conn, "gisco", boundaries)
         rows = conn.execute(
-            """SELECT f.id,f.tonnage,f.monetary_value,f.currency_code,f.price_basis,
+            """SELECT f.id,f.source_record_id,f.tonnage,f.monetary_value,
+            f.currency_code,f.price_basis,
             c.code,c.name,o.source_release_id AS origin_release,d.source_release_id AS
             destination_release, o.source_record_id AS origin,d.source_record_id AS
             destination FROM core.freight_flows f JOIN core.commodities c ON
@@ -95,6 +130,7 @@ def snapshot():
             f.period_end=%s AND t.code='road' ORDER BY c.code,f.id""",
             (fr, START, END),
         ).fetchall()
+        validate_freight_records(rows, freight)
         if len(rows) != 2 or {r["code"] for r in rows} != {"agriculture", "food"}:
             raise LookupError(
                 "Закреплённый срез GT01/GT04 загружен не полностью или mapping не совпадает"
