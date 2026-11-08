@@ -105,7 +105,7 @@ jobs:
       - name: Install pybind dependencies
         run: >
           python -m pip install "pybind11>=3.0" "numpy>=2.0"
-          fastapi httpx2 "pydantic>=2.13" PyYAML pytest
+          fastapi httpx2 "pydantic>=2.13" PyYAML pytest "psycopg[binary]>=3.2"
       - name: Configure pybind module
         run: >
           cmake -S cpp-router -B build/cpp-router-pybind
@@ -121,7 +121,7 @@ jobs:
       - name: Run FastAPI to pybind to C++ end-to-end test
         env:
           PYTHONPATH: build/cpp-router-pybind
-        run: python -m pytest backend/tests/test_native_routing_e2e.py -q
+        run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py -q
 
   docker-api-native:
     runs-on: ubuntu-latest

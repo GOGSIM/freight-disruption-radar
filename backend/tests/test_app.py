@@ -176,7 +176,7 @@ class AppTests(unittest.TestCase):
     def test_route_compare_uses_week_4_local_graph_adapter(self) -> None:
         class FakeRouterGraph:
             def __init__(self, *args):
-                pass
+                self.data_pack_id, self.graph_version, self.network_release_id = args[:3]
 
             def shortest_path(self, source: int, target: int) -> dict[str, object]:
                 return {
@@ -231,7 +231,7 @@ class AppTests(unittest.TestCase):
     def test_route_compare_same_node_has_null_geometry(self) -> None:
         class FakeRouterGraph:
             def __init__(self, *args):
-                pass
+                self.data_pack_id, self.graph_version, self.network_release_id = args[:3]
 
             def shortest_path(self, source: int, target: int) -> dict[str, object]:
                 return {
