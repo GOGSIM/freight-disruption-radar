@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
@@ -87,7 +88,7 @@ def test_release_scoped_freight_load_repeat_and_atomic_failure() -> None:
                 zone_coding_scheme="Eurostat-C_LOAD/C_UNLOAD",
                 commodity_code="GT01",
                 commodity_coding_scheme="NST2007",
-                tonnage=31000,
+                tonnage=31000.1,
                 period_start=date(2024, 1, 1),
                 period_end=date(2025, 1, 1),
             )
@@ -98,7 +99,9 @@ def test_release_scoped_freight_load_repeat_and_atomic_failure() -> None:
                 "WHERE source_release_id=%s AND source_record_id=%s",
                 (release_id, flow.source_record_id),
             ).fetchone()
-            assert row[0] == 31000 and row[1] is None
+            assert row[0] == Decimal("31000.1") and row[1] is None
+            with pytest.raises(ValueError, match="Existing freight row differs"):
+                store.load_freight_flows([flow.model_copy(update={"tonnage": 31000.2})], run)
             bad = flow.model_copy(
                 update={"source_record_id": "GT04-test", "destination_zone_code": "FR"}
             )
@@ -136,7 +139,7 @@ def test_gdacs_event_is_release_scoped_and_idempotent() -> None:
         source_event_id="FL:1102757:2",
         geometry_method="source-geojson",
         confidence=0.3,
-        geometry={"type": "Point", "coordinates": [5.4046, 51.4191]},
+        geometry={"type": "Point", "coordinates": [5.404612345678, 51.419112345678]},
     )
     with psycopg.connect(store.database_url) as connection:
         connection.execute("SELECT 1")  # keep nested store transactions disposable
@@ -150,6 +153,16 @@ def test_gdacs_event_is_release_scoped_and_idempotent() -> None:
             with patch("psycopg.connect", side_effect=shared_connection):
                 assert store.load_hazards([record], manifest).inserted_count == 1
                 assert store.load_hazards([record], manifest).skipped_count == 1
+                changed = record.model_copy(
+                    update={
+                        "geometry": {
+                            "type": "Point",
+                            "coordinates": [5.404612345679, 51.419112345678],
+                        }
+                    }
+                )
+                with pytest.raises(ValueError, match="GDACS event changed within release"):
+                    store.load_hazards([changed], manifest)
             assert (
                 connection.execute(
                     "SELECT count(*) FROM core.hazard_events WHERE source_release_id=%s",

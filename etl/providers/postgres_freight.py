@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from decimal import Decimal
 
 from etl.manifest import DataPackManifest
 from etl.providers.base import LoadResult
@@ -170,6 +171,7 @@ class PostgresFreightStore:
                     "WHERE source_release_id=%s AND source_record_id=%s FOR UPDATE",
                     (release_id, record.source_record_id),
                 ).fetchone()
+                tonnage = Decimal(str(record.tonnage))
                 expected = (
                     zone_ids[record.origin_zone_code],
                     zone_ids[record.destination_zone_code],
@@ -177,7 +179,7 @@ class PostgresFreightStore:
                     mode,
                     record.period_start,
                     record.period_end,
-                    record.tonnage,
+                    tonnage,
                     None,
                 )
                 if existing is not None:

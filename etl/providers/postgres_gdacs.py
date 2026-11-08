@@ -68,16 +68,17 @@ class PostgresGdacsStore:
                 ).fetchone()[0]
                 existing = connection.execute(
                     "SELECT h.id,h.hazard_type_id,h.start_at,h.end_at,h.severity,"
-                    "ST_AsGeoJSON(g.geom),g.confidence,g.geometry_method "
+                    "ST_Equals(g.geom,ST_SetSRID(ST_GeomFromGeoJSON(%s),4326)),"
+                    "g.confidence,g.geometry_method "
                     "FROM core.hazard_events h JOIN core.hazard_geometries g "
                     "ON g.hazard_id=h.id AND g.geometry_key='centroid' "
                     "WHERE h.source_release_id=%s AND h.source_record_id=%s FOR UPDATE OF h",
-                    (release_id, record.source_event_id),
+                    (json.dumps(record.geometry), release_id, record.source_event_id),
                 ).fetchone()
                 if existing is not None:
                     if (
                         existing[1:5] != (type_id, record.start_at, record.end_at, record.severity)
-                        or json.loads(existing[5]) != record.geometry
+                        or not existing[5]
                     ):
                         raise ValueError(
                             f"GDACS event changed within release: {record.source_event_id}"
