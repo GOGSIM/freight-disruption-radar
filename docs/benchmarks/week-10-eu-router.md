@@ -31,4 +31,3 @@ Reproduce with `scripts/materialize_eu_graph.py` and `scripts/verify_eu_routes.p
 using the commands in the release README. CI checks correctness and finite results,
 not a machine-dependent millisecond threshold. The small offline sample has a
 separate version and is not this full-corridor performance experiment.
-

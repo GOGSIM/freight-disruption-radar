@@ -315,7 +315,7 @@ def write_graph(output, nodes, edges, source, *, sample=False):
     output.mkdir(parents=True, exist_ok=True)
     for filename, rows in (("road_nodes.csv", nodes), ("road_edges.csv", edges)):
         with (output / filename).open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
             writer.writeheader()
             for row in rows:
                 writer.writerow(
