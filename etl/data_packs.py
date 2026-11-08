@@ -51,13 +51,12 @@ def catalog_rows(
             "status": "ready" if ready else "planned",
             "graph_version": manifest.graph_version if ready else None,
         }
+    declared_rows = {pack_id: rows[pack_id] for pack_id in manifests}
     eurostat = load_manifest(EUROSTAT_MANIFEST)
     if eurostat.name != "eurostat-cross-trade-v0" or eurostat.graph_version is not None:
         raise ValueError("Eurostat v0 must remain a freight-only planned pack")
     for pack_id, name in PLANNED_NAMES.items():
         if pack_id in ROUTABLE_MANIFESTS:
-            continue
-        if pack_id in manifests:
             continue
         rows[pack_id] = {
             "id": pack_id,
@@ -65,6 +64,7 @@ def catalog_rows(
             "status": "planned",
             "graph_version": None,
         }
+    rows.update(declared_rows)
     for pack_id, row in rows.items():
         if pack_id not in manifests and pack_id not in PLANNED_NAMES:
             row["status"] = "planned"
