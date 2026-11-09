@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EU OSM-карта · Freight Disruption Radar</title>
+  <link rel="stylesheet" href="./maplibre-gl.css">
+  <style>
+    :root{color-scheme:dark;font:15px/1.45 system-ui,sans-serif;background:#0d1d27;color:#eef6f7}
+    *{box-sizing:border-box}body{margin:0}main{max-width:1440px;margin:auto;padding:16px}
+    a{color:#8ee4d0}header{display:flex;justify-content:space-between;align-items:start;gap:18px;margin-bottom:16px}
+    h1{font-size:clamp(24px,3vw,34px);margin:3px 0}p{margin:3px 0;color:#acc2cc}
+    .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+    .fact,.panel{border:1px solid #365566;border-radius:9px;background:#142935}
+    .fact{padding:14px}.fact strong{display:block;font-size:27px;margin:4px 0}.fact small{color:#adc1cc}
+    .layout{display:grid;grid-template-columns:240px minmax(0,1fr);border:1px solid #365566;border-radius:9px;overflow:hidden}
+    aside{background:#172d3a;padding:16px}h2{font-size:16px;margin:2px 0 14px}h3{font-size:11px;letter-spacing:.15em;color:#a9c6d3;text-transform:uppercase}
+    label{display:block;margin:13px 0}select,button{font:inherit;border-radius:6px;border:1px solid #4a7585;background:#214251;color:#f4fafb;padding:8px}
+    select{width:100%}button{cursor:pointer;margin:5px 0;width:100%;text-align:left}button:hover{background:#2b6170}
+    button.primary{background:#278778;border-color:#5bc9b4}input{accent-color:#5bd2b7;margin-right:8px}
+    .note{font-size:12px;color:#b0c5ce;margin-top:20px;padding:10px;border:1px solid #48616a;border-radius:6px}
+    #map{height:610px;min-width:0}.map-wrap{position:relative;min-width:0}.map-badge{position:absolute;top:14px;left:14px;z-index:2;background:#17323fcc;padding:7px 10px;border-radius:5px;font-size:12px}
+    #status{min-height:24px;color:#b9d5dc;margin:8px 0}footer{font-size:12px;color:#aac1cb;margin-top:10px}
+    .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px}.key{display:inline-block;width:22px;border-top:4px solid #60d9ba;vertical-align:middle;margin-right:5px}.key.roads{border-color:#627f8d}.key.points{border-color:#edbe68}
+    :focus-visible{outline:3px solid #f3c47e;outline-offset:2px}
+    @media(max-width:800px){.facts{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}#map{height:470px}}
+  </style>
+</head>
+<body><main>
+  <header><div><nav><a href="./index.html">← MVP</a> · <a href="./scenario-workspace.html">Сценарии W11</a></nav>
+    <h1>Европейский дорожный граф</h1><p>Подложка OpenStreetMap и контрольные точки загруженного OSM-графа проекта</p></div>
+    <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">↗ Открыть OpenStreetMap</a>
+  </header>
+  <section class="facts" aria-label="Проверенные показатели графа">
+    <div class="fact"><small>Дорожный граф EU · v2</small><strong id="nodes">—</strong><small>состояний графа</small></div>
+    <div class="fact"><small>Направленные рёбра</small><strong id="edges">—</strong><small>основные дороги, motorway/trunk</small></div>
+    <div class="fact"><small>Роттердам → Франкфурт</small><strong id="control-distance">—</strong><small>контрольный результат release</small></div>
+    <div class="fact"><small>Местная OSM-фикстура</small><strong id="fixture-distance">—</strong><small>проверенный маршрут в Роттердаме</small></div>
+  </section>
+  <section class="layout"><aside><h2>Настройки карты</h2>
+    <label>Город / режим просмотра<select id="view"><option value="rotterdam">Роттердам · точный маршрут</option><option value="europe" selected>Европа · контрольные точки</option></select></label>
+    <h3>Геоданные и слои</h3>
+    <label><input id="points" type="checkbox" checked>Контрольные точки</label>
+    <label><input id="roads" type="checkbox" checked>OSM-рёбра фикстуры</label>
+    <label><input id="route" type="checkbox" checked>Проверочный маршрут</label>
+    <label><input id="basemap" type="checkbox" checked>Подложка улиц</label>
+    <button class="primary" id="reset" type="button">⌖ К исходному виду</button>
+    <button id="fit" type="button">◎ Вписать маршрут</button>
+    <div class="note"><strong>Роттердам</strong><br>Проверочный маршрут 1 497,216 м по сохранённой геометрии 12 реальных дорожных сегментов. Это маленький точный фрагмент полного графа, а не весь город.</div>
+    <p class="note">Навигация: перетаскивайте карту мышью, меняйте масштаб колёсиком или кнопками +/−.</p>
+  </aside><div class="map-wrap"><div class="map-badge">OpenStreetMap · дорожные данные проекта</div><div id="map" role="region" aria-label="EU карта с OpenStreetMap и маршрутом"></div></div></section>
+  <div class="legend"><span><i class="key"></i>проверенный маршрут (Роттердам)</span><span><i class="key roads"></i>сохранённые рёбра OSM</span><span><i class="key points"></i>контрольные точки</span></div>
+  <p id="status" role="status">Загрузка карты…</p>
+  <footer>Подложка © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Данные графа: сохранённый OSM release проекта; локальный маршрут — отдельная фикстура. Контрольные 456,8 км не являются маршрутом конкретного груза или оценкой риска.</footer>
+</main><script type="module" src="./eu-map.js"></script></body></html>
