@@ -105,7 +105,7 @@ jobs:
       - name: Install pybind dependencies
         run: >
           python -m pip install "pybind11>=3.0" "numpy>=2.0"
-          fastapi httpx2 "pydantic>=2.13" PyYAML pytest
+          fastapi httpx2 "pydantic>=2.13" PyYAML pytest "psycopg[binary]>=3.2"
       - name: Configure pybind module
         run: >
           cmake -S cpp-router -B build/cpp-router-pybind
@@ -121,7 +121,7 @@ jobs:
       - name: Run FastAPI to pybind to C++ end-to-end test
         env:
           PYTHONPATH: build/cpp-router-pybind
-        run: python -m pytest backend/tests/test_native_routing_e2e.py -q
+        run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py backend/tests/test_week10_eu_routing.py etl/tests/test_eu_road_graph.py etl/tests/test_eu_turn_endpoints.py etl/tests/test_eu_ambiguous_turns.py -q
 
   docker-api-native:
     runs-on: ubuntu-latest
@@ -162,9 +162,24 @@ jobs:
           assert payload["shortest"]["edge_ids"] == expected["edge_ids"]
           assert payload["graph_version"] == "osm-houston-downtown-20261012"
           PY
+      - name: Check data-pack catalog in API image
+        run: |
+          python - <<'PY'
+          import json
+          import urllib.request
+
+          with urllib.request.urlopen("http://localhost:8000/api/v1/data-packs") as response:
+              assert response.status == 200
+              rows = {row["id"]: row for row in json.load(response)}
+          assert rows["eu-nl-de-be-2024"]["status"] == "planned"
+          assert rows["dev-mini"]["status"] == "ready"
+          PY
       - name: Show API logs on failure
         if: failure()
         run: docker logs freight-api-native
+
+      - name: Verify packaged EU release through the same API/native boundary
+        run: docker exec freight-api-native python -m pytest backend/tests/test_week10_eu_routing.py -q
 
   frontend-bootstrap:
     runs-on: ubuntu-latest
@@ -225,6 +240,10 @@ jobs:
         run: |
           docker cp database freight-db:/tmp/database
           docker exec freight-db psql -U freight -d freight -X -v ON_ERROR_STOP=1 -f /tmp/database/supabase_demo.sql
+      - name: Verify EU graph idempotency and ordered PostGIS geometry
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
+        run: python -m pytest backend/tests/test_week10_eu_db.py -q
       - name: Load real OSM road snapshot
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
@@ -236,6 +255,10 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: python -m pytest backend/tests/test_db_foundation.py backend/tests/test_db_roads.py backend/tests/test_impacts_db.py -q
+      - name: Check Week 10 release-scoped Eurostat and GDACS persistence
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
+        run: python -m pytest etl/tests/test_week10_postgres_db.py -q
       - name: Check Week 5 reference and migrated SQL
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/hazards_migrated

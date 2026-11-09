@@ -48,6 +48,22 @@ test("scenario skeleton is packaged with the validated baseline, without enablin
   assert.match(exposure, /href="\.\/scenarios\.html"/);
 });
 
+test("production build packages EU shortest-only map config and reusable route presets", async () => {
+  const request = {data_pack: "eu-nl-de-be-2024", origin_node_id: "-1", destination_node_id: "7"};
+  const result = build({VITE_MAP_ROUTE_REQUEST: JSON.stringify(request)});
+  assert.equal(result.status, 0, result.stderr);
+  const config = JSON.parse(await readFile(new URL("../dist/map-config.json", import.meta.url), "utf8"));
+  assert.deepEqual(config.request, request);
+  const script = await readFile(new URL("../dist/map-route-config.js", import.meta.url), "utf8");
+  assert.match(script, /from "\.\/route-planner.js"/);
+  const presets = JSON.parse(await readFile(new URL("../dist/route-presets.json", import.meta.url), "utf8"));
+  assert.deepEqual(presets[request.data_pack].origin, {lat: 51.94, lon: 4.435});
+  assert.equal(presets[request.data_pack].origin_node_id, undefined);
+  const scenarios = JSON.parse(await readFile(new URL("../dist/scenarios-config.json", import.meta.url), "utf8"));
+  assert.equal(scenarios.request.data_pack, request.data_pack);
+  assert.equal(scenarios.request.risk_context, undefined);
+});
+
 test("production build shares nested default and custom risk contexts with dashboard and map", async () => {
   let result = build();
   assert.equal(result.status, 0, result.stderr);
@@ -63,7 +79,7 @@ test("production build shares nested default and custom risk contexts with dashb
   result = build({ VITE_MAP_ROUTE_REQUEST: JSON.stringify(custom) });
   assert.equal(result.status, 0, result.stderr);
   await assertSharedRequest(custom);
-  for (const request of [{ ...fixture, risk_lambda: 2 }, { ...fixture, risk_context: null }]) {
+  for (const request of [{ ...fixture, risk_lambda: 2 }, { ...fixture, risk_context: {} }]) {
     result = build({ VITE_MAP_ROUTE_REQUEST: JSON.stringify(request) });
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /risk_context/);
@@ -169,7 +185,7 @@ test("data pack selector is reachable and ships with API configuration", async (
   const html = await readFile(new URL("../dist/data-packs.html", import.meta.url), "utf8");
   const script = await readFile(new URL("../dist/data-packs.js", import.meta.url), "utf8");
   const config = JSON.parse(await readFile(new URL("../dist/data-packs-config.json", import.meta.url), "utf8"));
-  assert.match(index, /href="\.\/data-packs.html"/);
+  assert.match(index, /href="\.\/data-packs.html\?pack=osm-houston-downtown"/);
   assert.match(html, /id="pack-select"/);
   assert.match(script, /from '\.\/road-map.js'/);
   assert.equal(typeof config.apiUrl, "string");

@@ -214,6 +214,18 @@ freight_router::RiskField risk_field_from_arrays(
     return freight_router::RiskField{std::move(overrides)};
 }
 
+std::vector<freight_router::NodeId> target_ids(const NumericInput& input, const py::sequence& values) {
+    if (py::isinstance<py::array>(values) && py::reinterpret_borrow<py::array>(values).ndim() != 1) {
+        throw py::value_error("target node IDs must be one-dimensional");
+    }
+    std::vector<freight_router::NodeId> result;
+    result.reserve(py::len(values));
+    for (const auto value : values) {
+        result.push_back(input.exact_int64(value, "target node ID"));
+    }
+    return result;
+}
+
 class RouterGraph {
 public:
     RouterGraph(
@@ -242,6 +254,36 @@ public:
               edge_distance,
               edge_base_risk
           )) {}
+
+    [[nodiscard]] const freight_router::GraphMetadata& metadata() const {
+        return graph_.metadata().value();
+    }
+
+    [[nodiscard]] py::dict shortest_path_to_any(
+        const py::object& source_value, const py::sequence& targets, bool astar = false
+    ) const {
+        const NumericInput input;
+        const auto source = input.exact_int64(source_value, "source node ID");
+        const auto ids = target_ids(input, targets);
+        return route_to_dict(astar
+            ? freight_router::astar_shortest_path_to_any(graph_, source, ids)
+            : freight_router::dijkstra_shortest_path_to_any(graph_, source, ids));
+    }
+
+    [[nodiscard]] py::dict risk_path_to_any(
+        const py::object& source_value, const py::sequence& targets,
+        const py::sequence& edge_ids, const py::sequence& probabilities,
+        const py::object& lambda_value, bool aware
+    ) const {
+        const NumericInput input;
+        const auto source = input.exact_int64(source_value, "source node ID");
+        const auto ids = target_ids(input, targets);
+        const auto field = risk_field_from_arrays(graph_, input, edge_ids, probabilities);
+        const double lambda = input.nonnegative_real_scalar(lambda_value, "risk lambda");
+        return route_to_dict(aware
+            ? freight_router::risk_aware_path_to_any(graph_, source, ids, field, lambda)
+            : freight_router::dijkstra_shortest_path_to_any(graph_, source, ids, field));
+    }
 
     [[nodiscard]] py::dict shortest_path(
         const py::object& source_value,
@@ -413,7 +455,34 @@ PYBIND11_MODULE(freight_router_py, module) {
             "edge_distance"_a,
             "edge_base_risk"_a
         )
+        .def_property_readonly("data_pack_id", [](const RouterGraph& graph) {
+            return graph.metadata().data_pack_id;
+        })
+        .def_property_readonly("graph_version", [](const RouterGraph& graph) {
+            return graph.metadata().graph_version;
+        })
+        .def_property_readonly("network_release_id", [](const RouterGraph& graph) {
+            return graph.metadata().network_release_id;
+        })
         .def("shortest_path", &RouterGraph::shortest_path, "source"_a, "target"_a)
+        .def("shortest_path_to_any", [](const RouterGraph& graph, const py::object& source,
+                                       const py::sequence& targets) {
+            return graph.shortest_path_to_any(source, targets);
+        }, "source"_a, "targets"_a)
+        .def("astar_path_to_any", [](const RouterGraph& graph, const py::object& source,
+                                    const py::sequence& targets) {
+            return graph.shortest_path_to_any(source, targets, true);
+        }, "source"_a, "targets"_a)
+        .def("shortest_path_with_risk_to_any", [](const RouterGraph& graph,
+            const py::object& source, const py::sequence& targets,
+            const py::sequence& edges, const py::sequence& probabilities) {
+            return graph.risk_path_to_any(source, targets, edges, probabilities, py::int_(0), false);
+        }, "source"_a, "targets"_a, "edge_ids"_a, "probabilities"_a)
+        .def("risk_aware_path_to_any", [](const RouterGraph& graph,
+            const py::object& source, const py::sequence& targets,
+            const py::sequence& edges, const py::sequence& probabilities, const py::object& lambda) {
+            return graph.risk_path_to_any(source, targets, edges, probabilities, lambda, true);
+        }, "source"_a, "targets"_a, "edge_ids"_a, "probabilities"_a, "risk_lambda"_a)
         .def("astar_path", &RouterGraph::astar_path, "source"_a, "target"_a)
         .def(
             "shortest_path_with_risk",

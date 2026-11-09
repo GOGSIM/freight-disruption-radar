@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {totals,validateSnapshot,riskCollection,installMvpLayers} from '../src/features/mvp/mvp.js';
+import {totals,validateSnapshot,riskCollection,installMvpLayers,mapDataNote} from '../src/features/mvp/mvp.js';
 const row={commodity_id:'1',commodity:'Food',total_flows:3,assigned_flows:2,exposed_flows:2,total_tonnage:175,exposed_tonnage:150};
 const query={run_id:'1',freight_release_id:'2',assignment_version:'v1',period_start:'2026-01-01',period_end:'2027-01-01'};
 function data(){return {context:{run_id:'1',hazard_id:'9',hazard_key:'flood',graph_version:'g1',impact_version:'i1',network_release_id:'3',routing_data_pack:'pack'},exposure:{...query,temporal_overlap:true,commodities:[row]},layers:Object.fromEntries(['roads','hazards','freight','affected','load'].map(k=>[k,{type:'FeatureCollection',features:[],total:0,truncated:false}])),routes:[],routes_truncated:false};}
 const edge={type:'Feature',properties:{edge_id:'9007199254740993'},geometry:{type:'LineString',coordinates:[[0,0],[1,1]]}};
+test('map note identifies synthetic data without labeling real data synthetic',()=>{
+  assert.match(mapDataNote({network_provenance:'synthetic',hazard_provenance:'external',freight_provenance:'external'}),/Учебная схема/);
+  assert.match(mapDataNote({network_provenance:'external',hazard_provenance:'external',freight_provenance:'external'}),/источников/);
+});
 test('summary deduplicates by API commodity totals and exposes missing coverage',()=>{assert.deepEqual(totals(data().exposure),{tonnage:175,exposed:150,flows:3,assigned:2});assert.throws(()=>totals({temporal_overlap:true,commodities:[row,row]}));});
 test('snapshot refuses different selection, malformed geometry and hidden truncation',()=>{assert.equal(validateSnapshot(data(),query).context.graph_version,'g1');for(const key of Object.keys(query)){const d=data();d.exposure[key]='other';assert.throws(()=>validateSnapshot(d,query));}const d=data();d.layers.roads={type:'FeatureCollection',features:[edge],total:2,truncated:false};assert.throws(()=>validateSnapshot(d,query));d.layers.roads.truncated=true;validateSnapshot(d,query);d.layers.roads.features=[{...edge,geometry:{type:'Point',coordinates:[181,0]}}];assert.throws(()=>validateSnapshot(d,query));});
 test('risk layer preserves bigint IDs and rejects wrong event/version and unknown edges',()=>{const d=data();d.layers.roads.features=[edge];const batch={data_pack:'pack',hazard_id:'flood',graph_version:'g1',impact_version:'i1',model_version:'model',edge_risks:[{edge_id:edge.properties.edge_id,probability:.6}]};assert.equal(riskCollection(batch,d).features[0].properties.edge_id,edge.properties.edge_id);for(const changes of [{hazard_id:'other'},{graph_version:'other'},{impact_version:'other'},{data_pack:'other'},{edge_risks:[{edge_id:'2',probability:.2}]},{edge_risks:[{edge_id:edge.properties.edge_id,probability:NaN}]},{edge_risks:[...batch.edge_risks,...batch.edge_risks]}])assert.throws(()=>riskCollection({...batch,...changes},d));});

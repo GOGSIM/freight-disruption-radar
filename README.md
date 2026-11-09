@@ -58,7 +58,15 @@ API с DB-backed inference, нативный routing и статический f
 
 ## Быстрый запуск
 
-Самый короткий путь к работающему API с нативным маршрутизатором — Docker. База данных для этого сценария не нужна: read endpoints используют контрактные fixtures, а дорожный граф загружается из `data/sample`.
+Для главной аналитики и карты используйте полный Compose: он поднимает PostGIS, загружает данные, запускает API и собирает frontend.
+
+```powershell
+docker compose up -d --build
+```
+
+Откройте <http://localhost:8080/>. Главная страница показывает учебный набор `dev-mini`: это схематичный граф на однотонном фоне, а не полный план улиц. [Реальный OSM-граф Хьюстона](http://localhost:8080/data-packs.html?pack=osm-houston-downtown) можно открыть уже сейчас. Страница <http://localhost:8080/international.html> показывает карту реальных границ NL/DE недели 10; для содержимого нужны загруженные GISCO, Eurostat и GDACS согласно [инструкции недели 10](docs/planning/week-10-delivery.md). Сборка frontend указана вверху главной и EU-страницы. Если там нет пометки «Интерфейс недели 10» или время сборки старое, пересоберите `docker compose up -d --build` и обновите страницу через `Ctrl+F5`. Адрес `localhost:5173` относится к отдельно запущенной локальной статической сборке и сам после сборки Compose не обновляется.
+
+Отдельный API без БД нужен только для проверки маршрутизатора и fixture endpoints:
 
 ```powershell
 docker build -f Dockerfile.api -t freight-radar-api .
@@ -86,7 +94,7 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/routes/compare
 
 Актуальные ID контрольного маршрута всегда находятся в `data/sample/osm-houston-downtown/expected-route.json`.
 
-В Docker-only режиме `/health/ready` закономерно отвечает `503`: readiness проверяет настроенную и мигрированную PostgreSQL/PostGIS, а не только процесс API.
+В Docker-only режиме `/health/ready` закономерно отвечает `503`: readiness проверяет настроенную и мигрированную PostgreSQL/PostGIS, а не только процесс API. `docker run` не запускайте одновременно с Compose API на порту `8000`.
 
 ## Полное локальное окружение
 
@@ -104,12 +112,17 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/routes/compare
 ### 1. Python и PostGIS
 
 ```powershell
-Copy-Item .env.example .env
-$env:DATABASE_URL = "postgresql+psycopg://freight:change_me@localhost:5432/freight"
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+Remove-Item Env:DATABASE_URL, Env:ALEMBIC_DATABASE_URL -ErrorAction SilentlyContinue
 uv sync --all-extras
 docker compose up -d db
 uv run alembic upgrade head
 ```
+
+Если порт `5432` занят локальным PostgreSQL, до `docker compose up` задайте свободный
+порт в `.env`, например `POSTGRES_PORT=5434`, и укажите тот же порт в `DATABASE_URL`.
+Compose опубликует контейнер на этом порту. Команду `Remove-Item` выполняйте в том же
+окне PowerShell, где запускаете Alembic: старые переменные окружения перекрывают `.env`.
 
 Проверить состояние:
 
@@ -122,7 +135,8 @@ uv run python -m etl.cli doctor
 ### 2. Загрузить OSM snapshot в PostGIS
 
 ```powershell
-uv run python -m etl.cli ingest road-graph --manifest data/sample/osm-houston-downtown/manifest.yaml --database-url $env:DATABASE_URL
+$databaseUrl = uv run python -c "from backend.app.settings import configured_database_url; print(configured_database_url())"
+uv run python -m etl.cli ingest road-graph --manifest data/sample/osm-houston-downtown/manifest.yaml --database-url $databaseUrl
 ```
 
 Команда идемпотентно заменяет выбранную версию snapshot в `core.road_nodes` и `core.road_edges`.
@@ -165,7 +179,7 @@ $env:VITE_API_URL = "http://localhost:8000/api/v1"
 $env:VITE_MAP_MODE = "api"
 npm run build
 Set-Location ..
-uv run python -m http.server 5173 --directory frontend/dist
+uv run python scripts/serve_frontend.py
 ```
 
 Открыть <http://localhost:5173>. Доступны:
@@ -173,6 +187,9 @@ uv run python -m http.server 5173 --directory frontend/dist
 - `/index.html` — dashboard;
 - `/analytics.html` — freight analytics;
 - `/map.html` — дорожный граф и маршрут.
+
+Локальный сервер отдаёт `.mjs` как JavaScript-модуль; стандартный `python -m http.server`
+на Windows может отдать его как `text/plain`, из-за чего карта не загрузится.
 
 ## Архитектура
 
@@ -282,6 +299,12 @@ graph integration and model compatibility checks. See
 `docs/planning/week-9-participant3.md` and
 `docs/adr/0001-week9-freight-provider.md`.
 
+Participant №3's pinned real Eurostat/GDACS Week 10 sources, ETL commands,
+DB prerequisites and ML compatibility audit are documented in
+`docs/planning/week-10-participant3.md` and
+`docs/ml/week-10-eu-compatibility.md`. The EU pack remains planned until a
+reviewed graph, zone mappings and team integration exist.
+
 | Набор | Тип | Для чего |
 |---|---|---|
 | `dev-mini` | synthetic | быстрые детерминированные тесты; не использовать для научных выводов |
@@ -299,7 +322,7 @@ Frontend сейчас представляет собой тестируемые
 - Dashboard получает summary, hazards, risk и route comparison из API.
 - Analytics фильтрует synthetic freight preview по commodity и OD-паре.
 - MapLibre-карта поддерживает API и fixture preview, включает/выключает слои, проверяет `graph_version` и очищает устаревшие async-ответы.
-- Basemap намеренно не обязателен: дороги и маршрут видны на локальном фоне без tile provider.
+- MVP показывает геометрию выбранного набора на локальном фоне без tile provider; `dev-mini` — учебная схема. Отдельная EU-страница недели 10 показывает реальные границы NL/DE и центроиды GDACS после импорта источников.
 
 `npm run dev` пока является placeholder. Для локального просмотра используйте `npm run build` и любой статический HTTP server, как показано выше.
 
@@ -367,6 +390,11 @@ scripts/          environment, smoke and fixture utilities
 | `LOG_LEVEL` | зарезервированный уровень логирования | `INFO` |
 
 Для локальной сборки frontend всегда задавайте `VITE_API_URL` явно, иначе build script использует URL развёрнутого demo API.
+
+В режиме геометрии `auto` manifest каждого дорожного набора задаёт
+`road_geometry_source: file|postgis` (по умолчанию `file`). Наличие `DATABASE_URL`
+само по себе не переключает новый файловый набор на БД. Houston manifest сохраняет
+выбор PostGIS; глобальные режимы `file` и `postgis` позволяют переопределить источник.
 
 ## Команда и зоны ответственности
 

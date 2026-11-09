@@ -4,8 +4,9 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import * as roads from "../src/features/map/road-map.js";
 import * as hazards from "../src/features/hazards/hazard-map.js";
+import * as routeConfig from "../src/features/map/map-route-config.js";
 
-for (const mode of ["preview", "api"]) test(`map entrypoint preserves overlays and fixed route context in ${mode}`, async () => {
+for (const mode of ["preview", "api", "eu"]) test(`map entrypoint preserves overlays and fixed route context in ${mode}`, async () => {
   const html = await readFile(new URL("../src/features/map/map.html", import.meta.url), "utf8");
   class Element {
     children = []; dataset = {}; handlers = {}; textContent = ""; value = "";
@@ -32,12 +33,13 @@ for (const mode of ["preview", "api"]) test(`map entrypoint preserves overlays a
     setLayoutProperty(id, key, value) { (this.layers[id].layout ??= {})[key] = value; }
     fitBounds(bounds) { this.bounds.push(bounds); }
     queryRenderedFeatures() { return []; }
-    remove() {}
+    remove() { this.removed = true; }
   }
   const context = { hazard_id: mode === "preview" ? "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD" : "api-hazard",
     impact_version: mode === "preview" ? "intersects-v1" : "api-impact-v2" };
-  const fixtures = { "./map-config.json": { mode, routeContext: context,
-    request: { risk_context: context }, roadsUrl: "./roads-preview.json",
+  const fixtures = { "./map-config.json": { mode: mode === "eu" ? "api" : mode, apiUrl: "./api", routeContext: context,
+    request: { data_pack: mode === "eu" ? "eu-nl-de-be-2024" : "dev-mini",
+      origin_node_id: "1", destination_node_id: "6", risk_context: mode === "eu" ? null : context }, roadsUrl: "./roads-preview.json",
     routeUrl: "./route-comparison.json", hazardsUrl: "./hazards-preview.json",
     hazardDetailUrl: "./hazard-detail-preview.json?id={id}" } };
   for (const name of ["roads-preview.json", "route-comparison.json", "hazards-preview.json",
@@ -48,16 +50,26 @@ for (const mode of ["preview", "api"]) test(`map entrypoint preserves overlays a
   fixtures["./freight-zones.geojson"] = JSON.parse(await readFile(new URL(
     "../../data/sample/dev-mini/freight_zones.geojson", import.meta.url), "utf8"));
   fixtures["./hazards-preview.json"].push({ ...fixtures["./hazards-preview.json"][0], id: "other-event" });
+  fixtures["./api/data-packs"] = [{id: "dev-mini", name: "Dev", status: "ready", graph_version: "dev-mini-v1"}];
+  fixtures["./route-presets.json"] = {};
+  if (mode === "eu") {
+    fixtures["./route-comparison.json"].risk_version = "eu-risk-unavailable-v1";
+    fixtures["./route-comparison.json"].safest = {status: "unavailable", reason: "EU model unavailable",
+      edge_ids: [], distance_m: null, weighted_risk: null, max_edge_risk: null, geometry: null};
+  }
   const source = (await readFile(new URL("../src/features/map/map-page.js", import.meta.url), "utf8"))
     .replace(/^import[\s\S]*?from "\.\/road-map\.js";\r?\n/, "")
     .replace(/^import[\s\S]*?from "\.\/hazard-map\.js";\r?\n/, "")
+    .replace(/^import[\s\S]*?from "\.\/map-route-config\.js";\r?\n/, "")
     .replace('await import("./maplibre-gl.mjs")', "mapLibrary");
   const fetchFixture = async (url) => {
     assert.ok(Object.hasOwn(fixtures, url), `unexpected request: ${url}`);
     return { ok: true, json: async () => structuredClone(fixtures[url]) };
   };
+  const window = new EventTarget();
   await vm.runInNewContext(`(async () => { ${source} })()`, {
-    ...roads, ...hazards, document, window: { addEventListener() {} },
+    ...roads, ...hazards, ...routeConfig, document, window, AbortController, URLSearchParams,
+    structuredClone, location: {search: ""},
     mapLibrary: { Map: MapStub, NavigationControl: class {}, ScaleControl: class {} },
     fetch: fetchFixture,
     makeLoaders: (config) => roads.makeLoaders(config, fetchFixture),
@@ -66,10 +78,27 @@ for (const mode of ["preview", "api"]) test(`map entrypoint preserves overlays a
   map.handlers.load();
   await new Promise(setImmediate);
   assert.equal(elements["map-status"].dataset.state, "ready", elements["map-status"].textContent);
-  for (const sourceId of ["roads", "route", "hazards", ...(mode === "preview" ? ["freight"] : [])]) {
+  for (const sourceId of ["roads", "route", ...(mode === "eu" ? [] : ["hazards"]), ...(mode === "preview" ? ["freight"] : [])]) {
     assert.ok(map.sources[sourceId].data.features.length > 0, sourceId);
   }
-  assert.equal(map.sources.route.data.features.length, 2);
+  assert.equal(map.sources.route.data.features.length, mode === "eu" ? 1 : 2);
+  const hide = persisted => {
+    const event = new Event("pagehide"); Object.defineProperty(event, "persisted", {value: persisted});
+    window.dispatchEvent(event);
+  };
+  hide(true); hide(true);
+  assert.notEqual(map.removed, true);
+  elements.retry.handlers.click();
+  await new Promise(setImmediate);
+  assert.equal(elements["map-status"].dataset.state, "ready");
+  if (mode === "eu") {
+    assert.equal(map.sources.hazards.data.features.length, 0);
+    assert.equal(map.sources.freight.data.features.length, 0);
+    assert.equal(elements["hazards-toggle"].disabled, true);
+    assert.match(elements["map-status"].textContent, /EU risk unavailable/);
+    hide(false); assert.equal(map.removed, true);
+    return;
+  }
   assert.equal(elements["route-hazard-id"].textContent, context.hazard_id);
   assert.equal(elements["route-impact-version"].textContent, context.impact_version);
   const routeData = map.sources.route.data;
@@ -89,4 +118,5 @@ for (const mode of ["preview", "api"]) test(`map entrypoint preserves overlays a
   elements["freight-toggle"].handlers.change({ target: { checked: false } });
   assert.equal(map.layers.freight.layout.visibility, "none");
   assert.notEqual(map.layers["shortest-route"].layout.visibility, "none");
+  hide(false); assert.equal(map.removed, true);
 });

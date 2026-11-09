@@ -20,6 +20,7 @@ RUN pip install --no-cache-dir \
     "numpy>=2.0" \
     "joblib>=1.4" \
     "pytest>=8.0" \
+    "httpx2>=2.13.1" \
     "scikit-learn>=1.7" \
     "xgboost>=3.0" \
     "sqlalchemy>=2.0" \
@@ -29,7 +30,9 @@ RUN pip install --no-cache-dir \
 COPY backend ./backend
 COPY contracts ./contracts
 COPY cpp-router ./cpp-router
+COPY data/packs ./data/packs
 COPY data/sample ./data/sample
+COPY data/packs ./data/packs
 COPY database ./database
 COPY etl ./etl
 COPY migrations ./migrations

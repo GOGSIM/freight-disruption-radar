@@ -18,17 +18,19 @@ from backend.app.schemas import (
     RouteVariant,
 )
 from etl.data_packs import ROUTABLE_MANIFESTS
+from etl.eu_routing import configured_manifest
 from etl.providers.road_graph import (
     RoadGraphSnapshot,
     RoadNodeRecord,
     load_road_graph_snapshot,
 )
-from ml.inference.service import RiskContextMismatch, RiskPredictionBatch
+from ml.inference.service import RiskContextMismatch, RiskPredictionBatch, RiskServiceUnavailable
 
 DATA_PACKS = ROUTABLE_MANIFESTS
 RISK_VERSIONS = {
     "dev-mini": "fixture-risk-v1",
     "osm-houston-downtown": "osm-road-class-proxy-v1",
+    "eu-nl-de-be-2024": "eu-risk-unavailable-v1",
 }
 
 
@@ -51,8 +53,14 @@ class RouterRegistryEntry:
 
 
 class RouterRegistry:
-    def __init__(self, entries: dict[str, RouterRegistryEntry]) -> None:
+    def __init__(
+        self, entries: dict[str, RouterRegistryEntry], *, manifests: dict[str, Path] | None = None
+    ) -> None:
+        for pack_id, entry in entries.items():
+            if pack_id != entry.snapshot.data_pack_id:
+                raise ValueError("Registry key does not match snapshot data_pack_id")
         self._entries = entries
+        self.manifests = dict(DATA_PACKS if manifests is None else manifests)
 
     @classmethod
     def from_data_packs(
@@ -63,8 +71,11 @@ class RouterRegistry:
         strict: bool = False,
     ) -> RouterRegistry:
         entries: dict[str, RouterRegistryEntry] = {}
-        for data_pack, manifest_path in (data_packs or DATA_PACKS).items():
+        manifests = DATA_PACKS if data_packs is None else data_packs
+        for data_pack, manifest_path in manifests.items():
             snapshot = load_road_graph_snapshot(manifest_path)
+            if snapshot.data_pack_id != data_pack:
+                raise ValueError("Registry key does not match snapshot data_pack_id")
             entry = RouterRegistryEntry(snapshot=snapshot)
             if preload_graphs:
                 try:
@@ -73,7 +84,7 @@ class RouterRegistry:
                     if strict:
                         raise
             entries[data_pack] = entry
-        return cls(entries)
+        return cls(entries, manifests=manifests)
 
     def entry_for(self, data_pack: str) -> RouterRegistryEntry:
         try:
@@ -81,17 +92,47 @@ class RouterRegistry:
         except KeyError as exc:
             raise UnknownDataPack(f"Unknown data pack: {data_pack}") from exc
 
-    def shortest_path(self, data_pack: str, source: int, target: int) -> dict[str, Any]:
+    def check_native_ready(self) -> None:
+        """Check every configured graph without assuming a particular pack or node ID."""
+        if not self._entries:
+            raise RouterBindingUnavailable("No routing graphs are configured")
+        for data_pack, entry in self._entries.items():
+            if not entry.snapshot.nodes:
+                raise RouterBindingUnavailable(f"Routing graph has no nodes: {data_pack}")
+            if entry.graph is None:
+                entry.graph = _build_router_graph(entry.snapshot)
+            if not all(
+                callable(getattr(entry.graph, name, None))
+                for name in (
+                    "shortest_path",
+                    "astar_path",
+                    "shortest_path_with_risk",
+                    "risk_aware_path",
+                )
+            ):
+                raise RouterBindingUnavailable(f"Native routing methods are missing: {data_pack}")
+            node_id = entry.snapshot.nodes[0].node_id
+            if self.shortest_path(data_pack, node_id, node_id).get("status") != "ok":
+                raise RouterBindingUnavailable(f"Native routing self-check failed: {data_pack}")
+
+    def shortest_path(
+        self, data_pack: str, source: int, target: int | tuple[int, ...]
+    ) -> dict[str, Any]:
         entry = self.entry_for(data_pack)
         if entry.graph is None:
             entry.graph = _build_router_graph(entry.snapshot)
+        if isinstance(target, tuple):
+            method = getattr(entry.graph, "shortest_path_to_any", None)
+            if not callable(method):
+                raise RouterBindingUnavailable("Rebuild native module for endpoint state sets")
+            return dict(method(source, target))
         return dict(entry.graph.shortest_path(source, target))
 
     def compare_with_risk(
         self,
         data_pack: str,
         source: int,
-        target: int,
+        target: int | tuple[int, ...],
         overlay: dict[int, float],
         risk_lambda: float,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -104,8 +145,9 @@ class RouterRegistry:
             raise ValueError("risk overlay probabilities must be finite and within [0, 1]")
         if entry.graph is None:
             entry.graph = _build_router_graph(entry.snapshot)
-        shortest_method = getattr(entry.graph, "shortest_path_with_risk", None)
-        safest_method = getattr(entry.graph, "risk_aware_path", None)
+        suffix = "_to_any" if isinstance(target, tuple) else ""
+        shortest_method = getattr(entry.graph, "shortest_path_with_risk" + suffix, None)
+        safest_method = getattr(entry.graph, "risk_aware_path" + suffix, None)
         if shortest_method is None or safest_method is None:
             raise RouterBindingUnavailable(
                 "freight_router_py does not expose the Week 7 risk overlay contract"
@@ -118,7 +160,11 @@ class RouterRegistry:
 
 
 def build_router_registry() -> RouterRegistry:
-    return RouterRegistry.from_data_packs()
+    manifests = dict(DATA_PACKS)
+    eu_manifest = configured_manifest()
+    if eu_manifest is not None:
+        manifests["eu-nl-de-be-2024"] = eu_manifest
+    return RouterRegistry.from_data_packs(manifests)
 
 
 def compare_shortest_route(
@@ -128,6 +174,10 @@ def compare_shortest_route(
     risk_service: Any | None = None,
 ) -> RouteComparisonResponse:
     registry = registry or build_router_registry()
+    if request.data_pack == "eu-nl-de-be-2024" and request.risk_context is not None:
+        raise RiskServiceUnavailable(
+            "EU risk inference is unavailable: no validated EU feature calculation or model"
+        )
     entry = registry.entry_for(request.data_pack)
     snapshot = entry.snapshot
     origin_node_id = _resolve_node(
@@ -135,7 +185,7 @@ def compare_shortest_route(
         explicit_node_id=request.origin_node_id,
         coordinate=request.origin,
     )
-    destination_node_id = _resolve_node(
+    destination_node_id = _resolve_destination(
         snapshot,
         explicit_node_id=request.destination_node_id,
         coordinate=request.destination,
@@ -148,7 +198,7 @@ def compare_shortest_route(
         safest = RouteVariant(
             status="unavailable", reason="risk-aware routing requires risk_context"
         )
-        risk_version = RISK_VERSIONS[request.data_pack]
+        risk_version = RISK_VERSIONS.get(request.data_pack, "graph-base-risk-v1")
     else:
         if risk_service is None:
             raise RouterBindingUnavailable("risk service is not configured")
@@ -247,6 +297,8 @@ def road_feature_collection(data_pack: str, *, registry: RouterRegistry) -> Road
 
 
 def nearest_node(snapshot: RoadGraphSnapshot, coordinate: Coordinate) -> RoadNodeRecord:
+    if snapshot.coordinate_endpoints:
+        return nearest_endpoint(snapshot, coordinate).start_node
     return min(
         snapshot.nodes,
         key=lambda node: (
@@ -254,6 +306,24 @@ def nearest_node(snapshot: RoadGraphSnapshot, coordinate: Coordinate) -> RoadNod
             node.node_id,
         ),
     )
+
+
+def nearest_endpoint(snapshot: RoadGraphSnapshot, coordinate: Coordinate):
+    return min(
+        snapshot.coordinate_endpoints,
+        key=lambda endpoint: (
+            _haversine_m(
+                coordinate.lat, coordinate.lon, endpoint.start_node.lat, endpoint.start_node.lon
+            ),
+            endpoint.physical_node_id,
+        ),
+    )
+
+
+def _resolve_destination(snapshot, *, explicit_node_id, coordinate):
+    if explicit_node_id is None and coordinate is not None and snapshot.coordinate_endpoints:
+        return nearest_endpoint(snapshot, coordinate).arrival_node_ids
+    return _resolve_node(snapshot, explicit_node_id=explicit_node_id, coordinate=coordinate)
 
 
 def _resolve_node(
@@ -288,7 +358,7 @@ def _build_router_graph(snapshot: RoadGraphSnapshot) -> Any:
             "freight_router_py.RouterGraph is not available; rebuild the pybind11 router module"
         ) from exc
 
-    return graph_type(
+    graph = graph_type(
         snapshot.data_pack_id,
         snapshot.graph_version,
         snapshot.network_release_id,
@@ -301,6 +371,26 @@ def _build_router_graph(snapshot: RoadGraphSnapshot) -> Any:
         snapshot.edge_distance,
         snapshot.edge_base_risk,
     )
+    try:
+        actual = (graph.data_pack_id, graph.graph_version, graph.network_release_id)
+    except AttributeError as exc:
+        raise RouterBindingUnavailable(
+            "freight_router_py lacks graph metadata; rebuild the native module"
+        ) from exc
+    expected = (snapshot.data_pack_id, snapshot.graph_version, snapshot.network_release_id)
+    if actual != expected:
+        raise ValueError("Native graph identity does not match the loaded snapshot")
+    if snapshot.coordinate_endpoints and not all(
+        callable(getattr(graph, name, None))
+        for name in (
+            "shortest_path_to_any",
+            "astar_path_to_any",
+            "shortest_path_with_risk_to_any",
+            "risk_aware_path_to_any",
+        )
+    ):
+        raise RouterBindingUnavailable("Rebuild native module for endpoint state sets")
+    return graph
 
 
 def _variant_from_route(snapshot: RoadGraphSnapshot, route: dict[str, Any]) -> RouteVariant:
@@ -375,6 +465,11 @@ def _postgis_enabled() -> bool:
 
 
 def _uses_postgis(snapshot: RoadGraphSnapshot) -> bool:
+    if (
+        os.getenv("ROUTING_GEOMETRY_SOURCE", "auto") == "auto"
+        and snapshot.road_geometry_source == "file"
+    ):
+        return False
     return snapshot.data_pack_id != "dev-mini" and _postgis_enabled()
 
 

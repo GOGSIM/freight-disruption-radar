@@ -347,8 +347,7 @@ test("API adapter sends explicit POST request and never falls back to mock", asy
     assert.throws(() => makeLoaders({ ...config, request: { ...config.request,
       risk_context: { ...config.request.risk_context, risk_lambda } } }), /risk_lambda/);
   }
-  assert.throws(() => makeLoaders({ ...config, request: { ...config.request, risk_context: null } }),
-    /risk_context/);
+  assert.doesNotThrow(() => makeLoaders({ ...config, request: { ...config.request, risk_context: null } }));
   assert.throws(() => makeLoaders({ ...config, request: { ...config.request, risk_lambda: 2 } }),
     /inside risk_context/);
   const nestedRequest = { data_pack: "dev-mini", origin_node_id: "1", destination_node_id: "6",

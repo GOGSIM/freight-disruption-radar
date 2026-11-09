@@ -22,7 +22,7 @@ risk 0: ребро янтарное. Пустой risk наследует baseli
 
 ## Проверки
 
-97 frontend tests passed, включая immutable input, независимые overlays,
+103 frontend tests passed после интеграции main (8315cb2), включая immutable input, независимые overlays,
 unknown/duplicate IDs, graph mismatch, invalid risk, explicit zero,
 действия Apply/Clear и ошибку загрузки. Production build прошёл.
 Node запускался через runtime приложения: npm отсутствует в PATH shell.

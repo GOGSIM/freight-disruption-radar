@@ -6,6 +6,7 @@ import {
   routePlannerStops,
   buildRouteRequest,
   validateRiskRouteRequest,
+  validateRouteRequest,
   validateRiskLambda,
 } from "../src/features/routing/route-planner.js";
 
@@ -13,7 +14,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
 const rawRouteRiskLambda = process.env.VITE_ROUTE_RISK_LAMBDA?.trim();
 const routeRiskLambda = validateRiskLambda(Number(rawRouteRiskLambda || "2"));
-const routeRequest = validateRiskRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST
+const routeRequest = validateRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST
   ? JSON.parse(process.env.VITE_MAP_ROUTE_REQUEST)
   : buildRouteRequest("zone-west", "zone-east", routeRiskLambda));
 const routePlannerMockResponse = JSON.parse(await readFile(
@@ -598,7 +599,7 @@ for (const [source, target] of [
 
 const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
-const mapConfig = { mode: mapMode, routeContext: mapMode === "preview"
+const mapConfig = { apiUrl, mode: mapMode, routeContext: mapMode === "preview"
   ? buildRouteRequest("zone-west", "zone-east").risk_context
   : routeRequest.risk_context };
 if (mapMode === "api") {
@@ -612,6 +613,13 @@ if (mapMode === "api") {
   });
 }
 await writeFile(resolve(root, "dist/map-config.json"), JSON.stringify(mapConfig, null, 2) + "\n");
+await writeFile(resolve(root, "dist/road-map.js"), (await readFile(
+  resolve(root, "src/features/map/road-map.js"), "utf8",
+)).replace("../routing/route-planner.js", "./route-planner.js"));
+await writeFile(resolve(root, "dist/map-route-config.js"), (await readFile(
+  resolve(root, "src/features/map/map-route-config.js"), "utf8",
+)).replace("../routing/route-planner.js", "./route-planner.js"));
+await copyFile(resolve(root, "../contracts/examples/route-presets.json"), resolve(root, "dist/route-presets.json"));
 
 await writeFile(resolve(root, "dist/impacts-config.json"), JSON.stringify({url: process.env.VITE_IMPACTS_URL ?? `${apiUrl}/impacts`}));
 
@@ -619,19 +627,25 @@ await writeFile(resolve(root, "dist/exposure-config.json"), JSON.stringify({apiU
 
 await writeFile(resolve(root, "dist/exposure.js"), (await readFile(resolve(root, "src/features/exposure/exposure.js"), "utf8")).replace("../impacts/impacts.js", "./impacts.js"));
 
-await copyFile(resolve(root, "src/features/mvp/mvp.html"), resolve(root, "dist/mvp.html"));
+const frontendBuildTime = new Date().toISOString();
+const stampBuild = html => html.replaceAll("__FRONTEND_BUILD_TIME__", frontendBuildTime);
+const mvpHtml = stampBuild(await readFile(resolve(root, "src/features/mvp/mvp.html"), "utf8"));
+await writeFile(resolve(root, "dist/mvp.html"), mvpHtml);
 await writeFile(resolve(root, "dist/mvp.js"), (await readFile(resolve(root, "src/features/mvp/mvp.js"), "utf8"))
   .replace("../exposure/exposure.js", "./exposure.js").replace("../hazards/hazard-map.js", "./hazard-map.js").replace("../map/road-map.js", "./road-map.js"));
 await writeFile(resolve(root, "dist/mvp-config.json"), JSON.stringify({apiUrl}));
 
-await copyFile(resolve(root, "src/features/mvp/mvp.html"), resolve(root, "dist/index.html"));
+await writeFile(resolve(root, "dist/index.html"), mvpHtml);
 
 await copyFile(resolve(root, "src/features/data-packs/data-packs.html"), resolve(root, "dist/data-packs.html"));
 await writeFile(resolve(root, "dist/data-packs.js"), (await readFile(resolve(root, "src/features/data-packs/data-packs.js"), "utf8")).replace("../map/road-map.js", "./road-map.js"));
 await writeFile(resolve(root, "dist/data-packs-config.json"), JSON.stringify({apiUrl}));
 
 for (const extension of ["html", "js"]) {
-  await copyFile(resolve(root, `src/features/international/international.${extension}`), resolve(root, `dist/international.${extension}`));
+  const source = resolve(root, `src/features/international/international.${extension}`);
+  const target = resolve(root, `dist/international.${extension}`);
+  if (extension === "html") await writeFile(target, stampBuild(await readFile(source, "utf8")));
+  else await copyFile(source, target);
 }
 await writeFile(resolve(root, "dist/international-config.json"), JSON.stringify({apiUrl}));
 
