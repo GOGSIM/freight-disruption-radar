@@ -185,7 +185,7 @@ test("data pack selector is reachable and ships with API configuration", async (
   const html = await readFile(new URL("../dist/data-packs.html", import.meta.url), "utf8");
   const script = await readFile(new URL("../dist/data-packs.js", import.meta.url), "utf8");
   const config = JSON.parse(await readFile(new URL("../dist/data-packs-config.json", import.meta.url), "utf8"));
-  assert.match(index, /href="\.\/data-packs.html"/);
+  assert.match(index, /href="\.\/data-packs.html\?pack=osm-houston-downtown"/);
   assert.match(html, /id="pack-select"/);
   assert.match(script, /from '\.\/road-map.js'/);
   assert.equal(typeof config.apiUrl, "string");

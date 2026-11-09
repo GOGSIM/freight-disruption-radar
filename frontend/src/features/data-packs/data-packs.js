@@ -119,6 +119,11 @@ export async function mountPacks(doc, fetcher = fetch) {
     map.on('error', () => { el('pack-map-status').textContent = 'Ошибка карты. Каталог и сведения о графе доступны.'; });
   } catch { el('pack-map-status').textContent = 'Карта недоступна. Каталог и сведения о графе доступны.'; }
   await ready;
+  const requestedPack = new URLSearchParams(globalThis.location?.search ?? '').get('pack');
+  if (requestedPack && [...el('pack-select').options].some(option => option.value === requestedPack)) {
+    el('pack-select').value = requestedPack;
+    await controller.select(requestedPack);
+  }
   return {reload: controller.reload, dispose() { controller.dispose(); map?.remove(); }};
 }
 
