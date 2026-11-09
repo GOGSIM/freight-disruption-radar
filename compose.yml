@@ -46,11 +46,18 @@ services:
       RISK_FEATURE_SOURCE: postgres
       RISK_ARTIFACT_DIR: /app/model-artifacts/synthetic-dev-mini
       ROUTING_GEOMETRY_SOURCE: file
+      ROUTING_EU_GRAPH_MANIFEST: /tmp/eu-routing-v2/manifest.yaml
     depends_on:
       bootstrap:
         condition: service_completed_successfully
     ports:
       - "8000:8000"
+    command:
+      - sh
+      - -ec
+      - |
+        python -m scripts.materialize_eu_graph --output /tmp/eu-routing-v2
+        exec uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
     healthcheck:
       test:
         - CMD-SHELL
