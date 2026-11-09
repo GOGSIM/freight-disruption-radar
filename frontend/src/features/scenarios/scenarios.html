@@ -28,7 +28,7 @@
 <main>
   <nav aria-label="Project pages"><a href="./index.html">Dashboard</a> · <a href="./map.html">Route map</a></nav>
   <h1>Scenario draft workspace</h1>
-  <p class="notice">Week 8 skeleton only. Scenario simulation is unavailable. Drafts are not sent to the API, do not modify the baseline, and do not produce route or risk results.</p>
+  <p class="notice">Baseline draft editor. Scenario simulation is unavailable. Drafts are not sent to the API, do not modify the baseline, and do not produce route or risk results.</p>
   <section aria-labelledby="baseline-heading">
     <h2 id="baseline-heading">Configured baseline context</h2>
     <p class="muted">Context only: no baseline route has been requested on this page. Model and graph availability are not verified here.</p>
@@ -54,7 +54,21 @@
   </section>
   <p id="scenario-status" role="status" aria-live="polite" data-state="loading">Loading baseline context…</p>
   <p class="muted">Reloading or closing this page discards the draft. Returning with Back/Forward may preserve it in browser memory, but does not save it persistently. Full scenario computation and persistence require a separately approved backend contract.</p>
+  <section aria-labelledby="overlay-heading">
+    <h2 id="overlay-heading">Scenario overlay map · W11</h2>
+    <p>Synthetic dev-mini preview, independent of the configured baseline above. Gray: base roads; red dashed: blocked; amber: risk override. Reverse directions are separate edges and may overlap on this map; use the edge selector to choose the direction.</p>
+    <svg id="overlay-map" viewBox="0 0 800 400" role="img" aria-label="Scenario road overlay" style="width:100%;background:#152c38"></svg>
+    <label>Directed edge <select id="overlay-edge" disabled></select></label>
+    <label><input id="overlay-blocked" type="checkbox" disabled style="display:inline;width:auto"> Block this direction</label>
+    <label>Risk override (0–1; empty inherits baseline)<input id="overlay-risk" type="number" min="0" max="1" step="any" disabled></label>
+    <button id="overlay-apply" type="button" disabled>Apply to preview</button>
+    <button id="overlay-reset" type="button" disabled>Clear overlay</button>
+    <p id="overlay-status" role="status" aria-live="polite">Loading preview roads…</p>
+    <details><summary>Overlay contract payload</summary><pre id="overlay-json" style="overflow:auto"></pre></details>
+    <p>Changes remain in memory. This preview does not save a scenario or calculate a route.</p>
+  </section>
 </main>
 <script type="module" src="./scenarios.js"></script>
+<script type="module" src="./scenario-overlay.js"></script>
 </body>
 </html>
