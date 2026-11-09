@@ -58,7 +58,7 @@ API с DB-backed inference, нативный routing и статический f
 
 ## Быстрый запуск
 
-Для главной аналитики и карты используйте полный Compose: он поднимает PostGIS, загружает данные, запускает API и собирает frontend.
+Для аналитики и карты используйте полный Compose: он поднимает PostGIS, загружает данные, подключает ранее опубликованный европейский дорожный граф, запускает API и собирает frontend. Выполняйте команду из корня репозитория:
 
 ```powershell
 docker compose up -d --build
@@ -66,17 +66,12 @@ docker compose up -d --build
 
 Откройте <http://localhost:8080/>. Главная страница показывает учебный набор `dev-mini`: это схематичный граф на однотонном фоне, а не полный план улиц. [Реальный OSM-граф Хьюстона](http://localhost:8080/data-packs.html?pack=osm-houston-downtown) можно открыть уже сейчас. Страница <http://localhost:8080/international.html> показывает карту реальных границ NL/DE недели 10; для содержимого нужны загруженные GISCO, Eurostat и GDACS согласно [инструкции недели 10](docs/planning/week-10-delivery.md). Сборка frontend указана вверху главной и EU-страницы. Если там нет пометки «Интерфейс недели 10» или время сборки старое, пересоберите `docker compose up -d --build` и обновите страницу через `Ctrl+F5`. Адрес `localhost:5173` относится к отдельно запущенной локальной статической сборке и сам после сборки Compose не обновляется.
 
-Отдельный API без БД нужен только для проверки маршрутизатора и fixture endpoints:
+Ранее загруженный европейский маршрут открывается отдельно: <http://localhost:8080/map.html?data_pack=eu-nl-de-be-2024>. Это реальный статический OSM-граф коридора NL–DE с кратчайшим маршрутом. Он не является подтверждённым маршрутом конкретного груза или расчётом EU ML-риска. Страница `international.html` использует другие, отдельные импорты GISCO/Eurostat/GDACS; её пустые данные не мешают работе дорожного маршрута.
 
-```powershell
-docker build -f Dockerfile.api -t freight-radar-api .
-docker run --rm -p 8000:8000 -e ROUTING_GEOMETRY_SOURCE=file freight-radar-api
-```
-
-После старта:
+Проверка после запуска:
 
 - Swagger UI: <http://localhost:8000/docs>
-- liveness: <http://localhost:8000/health/live>
+- готовность API: <http://localhost:8000/health/ready> (ответ `200`)
 - список наборов данных: <http://localhost:8000/api/v1/data-packs>
 - дороги Хьюстона: <http://localhost:8000/api/v1/roads?data_pack=osm-houston-downtown>
 
@@ -94,7 +89,7 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/routes/compare
 
 Актуальные ID контрольного маршрута всегда находятся в `data/sample/osm-houston-downtown/expected-route.json`.
 
-В Docker-only режиме `/health/ready` закономерно отвечает `503`: readiness проверяет настроенную и мигрированную PostgreSQL/PostGIS, а не только процесс API. `docker run` не запускайте одновременно с Compose API на порту `8000`.
+Не запускайте отдельный `docker run -p 8000:8000 ... freight-radar-api` для этой аналитики: контейнер без `DATABASE_URL` возвращает `503` на запросы грузов и событий и занимает порт Compose API. Если он уже запущен, остановите его через `Ctrl+C` в его терминале, затем повторите `docker compose up -d --build`.
 
 ## Полное локальное окружение
 
@@ -302,13 +297,15 @@ graph integration and model compatibility checks. See
 Participant №3's pinned real Eurostat/GDACS Week 10 sources, ETL commands,
 DB prerequisites and ML compatibility audit are documented in
 `docs/planning/week-10-participant3.md` and
-`docs/ml/week-10-eu-compatibility.md`. The EU pack remains planned until a
-reviewed graph, zone mappings and team integration exist.
+`docs/ml/week-10-eu-compatibility.md`. The published EU road graph is available
+for shortest-path routing in Compose. The linked freight/event analytics still
+requires GISCO, Eurostat and GDACS imports, zone mappings and team integration.
 
 | Набор | Тип | Для чего |
 |---|---|---|
 | `dev-mini` | synthetic | быстрые детерминированные тесты; не использовать для научных выводов |
 | `osm-houston-downtown` | real snapshot | реальная топология дорог центра Хьюстона и E2E routing |
+| `eu-nl-de-be-2024` | real OSM road POC | статический кратчайший маршрут NL–DE; грузовой путь и EU ML-риск не подтверждены |
 | `eurostat-cross-trade-v0` | synthetic JSON-stat structure fixture | проверка Eurostat adapter; не маршрутизируется |
 
 Каждый набор содержит `manifest.yaml` с версией, spatial/temporal scope, источником и provenance. Большие raw/processed-артефакты не коммитятся.
