@@ -228,11 +228,13 @@ def create_app():
 
     from backend.app.international import router as international_router
     from backend.app.mvp import router as mvp_router
+    from backend.app.route_diagnostics import router as diagnostics_router
     from backend.app.scenarios import router as scenarios_router
 
     app.include_router(international_router)
     app.include_router(mvp_router)
     app.include_router(scenarios_router)
+    app.include_router(diagnostics_router)
     app.include_router(v1_router)
 
     return app
