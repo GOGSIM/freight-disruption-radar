@@ -41,6 +41,16 @@ def test_memory_and_signed_limits():
     assert signed_id(str(2**63 - 1)) == 2**63 - 1
 
 
+def test_extracted_tree_does_not_claim_parent_repository_revision(monkeypatch, tmp_path):
+    import scripts.benchmark_router as benchmark
+
+    monkeypatch.setattr(benchmark, "ROOT", tmp_path)
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=str(tmp_path.parent))
+    )
+    assert benchmark.source_revision() == (None, None)
+
+
 def test_context_unknown_nodes_and_missing_optimum_are_rejected():
     from etl.providers.road_graph import load_road_graph_snapshot
 

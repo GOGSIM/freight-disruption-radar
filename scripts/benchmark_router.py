@@ -282,6 +282,34 @@ def worker(args):
     }
 
 
+def source_revision():
+    try:
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        if Path(top).resolve() != ROOT.resolve():
+            return None, None  # An extracted tree inside another repo has no revision.
+        revision = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
+        dirty = bool(
+            subprocess.run(
+                ["git", "status", "--porcelain", "--untracked-files=no"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        )
+        return revision, dirty
+    except (OSError, subprocess.SubprocessError):
+        return None, None
+
+
 def run(args):
     results = []
     order = list(ALGORITHMS)
@@ -357,21 +385,7 @@ def run(args):
                 else None,
             }
         )
-    try:
-        revision = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        dirty = bool(
-            subprocess.run(
-                ["git", "status", "--porcelain", "--untracked-files=no"],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout
-        )
-    except (OSError, subprocess.SubprocessError):
-        revision, dirty = None, None
+    revision, dirty = source_revision()
     return {
         "format": "freight-router-performance-v1",
         "code_revision": revision,
