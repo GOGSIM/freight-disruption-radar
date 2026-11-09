@@ -567,6 +567,9 @@ console.log("frontend demo build ok");
 
 // Week 8 participant 2: a draft-only workspace, not a scenario backend.
 await copyFile(resolve(root, "src/features/scenarios/scenarios.html"), resolve(root, "dist/scenarios.html"));
+await copyFile(resolve(root, "src/features/scenario-simulator/simulator.html"), resolve(root, "dist/scenario-simulator.html"));
+await copyFile(resolve(root, "src/features/scenario-simulator/simulator.js"), resolve(root, "dist/scenario-simulator.js"));
+await copyFile(resolve(root, "src/features/scenario-simulator/simulator-core.js"), resolve(root, "dist/scenario-simulator-core.js"));
 await writeFile(resolve(root, "dist/scenarios.js"), (await readFile(
   resolve(root, "src/features/scenarios/scenarios.js"), "utf8",
 )).replace("../routing/route-planner.js", "./route-planner.js"));

@@ -64,6 +64,7 @@ if(BUILD_TESTING)
         tests/scenario_overlay_test.cpp
         tests/source_agnostic_test.cpp
         tests/target_set_test.cpp
+        tests/scenario_test.cpp
     )
 
     target_link_libraries(freight_router_tests

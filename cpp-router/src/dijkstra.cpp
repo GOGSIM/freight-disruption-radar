@@ -103,6 +103,9 @@ RouteResult shortest_path(
         }
 
         for (const Edge& edge : graph.outgoing_edges(node)) {
+            if (risk_field.is_blocked(edge.id)) {
+                continue;
+            }
             const float active_risk = risk_field.risk_for(edge);
             if (scenario != nullptr && scenario->is_blocked(edge.id)) {
                 continue;

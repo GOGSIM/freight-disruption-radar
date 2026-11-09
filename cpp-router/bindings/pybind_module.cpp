@@ -179,7 +179,8 @@ freight_router::RiskField risk_field_from_arrays(
     const freight_router::Graph& graph,
     const NumericInput& input,
     const py::sequence& edge_ids,
-    const py::sequence& probabilities
+    const py::sequence& probabilities,
+    const py::sequence* blocked_ids = nullptr
 ) {
     const auto require_one_dimension = [](const py::sequence& values, const char* name) {
         if (py::isinstance<py::array>(values)
@@ -212,7 +213,20 @@ freight_router::RiskField risk_field_from_arrays(
             throw py::value_error("risk overlay contains a duplicate edge ID");
         }
     }
-    return freight_router::RiskField{std::move(overrides)};
+    std::unordered_set<freight_router::EdgeId> blocked;
+    if (blocked_ids != nullptr) {
+        require_one_dimension(*blocked_ids, "blocked edge IDs");
+        for (const auto value : *blocked_ids) {
+            const auto edge_id = input.exact_int64(value, "blocked edge ID");
+            if (!graph.contains_edge(edge_id)) {
+                throw py::value_error("scenario contains an unknown blocked edge ID");
+            }
+            if (!blocked.emplace(edge_id).second) {
+                throw py::value_error("scenario contains a duplicate blocked edge ID");
+            }
+        }
+    }
+    return freight_router::RiskField{std::move(overrides), std::move(blocked)};
 }
 
 std::vector<freight_router::NodeId> target_ids(const NumericInput& input, const py::sequence& values) {
@@ -280,6 +294,23 @@ public:
         const auto source = input.exact_int64(source_value, "source node ID");
         const auto ids = target_ids(input, targets);
         const auto field = risk_field_from_arrays(graph_, input, edge_ids, probabilities);
+        const double lambda = input.nonnegative_real_scalar(lambda_value, "risk lambda");
+        return route_to_dict(aware
+            ? freight_router::risk_aware_path_to_any(graph_, source, ids, field, lambda)
+            : freight_router::dijkstra_shortest_path_to_any(graph_, source, ids, field));
+    }
+
+    [[nodiscard]] py::dict scenario_path(
+        const py::object& source_value, const py::sequence& targets,
+        const py::sequence& blocked_ids, const py::sequence& edge_ids,
+        const py::sequence& probabilities, const py::object& lambda_value, bool aware
+    ) const {
+        const NumericInput input;
+        const auto source = input.exact_int64(source_value, "source node ID");
+        const auto ids = target_ids(input, targets);
+        const auto field = risk_field_from_arrays(
+            graph_, input, edge_ids, probabilities, &blocked_ids
+        );
         const double lambda = input.nonnegative_real_scalar(lambda_value, "risk lambda");
         return route_to_dict(aware
             ? freight_router::risk_aware_path_to_any(graph_, source, ids, field, lambda)
@@ -527,6 +558,9 @@ PYBIND11_MODULE(freight_router_py, module) {
             return graph.risk_path_to_any(source, targets, edges, probabilities, lambda, true);
         }, "source"_a, "targets"_a, "edge_ids"_a, "probabilities"_a, "risk_lambda"_a)
         .def("astar_path", &RouterGraph::astar_path, "source"_a, "target"_a)
+        .def("scenario_path", &RouterGraph::scenario_path,
+            "source"_a, "targets"_a, "blocked_ids"_a, "risk_edge_ids"_a,
+            "probabilities"_a, "risk_lambda"_a, "aware"_a)
         .def(
             "shortest_path_with_risk",
             &RouterGraph::shortest_path_with_risk,
