@@ -1,4 +1,4 @@
-import { createScenarioWorkspace } from "./scenario-workspace.js";
+import { createScenarioWorkspace, workspaceLink, readWorkspaceLink } from "./scenario-workspace.js";
 import { requestForInputs, endpointInput } from "../map/map-route-config.js";
 import { routeCollection, collectionBounds, emptyCollection } from "../map/road-map.js";
 import { validateRouteRequest } from "../routing/route-planner.js";
@@ -8,6 +8,15 @@ let disposed = false, controller = null, map = null, latest = null, roads = null
 const bindings = [];
 function listen(target, event, fn) { target.addEventListener(event, fn); bindings.push(() => target.removeEventListener(event, fn)); }
 function error(message) { field("status").dataset.state = "error"; field("status").textContent = message; }
+function clearLink() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("scenario_id"); url.searchParams.delete("request");
+  window.history.replaceState(null, "", url.href);
+}
+function saveLink() {
+  const state = controller.getState();
+  if (state.scenario) window.history.replaceState(null, "", workspaceLink(window.location.href, state.request, state.scenario.id));
+}
 function reportError(fn) { return async event => { event?.preventDefault(); try { await fn(); } catch (e) { if (!disposed) error(e.message); } }; }
 function render(state) {
   latest = state;
@@ -81,7 +90,13 @@ async function boot() {
     const presets = {"dev-mini": {origin_node_id: "1", destination_node_id: "6"},
       "osm-houston-downtown": {origin_node_id: "8719227769", destination_node_id: "10038109778"},
       "eu-nl-de-be-2024": {origin: {lat: 51.94, lon: 4.435}, destination: {lat: 50.1284144, lon: 8.5905859}}};
-    const initial = config.request;
+    const restored = readWorkspaceLink(window.location.href);
+    const pack = new URL(window.location.href).searchParams.get("data_pack");
+    const initial = restored.request ?? (pack && presets[pack] && pack !== config.request.data_pack
+      ? {data_pack: pack, ...presets[pack]} : config.request);
+    if (![...field("pack").options].some(option => option.value === initial.data_pack)) {
+      const option = document.createElement("option"); option.value = option.textContent = initial.data_pack; field("pack").append(option);
+    }
     const usePreset = () => {
       const pack = field("pack").value;
       const next = pack === initial.data_pack ? initial : {data_pack: pack, ...presets[pack]};
@@ -92,6 +107,8 @@ async function boot() {
     const context = initial.data_pack === "dev-mini" ? initial.risk_context : null;
     field("hazard").value = context?.hazard_id ?? ""; field("impact").value = context?.impact_version ?? "";
     field("model").value = context?.model_version ?? ""; field("lambda").value = String(context?.risk_lambda ?? 2);
+    field("use-risk").checked = !!restored.request?.risk_context;
+    field("risk").disabled = !field("use-risk").checked;
     controller = createScenarioWorkspace({apiUrl: config.apiUrl, onChange: render});
     const maplibre = await import("./maplibre-gl.mjs");
     if (disposed) return;
@@ -112,25 +129,32 @@ async function boot() {
       if (latest) render(latest);
     });
     listen(field("baseline"), "submit", reportError(() => controller.load(request())));
-    listen(field("pack"), "change", reportError(() => { usePreset(); return controller.load(request()); }));
-    listen(field("use-risk"), "change", () => { field("risk").disabled = !field("use-risk").checked; controller.invalidateBaseline(); });
+    listen(field("pack"), "change", reportError(() => { clearLink(); usePreset(); return controller.load(request()); }));
+    listen(field("use-risk"), "change", () => { clearLink(); field("risk").disabled = !field("use-risk").checked; controller.invalidateBaseline(); });
     for (const id of ["origin", "destination", "hazard", "impact", "model", "lambda"]) {
-      listen(field(id), "input", () => controller.invalidateBaseline());
+      listen(field(id), "input", () => { clearLink(); controller.invalidateBaseline(); });
     }
     listen(field("edge"), "change", () => selectEdge(field("edge").value));
     listen(field("edit"), "click", reportError(() => controller.edit(field("edge").value, field("blocked").checked, field("risk-override").value)));
-    listen(field("reset"), "click", () => { controller.reset(); selectEdge(field("edge").value); });
+    listen(field("reset"), "click", () => { clearLink(); controller.reset(); selectEdge(field("edge").value); });
     listen(field("apply"), "click", reportError(async () => {
       await controller.apply(field("name").value);
       const saved = controller.getState().scenario;
-      if (saved) field("saved-id").value = saved.id;
+      if (saved) { field("saved-id").value = saved.id; saveLink(); }
     }));
     listen(field("open"), "click", reportError(async () => {
       await controller.open(field("saved-id").value.trim());
       const saved = controller.getState().scenario;
-      if (saved) field("name").value = saved.name;
+      if (saved) { field("name").value = saved.name; saveLink(); }
     }));
+    field("inputs").disabled = false;
     await controller.load(request());
+    if (restored.scenarioId && !disposed && controller.getState().baseline) {
+      field("saved-id").value = restored.scenarioId;
+      await controller.open(restored.scenarioId);
+      const saved = controller.getState().scenario;
+      if (saved) { field("name").value = saved.name; await controller.apply(saved.name); }
+    }
   } catch (e) { if (!disposed) error(e.message); }
 }
 function onHide(event) {

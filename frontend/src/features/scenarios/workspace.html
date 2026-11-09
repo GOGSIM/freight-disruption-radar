@@ -18,7 +18,8 @@
   <h1>Scenario Simulator</h1>
   <p>Compare an immutable baseline with a saved scenario. Changes never edit the shared road graph.</p>
   <p class="notice">Local demo: Scenario API and PostgreSQL must be enabled. EU supports shortest routes and exact directed-transition blocks only; an individual EU transition is not a physical-road closure. No EU ML risk is claimed.</p>
-  <section><h2>1. Load a baseline</h2><form id="workspace-baseline" novalidate>
+  <p class="muted">Without ML context, risk metrics are graph fixture/base scores, not predictions. A zero base score does not establish that a road is safe.</p>
+  <section><h2>1. Load a baseline</h2><form id="workspace-baseline" novalidate><fieldset id="workspace-inputs" disabled>
     <label>Data pack<select id="workspace-pack"><option value="dev-mini">dev-mini · synthetic</option><option value="osm-houston-downtown">OSM Houston</option><option value="eu-nl-de-be-2024">EU NL–DE road POC</option></select></label>
     <div class="grid"><label>Origin: signed node ID or lat, lon<input id="workspace-origin" required></label><label>Destination: signed node ID or lat, lon<input id="workspace-destination" required></label></div>
     <label><input type="checkbox" id="workspace-use-risk"> Use verified dev-mini ML risk context</label>
@@ -27,7 +28,7 @@
       <label>Requested model version (optional)<input id="workspace-model"></label><label>Risk lambda<input id="workspace-lambda" type="number" min="0" step="any" value="2"></label>
     </div></fieldset>
     <button type="submit">Load / retry baseline</button>
-  </form></section>
+  </fieldset></form></section>
   <section><h2>2. Edit directed edges</h2>
     <p class="muted">Gray: roads. Cyan: baseline shortest. Blue: baseline safest. Orange: scenario shortest. Purple: scenario safest. Red dashed: blocked. Amber: manual risk override. Reverse directions are independent; use the exact ID selector for overlapping geometry.</p>
     <div id="workspace-map" aria-label="Scenario route map"></div>
@@ -41,6 +42,7 @@
     <label>Scenario name<input id="workspace-name" maxlength="80" value="Road closure"></label>
     <button id="workspace-apply" disabled>Save copy and calculate</button>
     <p class="muted">Editing a published scenario creates a new ID. Reset never deletes a saved scenario.</p>
+    <p class="muted">The current URL preserves the saved scenario and baseline request. Reload reopens it and calculates a fresh result with the same requested context.</p>
     <label>Saved scenario UUID<input id="workspace-saved-id" autocomplete="off"></label><button id="workspace-open" disabled>Load saved scenario</button>
     <p id="workspace-identity">No saved scenario selected.</p>
     <div class="scroll"><table><thead><tr><th>Route</th><th>Distance (m)</th><th>Weighted risk</th><th>Max edge risk</th></tr></thead><tbody id="workspace-results"></tbody></table></div>

@@ -9,6 +9,25 @@ const uuid = value => typeof value === "string"
   && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const order = (a, b) => BigInt(a.edge_id) < BigInt(b.edge_id) ? -1 : 1;
 
+export function workspaceLink(href, request, scenarioId) {
+  if (!uuid(scenarioId)) throw new Error("Invalid scenario UUID.");
+  const url = new URL(href);
+  const savedRequest = structuredClone(validateRouteRequest(request));
+  delete savedRequest.scenario_id;
+  url.searchParams.set("scenario_id", scenarioId.toLowerCase());
+  url.searchParams.set("request", JSON.stringify(savedRequest));
+  return url.href;
+}
+
+export function readWorkspaceLink(href) {
+  const query = new URL(href).searchParams;
+  const scenarioId = query.get("scenario_id");
+  if (scenarioId !== null && !uuid(scenarioId)) throw new Error("Invalid saved scenario UUID in URL.");
+  const raw = query.get("request");
+  return {scenarioId: scenarioId?.toLowerCase() ?? null,
+    request: raw === null ? null : structuredClone(validateRouteRequest(JSON.parse(raw)))};
+}
+
 export function scenarioOverrides(roads, entries) {
   validateRoads(roads);
   const known = new Set(roads.features.map(f => f.properties.edge_id)), seen = new Set();
@@ -75,6 +94,13 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
   const graphMatches = payload => payload?.data_pack === state.request.data_pack
     && payload.graph_version === state.roads.graph_version
     && Number.isSafeInteger(payload.network_release_id) && payload.network_release_id > 0;
+  function validateComparison(comparison, snapshot) {
+    routeCollection(comparison, snapshot.graph_version);
+    const known = new Set(snapshot.features.map(f => f.properties.edge_id));
+    for (const variant of [comparison.shortest, comparison.safest]) {
+      if (variant?.edge_ids?.some(id => !known.has(id))) throw new Error("Route contains an edge outside the loaded snapshot.");
+    }
+  }
   async function resolve(token, entries) {
     const {payload} = await call("/scenarios/resolve-edges", token, {data_pack: state.request.data_pack,
       graph_version: state.roads.graph_version, edge_ids: entries.map(e => e.edge_id)});
@@ -108,7 +134,7 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
         state = {...state, roads: validateRoads(roads)}; emit();
         const {payload: baseline} = await call("/routes/compare", token, baselineRequest);
         if (!current(token)) return;
-        routeCollection(baseline, roads.graph_version);
+        validateComparison(baseline, roads);
         const pinned = structuredClone(baselineRequest);
         if (pinned.risk_context) pinned.risk_context.model_version = baseline.risk_version;
         state = {...state, request: pinned, phase: "ready", baseline}; emit();
@@ -154,7 +180,7 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
         state = {...state, scenario, phase: "computing"}; emit();
         const result = await call("/routes/compare", token, {...request, scenario_id: scenario.id});
         if (!current(token)) return;
-        routeCollection(result.payload, state.roads.graph_version);
+        validateComparison(result.payload, state.roads);
         if (state.baseline.risk_version !== result.payload.risk_version) throw new Error("Model/risk version changed; reload baseline before comparing.");
         const forbidden = new Set(entries.filter(e => e.blocked).map(e => e.edge_id));
         for (const variant of [result.payload.shortest, result.payload.safest]) {
@@ -166,6 +192,7 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
     async open(id) {
       if (!state.roads || !state.baseline) throw new Error("Load a valid baseline first.");
       if (!uuid(id)) throw new Error("Enter a scenario UUID.");
+      id = id.toLowerCase();
       const token = begin("loading-scenario");
       state = {...state, comparison: null, scenario: null, resultId: null, unreachable: false}; emit();
       try {

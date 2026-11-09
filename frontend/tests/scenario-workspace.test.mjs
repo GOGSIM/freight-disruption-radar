@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createScenarioWorkspace, scenarioOverrides } from "../src/features/scenarios/scenario-workspace.js";
+import { createScenarioWorkspace, scenarioOverrides, workspaceLink, readWorkspaceLink } from "../src/features/scenarios/scenario-workspace.js";
 
 const roads = JSON.parse(await readFile(new URL("../../contracts/examples/roads-preview.json", import.meta.url), "utf8"));
 const baseline = JSON.parse(await readFile(new URL("../../contracts/examples/route-comparison.json", import.meta.url), "utf8"));
@@ -151,4 +151,26 @@ test("two UI workspaces keep independent drafts and resetting one cannot affect 
   assert.deepEqual(a.controller.getState().overrides, []);
   assert.deepEqual(b.controller.getState().overrides.map(e => e.edge_id), ["107"]);
   assert.deepEqual(b.controller.getState().baseline, baseline);
+});
+
+test("reload URL preserves validated endpoints/context and canonical UUID without mutating the request", () => {
+  const value = {...request, risk_context: {hazard_id: "h", impact_version: "v", risk_lambda: 0}, scenario_id: "old"};
+  const casedId = "abcdef12-aaaa-4bbb-8ccc-dddddddddddd";
+  const saved = workspaceLink("http://localhost/scenario-workspace.html", value, casedId.toUpperCase());
+  const expected = structuredClone(value); delete expected.scenario_id;
+  assert.deepEqual(readWorkspaceLink(saved), {request: expected, scenarioId: casedId});
+  assert.equal(value.scenario_id, "old");
+  assert.throws(() => readWorkspaceLink("http://localhost/?scenario_id=not-an-id"), /UUID/);
+});
+
+test("late scenario compute after another edge edit is discarded", async () => {
+  const delay = deferred();
+  const {controller} = await workspace({compute: () => delay.promise});
+  controller.edit("101", true, "");
+  const pending = controller.apply("Old compute"); await new Promise(setImmediate);
+  controller.edit("107", true, "");
+  const result = structuredClone(baseline); result.shortest = structuredClone(result.safest);
+  delay.finish(response(result)); await pending;
+  assert.equal(controller.getState().comparison, null);
+  assert.deepEqual(controller.getState().overrides.map(e => e.edge_id), ["101", "107"]);
 });

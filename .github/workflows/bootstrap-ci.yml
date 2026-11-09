@@ -124,7 +124,7 @@ jobs:
           PYTHONPATH: build/cpp-router-pybind
         run: |
           python -c "import freight_router_py; assert hasattr(freight_router_py.RouterGraph, 'scenario_overlay_path')"
-          python -m pytest backend/tests/test_scenario_overlay_boundary.py -q
+          python -m pytest backend/tests/test_scenario_overlay_boundary.py backend/tests/test_scenario_workspace_integration.py -q
       - name: Run FastAPI to pybind to C++ end-to-end test
         env:
           PYTHONPATH: build/cpp-router-pybind
