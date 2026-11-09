@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { endpoint, makeRouteRequest } from "../src/features/scenario-simulator/simulator-core.js";
+import { endpoint, makeRouteRequest, runRouteComparison } from "../src/features/scenario-simulator/simulator-core.js";
 
 test("scenario route request keeps signed node IDs and explicit scenario identity", () => {
   assert.deepEqual(makeRouteRequest("dev-mini", "1", "-6", "scenario-id"), {
@@ -17,4 +17,49 @@ test("scenario route request accepts WGS84 coordinates without coercing blanks",
   for (const raw of ["", " , ", "91, 0", "1, 181", "1, NaN", "1, 2, 3"]) {
     assert.throws(() => endpoint("origin", raw));
   }
+});
+
+test("clearing selection while baseline is pending skips the scenario request", async () => {
+  let resolveBaseline;
+  let current = true;
+  const sent = [];
+  const shown = [];
+  const comparison = runRouteComparison(
+    request => {
+      sent.push(request);
+      return new Promise(resolve => { resolveBaseline = resolve; });
+    },
+    {scenario_id: null}, {scenario_id: "saved-id"},
+    () => current,
+    result => shown.push(result), result => shown.push(result),
+  );
+  current = false;
+  resolveBaseline({body: "baseline"});
+  assert.equal(await comparison, false);
+  assert.deepEqual(sent, [{scenario_id: null}]);
+  assert.deepEqual(shown, []);
+});
+
+test("changing selection while scenario is pending ignores its response", async () => {
+  let resolveScenario;
+  let current = true;
+  const sent = [];
+  const shown = [];
+  const comparison = runRouteComparison(
+    request => {
+      sent.push(request);
+      return request.scenario_id === null
+        ? Promise.resolve({body: "baseline"})
+        : new Promise(resolve => { resolveScenario = resolve; });
+    },
+    {scenario_id: null}, {scenario_id: "saved-id"},
+    () => current,
+    result => shown.push(result.body), result => shown.push(result.body),
+  );
+  await Promise.resolve();
+  current = false;
+  resolveScenario({body: "scenario"});
+  assert.equal(await comparison, false);
+  assert.deepEqual(sent, [{scenario_id: null}, {scenario_id: "saved-id"}]);
+  assert.deepEqual(shown, ["baseline"]);
 });

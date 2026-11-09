@@ -21,3 +21,13 @@ export function makeRouteRequest(dataPack, origin, destination, scenarioId = nul
     scenario_id: scenarioId,
   };
 }
+
+export async function runRouteComparison(send, baselineRequest, scenarioRequest, isCurrent, showBaseline, showScenario) {
+  const baseline = await send(baselineRequest);
+  if (!isCurrent()) return false;
+  showBaseline(baseline);
+  const scenario = await send(scenarioRequest);
+  if (!isCurrent()) return false;
+  showScenario(scenario);
+  return true;
+}

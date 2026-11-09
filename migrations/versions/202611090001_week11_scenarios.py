@@ -26,7 +26,8 @@ def upgrade():
             risk_override double precision,
             PRIMARY KEY (scenario_id, edge_id),
             CHECK ((blocked AND risk_override IS NULL) OR
-                   (NOT blocked AND risk_override BETWEEN 0 AND 1 AND
+                   (NOT blocked AND risk_override IS NOT NULL AND
+                    risk_override BETWEEN 0 AND 1 AND
                     risk_override < 'Infinity'::double precision))
         );
         CREATE TABLE analytics.scenario_results (

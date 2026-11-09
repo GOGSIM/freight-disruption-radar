@@ -1,4 +1,4 @@
-import { makeRouteRequest } from "./scenario-simulator-core.js";
+import { makeRouteRequest, runRouteComparison } from "./scenario-simulator-core.js";
 
 const config = await (await fetch("./map-config.json")).json();
 const api = config.apiUrl?.replace(/\/$/, "");
@@ -19,6 +19,7 @@ const centers = {
 };
 let roads = null, selected = new Set(), polygon = null, vertices = [], drawing = false;
 let scenarioId = null, currentPack = null;
+let comparisonRevision = 0;
 const map = new maplibregl.Map({
   container: "map", center: [-95.37, 29.76], zoom: 11,
   style: {version: 8, sources: {}, layers: [
@@ -65,6 +66,7 @@ function showPolygon() {
 }
 
 function clearSelection() {
+  comparisonRevision++;
   selected = new Set(); polygon = null; vertices = []; drawing = false; scenarioId = null;
   document.querySelector("#draw").disabled = false;
   document.querySelector("#finish").disabled = true;
@@ -120,6 +122,7 @@ map.on("load", async () => {
     }
     const features = map.queryRenderedFeatures(event.point, {layers: ["roads"]});
     if (features.length) {
+      comparisonRevision++;
       selected.add(String(features[0].properties.edge_id));
       scenarioId = null; updateSelection();
     }
@@ -136,6 +139,9 @@ map.on("load", async () => {
 });
 
 packInput.addEventListener("change", () => loadPack(packInput.value).catch(e => status.textContent = e.message));
+for (const side of ["origin", "destination"]) {
+  document.querySelector(`#${side}`).addEventListener("input", () => { comparisonRevision++; });
+}
 document.querySelector("#draw").addEventListener("click", () => {
   clearSelection(); drawing = true;
   document.querySelector("#draw").disabled = true;
@@ -170,25 +176,31 @@ document.querySelector("#save").addEventListener("click", async () => {
         overrides: resolved.edge_ids.map(edge_id => ({edge_id, blocked: true})),
       }),
     });
+    comparisonRevision++;
     scenarioId = saved.id; identity.textContent = `Сценарий ${saved.id}`;
     status.textContent = `Сохранено ${resolved.edge_ids.length} блокировок.`;
     updateSelection();
   } catch (error) { status.textContent = error.message; }
 });
 document.querySelector("#compare").addEventListener("click", async () => {
+  const revision = ++comparisonRevision;
   try {
+    const baselineRequest = routeRequest();
+    const scenarioRequest = routeRequest(scenarioId);
+    const isCurrent = () => revision === comparisonRevision;
     status.textContent = "Расчёт маршрутов…";
-    const {body: baseline} = await apiCall("/routes/compare", {
-      method: "POST", body: JSON.stringify(routeRequest()),
-    });
-    showRoute("#baseline", baseline);
-    const {body: scenario, response} = await apiCall("/routes/compare", {
-      method: "POST", body: JSON.stringify(routeRequest(scenarioId)),
-    });
-    showRoute("#scenario", scenario);
-    identity.textContent = `Сценарий ${scenarioId} · результат ${response.headers.get("X-Scenario-Result-ID")}`;
-    status.textContent = "Сравнение готово. Базовый граф не изменён.";
+    await runRouteComparison(
+      request => apiCall("/routes/compare", {method: "POST", body: JSON.stringify(request)}),
+      baselineRequest, scenarioRequest, isCurrent,
+      ({body}) => showRoute("#baseline", body),
+      ({body, response}) => {
+        showRoute("#scenario", body);
+        identity.textContent = `Сценарий ${scenarioRequest.scenario_id} · результат ${response.headers.get("X-Scenario-Result-ID")}`;
+        status.textContent = "Сравнение готово. Базовый граф не изменён.";
+      },
+    );
   } catch (error) {
+    if (revision !== comparisonRevision) return;
     document.querySelector("#scenario").textContent = error.message;
     status.textContent = error.message;
   }

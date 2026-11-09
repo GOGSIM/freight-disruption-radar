@@ -54,3 +54,23 @@ def test_duplicate_override_rolls_back_whole_scenario():
                 "VALUES (%s,101,true)", (scenario_id,),
             )
     assert db._fetch_one("SELECT id FROM analytics.scenarios WHERE id=%s", (scenario_id,)) is None
+
+
+def test_override_requires_block_or_risk():
+    scenario_id = str(uuid4())
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO analytics.scenarios(id,name,data_pack,graph_version,network_release_id) "
+            "VALUES (%s,'Invalid override','dev-mini','dev-mini-v1',1)", (scenario_id,),
+        )
+    with pytest.raises(Exception):
+        with db.connect() as conn:
+            conn.execute(
+                "INSERT INTO analytics.scenario_edge_overrides"
+                "(scenario_id,edge_id,blocked,risk_override) VALUES (%s,101,false,NULL)",
+                (scenario_id,),
+            )
+    assert db._fetch_one(
+        "SELECT edge_id FROM analytics.scenario_edge_overrides WHERE scenario_id=%s",
+        (scenario_id,),
+    ) is None
