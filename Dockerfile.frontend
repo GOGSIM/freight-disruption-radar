@@ -16,6 +16,7 @@ ENV VITE_MAP_MODE=$VITE_MAP_MODE
 RUN npm run build
 
 FROM nginx:1.27-alpine
+RUN sed -i '/types {/a\    application/javascript mjs;' /etc/nginx/mime.types
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=5s --timeout=3s --retries=12 \

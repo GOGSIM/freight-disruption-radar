@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import urllib.error
 import urllib.request
 
-API = "http://127.0.0.1:8000"
+API = "http://127.0.0.1:" + os.getenv("API_PORT", "8000")
 
 
 def json_request(path: str, payload: dict[str, object] | None = None):
@@ -67,10 +68,15 @@ def main() -> int:
     )
     assert route["shortest"]["edge_ids"] == ["101", "103", "105"]
     assert route["safest"]["edge_ids"] == ["107", "109", "111"]
-    with urllib.request.urlopen("http://127.0.0.1:8080/", timeout=5) as response:
+    frontend = "http://127.0.0.1:" + os.getenv("FRONTEND_PORT", "8080")
+    with urllib.request.urlopen(frontend + "/", timeout=5) as response:
         assert "Freight Disruption Radar" in response.read().decode("utf-8")
-    with urllib.request.urlopen("http://127.0.0.1:8080/map.html", timeout=5) as response:
+    with urllib.request.urlopen(frontend + "/map.html", timeout=5) as response:
         assert response.status == 200
+    with urllib.request.urlopen(frontend + "/scenario-simulator.html", timeout=5) as response:
+        assert response.status == 200
+    with urllib.request.urlopen(frontend + "/maplibre-gl.mjs", timeout=5) as response:
+        assert response.headers["Content-Type"].startswith("application/javascript")
     print("Week 8 Compose MVP smoke test passed")
     return 0
 

@@ -101,6 +101,9 @@ RouteResult shortest_path(
         }
 
         for (const Edge& edge : graph.outgoing_edges(node)) {
+            if (risk_field.is_blocked(edge.id)) {
+                continue;
+            }
             const float active_risk = risk_field.risk_for(edge);
             const double multiplier = algorithm == SearchAlgorithm::risk_aware
                 ? 1.0 + risk_lambda * static_cast<double>(active_risk)
