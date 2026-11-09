@@ -8,7 +8,7 @@ native = pytest.importorskip("freight_router_py")
 np = pytest.importorskip("numpy")
 
 
-def graph():
+def graph(first_edge_id=-1):
     return native.RouterGraph(
         "scenario-test",
         "v1",
@@ -16,7 +16,7 @@ def graph():
         np.array([1, 2, 3, 4], dtype=np.int64),
         np.zeros(4),
         np.zeros(4),
-        np.array([-1, 0, 3, 4, 5], dtype=np.int64),
+        np.array([first_edge_id, 0, 3, 4, 5], dtype=np.int64),
         np.array([1, 2, 1, 3, 2], dtype=np.int64),
         np.array([2, 4, 3, 4, 1], dtype=np.int64),
         np.array([10, 10, 15, 15, 10], dtype=np.float64),
@@ -41,6 +41,13 @@ def test_scenario_overlay_changes_paths_and_preserves_baseline_and_prediction():
     zero = path(g, [-1, 3], source=1, targets=[1])
     assert zero["edges"] == [] and zero["distance_m"] == zero["weighted_risk"] == 0
     assert path(g, [-1], targets=[2, 4])["edges"] == [3, 4]
+
+
+@pytest.mark.parametrize("edge_id", [-(2**63), 2**63 - 1])
+def test_blocked_edge_accepts_both_known_signed_int64_endpoints(edge_id):
+    g = graph(first_edge_id=edge_id)
+    assert path(g)["edges"] == [edge_id, 0]
+    assert path(g, [edge_id])["edges"] == [3, 4]
 
 
 @pytest.mark.parametrize(

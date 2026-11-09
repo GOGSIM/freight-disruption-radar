@@ -48,6 +48,7 @@ function render(state) {
   if (!map?.isStyleLoaded()) return;
   if (roads !== state.roads) {
     roads = state.roads;
+    selectEdge("");
     map.getSource("workspace-roads").setData(roads ?? emptyCollection());
     field("edge-list").replaceChildren();
     // Large EU graphs use exact ID input/map picking instead of a 160k option DOM.
