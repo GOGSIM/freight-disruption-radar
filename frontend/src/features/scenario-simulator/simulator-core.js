@@ -22,14 +22,25 @@ export function makeRouteRequest(dataPack, origin, destination, scenarioId = nul
   };
 }
 
-export async function runRouteComparison(send, baselineRequest, scenarioRequest, isCurrent, showBaseline, showScenario) {
-  const baseline = await send(baselineRequest);
-  if (!isCurrent()) return false;
-  showBaseline(baseline);
-  const scenario = await send(scenarioRequest);
-  if (!isCurrent()) return false;
-  showScenario(scenario);
-  return true;
+export function clearRouteDisplay(target, map, document) {
+  map.getSource(target)?.setData({type: "FeatureCollection", features: []});
+  document.querySelector(`#${target}`).textContent = "—";
+}
+
+export async function runRouteComparison(send, baselineRequest, scenarioRequest, isCurrent, showBaseline, showScenario, clearRoutes = () => {}) {
+  clearRoutes();
+  try {
+    const baseline = await send(baselineRequest);
+    if (!isCurrent()) return false;
+    showBaseline(baseline);
+    const scenario = await send(scenarioRequest);
+    if (!isCurrent()) return false;
+    showScenario(scenario);
+    return true;
+  } catch (error) {
+    if (isCurrent()) clearRoutes();
+    throw error;
+  }
 }
 
 export async function runScenarioSave(resolveEdges, saveScenario, selectionRequest, name, isCurrent, showSaved) {

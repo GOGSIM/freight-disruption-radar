@@ -9,7 +9,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator, model_validator
 
 from backend.app import db, routing, scenario_store
 from backend.app.schemas import RouteCompareRequest, RouteComparisonResponse, RouteVariant
@@ -49,6 +49,13 @@ class EdgeOverride(BaseModel):
     edge_id: str
     blocked: StrictBool = False
     risk_override: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
+
+    @field_validator("risk_override", mode="before")
+    @classmethod
+    def require_numeric_risk(cls, value):
+        if value is not None and type(value) not in (int, float):
+            raise ValueError("risk_override must be a JSON number")
+        return value
 
     @model_validator(mode="after")
     def require_action(self):

@@ -1,4 +1,4 @@
-import { makeRouteRequest, runRouteComparison, runScenarioSave } from "./scenario-simulator-core.js";
+import { clearRouteDisplay, makeRouteRequest, runRouteComparison, runScenarioSave } from "./scenario-simulator-core.js";
 
 const config = await (await fetch("./map-config.json")).json();
 const api = config.apiUrl?.replace(/\/$/, "");
@@ -73,6 +73,7 @@ function clearSelection() {
   document.querySelector("#draw").disabled = false;
   document.querySelector("#finish").disabled = true;
   identity.textContent = "";
+  clearRouteDisplay("scenario", map, document);
   showPolygon();
   updateSelection();
 }
@@ -127,7 +128,9 @@ map.on("load", async () => {
       comparisonRevision++;
       selectionRevision++;
       selected.add(String(features[0].properties.edge_id));
-      scenarioId = null; updateSelection();
+      scenarioId = null;
+      clearRouteDisplay("scenario", map, document);
+      updateSelection();
     }
   });
   try {
@@ -143,7 +146,11 @@ map.on("load", async () => {
 
 packInput.addEventListener("change", () => loadPack(packInput.value).catch(e => status.textContent = e.message));
 for (const side of ["origin", "destination"]) {
-  document.querySelector(`#${side}`).addEventListener("input", () => { comparisonRevision++; });
+  document.querySelector(`#${side}`).addEventListener("input", () => {
+    comparisonRevision++;
+    clearRouteDisplay("baseline", map, document);
+    clearRouteDisplay("scenario", map, document);
+  });
 }
 document.querySelector("#draw").addEventListener("click", () => {
   clearSelection(); drawing = true;
@@ -181,6 +188,7 @@ document.querySelector("#save").addEventListener("click", async () => {
       selectionRequest, name, isCurrent,
       (resolved, saved) => {
         comparisonRevision++;
+        clearRouteDisplay("scenario", map, document);
         selected = new Set(resolved.edge_ids);
         scenarioId = saved.id;
         identity.textContent = `Сценарий ${saved.id}`;
@@ -208,9 +216,14 @@ document.querySelector("#compare").addEventListener("click", async () => {
         identity.textContent = `Сценарий ${scenarioRequest.scenario_id} · результат ${response.headers.get("X-Scenario-Result-ID")}`;
         status.textContent = "Сравнение готово. Базовый граф не изменён.";
       },
+      () => {
+        clearRouteDisplay("baseline", map, document);
+        clearRouteDisplay("scenario", map, document);
+      },
     );
   } catch (error) {
     if (revision !== comparisonRevision) return;
+    clearRouteDisplay("scenario", map, document);
     document.querySelector("#scenario").textContent = error.message;
     status.textContent = error.message;
   }

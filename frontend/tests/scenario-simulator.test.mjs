@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { endpoint, makeRouteRequest, runRouteComparison, runScenarioSave } from "../src/features/scenario-simulator/simulator-core.js";
+import { clearRouteDisplay, endpoint, makeRouteRequest, runRouteComparison, runScenarioSave } from "../src/features/scenario-simulator/simulator-core.js";
 
 test("scenario route request keeps signed node IDs and explicit scenario identity", () => {
   assert.deepEqual(makeRouteRequest("dev-mini", "1", "-6", "scenario-id"), {
@@ -62,6 +62,37 @@ test("changing selection while scenario is pending ignores its response", async 
   assert.equal(await comparison, false);
   assert.deepEqual(sent, [{scenario_id: null}, {scenario_id: "saved-id"}]);
   assert.deepEqual(shown, ["baseline"]);
+});
+
+test("unreachable scenario B removes the route geometry left by successful scenario A", async () => {
+  const sources = {
+    baseline: {setData(data) { this.data = data; }},
+    scenario: {setData(data) { this.data = data; }},
+  };
+  const labels = {baseline: {textContent: ""}, scenario: {textContent: ""}};
+  const map = {getSource: target => sources[target]};
+  const document = {querySelector: selector => labels[selector.slice(1)]};
+  const clearRoutes = () => {
+    clearRouteDisplay("baseline", map, document);
+    clearRouteDisplay("scenario", map, document);
+  };
+  const line = {type: "LineString", coordinates: [[0, 0], [1, 1]]};
+  const show = target => ({body}) => {
+    sources[target].setData(body);
+    labels[target].textContent = "Маршрут готов";
+  };
+  const send = request => request.scenario_id === "B"
+    ? Promise.reject(new Error("unreachable"))
+    : Promise.resolve({body: line});
+
+  await runRouteComparison(send, {scenario_id: null}, {scenario_id: "A"},
+    () => true, show("baseline"), show("scenario"), clearRoutes);
+  assert.deepEqual(sources.scenario.data, line);
+
+  await assert.rejects(runRouteComparison(send, {scenario_id: null}, {scenario_id: "B"},
+    () => true, show("baseline"), show("scenario"), clearRoutes), /unreachable/);
+  assert.deepEqual(sources.scenario.data, {type: "FeatureCollection", features: []});
+  assert.equal(labels.scenario.textContent, "—");
 });
 
 test("clearing selection while edge resolution is pending prevents scenario creation", async () => {
