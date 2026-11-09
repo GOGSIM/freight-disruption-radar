@@ -342,7 +342,7 @@ public:
         );
     }
 
-    // Additive W11 boundary; the W7 methods and P3's scenario_path stay intact.
+    // W11 boundary shared by both scenario spellings; W7 signatures stay intact.
     [[nodiscard]] py::dict scenario_overlay_path(
         const py::object& source_value, const py::sequence& targets,
         const py::sequence& blocked_ids, const py::sequence& edge_ids,

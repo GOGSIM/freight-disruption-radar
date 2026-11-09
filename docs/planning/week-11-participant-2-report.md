@@ -1,7 +1,8 @@
 # Week 11 — участник №2: реализация и приёмка
 
 Дата: 9 ноября 2026. Issue: [#42](https://github.com/GOGSIM/freight-disruption-radar/issues/42).
-Ветка: `konash/week-11-participant-2-scenario-simulator`, от main `c7666b5`.
+Ветка: `konash/week-11-participant-2-scenario-simulator`; актуальный main
+`99bab44` включён обычным merge, включая принятую часть №1 (#40).
 Это отдельная W11 поставка. W12 код не добавлен: по принятому плану его ветка
 создаётся от свежего main после принятия совместной W11, без stacked PR.
 
@@ -17,9 +18,10 @@
 | Scenario isolation test | C++ parallel requests на одном const Graph и Python ThreadPool с released GIL, отдельные UI stores, baseline неизменен после исключений/сброса |
 
 Прежние signatures/payload/GraphSnapshot arrays сохранены. Добавлены C++
-scenario-aware overloads и `RouterGraph.scenario_overlay_path`, не заменяющий
-`scenario_path` из #41. Последний остаётся совместимым transport adapter;
-принятие нового native метода участником №3 требует review, не переписывания API.
+scenario-aware overloads и `RouterGraph.scenario_overlay_path`. HTTP-facing
+`scenario_path` — production alias того же native descriptor, назначаемый после
+регистрации методов. Поэтому реальный API #41 использует проверку/копирование
+аргументов и освобождение GIL нового handler без Python graph adapter.
 `compare_shortest_route` явно отклоняет scenario_id без scenario orchestration,
 чтобы не возвращать baseline под видом сценария.
 
@@ -44,13 +46,22 @@ only. Без ML risk metrics обозначены как base/fixture scores, н
 request; reload открывает тот же scenario и создаёт новый calculation/result.
 Смена pack/endpoints/risk context очищает старые результаты, selected edge и URL.
 
+## Исправления после review GOGSIM
+
+- Первый запуск без URL берёт checkbox ML из фактического `initial.risk_context`.
+  Регрессия исполняет настоящий bootstrap страницы и controller: baseline POST
+  сохраняет nested risk_context, ML-поля и manual-risk input доступны.
+- Из consumer integration tests удалён GraphAdapter. Они создают настоящий
+  `freight_router_py.RouterGraph` и вызывают API №3. Отдельный native test
+  проверяет общий descriptor обоих имён и strict boolean аргумент `aware`.
+
 ## Проверки перед push
 
 На своей feature-ветке:
 
 - CMake Release + CTest: **53/53 passed**, включая новую concurrency и pybind import.
-- Полный `python -m pytest -q`: **273 passed, 86 skipped, 44 subtests**.
-- Frontend `node --test tests/*.test.mjs`: **110 passed**, production build и
+- Полный `python -m pytest -q`: **274 passed, 86 skipped, 44 subtests**.
+- Frontend `node --test tests/*.test.mjs`: **115 passed**, production build и
   syntax checks обоих новых ES modules прошли.
 - Ruff для изменённых Python, workflow/Compose YAML parse и diff checks прошли.
 - Все 8 jobs bootstrap-ci сохранены. Новый native suite явно включён в cpp-pybind,
@@ -64,30 +75,30 @@ request; reload открывает тот же scenario и создаёт нов
 
 ## Main и PR других участников
 
-При финальной сверке открыты только:
+При финальной сверке чужой открытый PR один:
+#41 `c4f6c37ea92d6bd0593b463046235351586f5922`.
+#40 уже merged и проверен в составе main.
 
-- #40 `31f594dee70403ce7e549f2d48e7f96de2900b56`;
-- #41 `c444d7005dafe2c2a9a97df2aba80819e4bdfdb3`.
-
-main: `c7666b53769e888ad75cf4761b7be36d5ac88129`.
-Проверены merge-tree нашей реальной ветки с main, с каждым PR и общий результат
-main+наша W11+#40+#41: **без content conflicts**. Временный combined tree не
+main: `99bab44a8bef08af662a5aac91710561c5c47dbc`.
+Проверены merge-tree нашей реальной ветки с main и #41, а также общий результат
+main+наша W11+#41: **без content conflicts**. Временный combined tree не
 включён в историю нашей feature-ветки; чужие backend/migration/UI файлы не
 переносились в наш PR. Общий kernel расположен так, что blocked из #41 и наш
-ScenarioOverlay сочетаются; его старый native method не заменяется.
+ScenarioOverlay сочетаются. API-facing native имя направлено в общий новый handler.
 
 Минимальная Compose-интеграция согласована с #41: local-only ports/Origins,
 development scenario flags и configurable API/frontend ports; EU startup из
 main сохранён. Не копировались API, миграция или чужой report. Номера образов
 main не менялись. Закрытые/удалённые remote branches не затрагивались.
 
-В совместном runtime проверены CTest, полный Python/native и frontend suite;
-точные итоговые числа указаны в PR description. Два новых consumer integration
-tests вызывают настоящий API №3 и новый native метод через adapter. Хранилище
+В совместном runtime: **55/55 CTest**, **281 Python/native passed, 92 skipped,
+44 subtests**, **122 frontend passed**, production build. Два consumer integration
+tests вызывают настоящий API №3 и новый native handler на настоящем RouterGraph,
+без переименовывающего graph adapter. Хранилище
 в этих tests — явно тестовое in-memory double, модельные probabilities —
 детерминированный test service. Это **не PostgreSQL/ML scientific acceptance**.
 
-Браузером проверена production сборка combined tree: block 101 меняет shortest
+Ранее браузером проверена production сборка combined tree: block 101 меняет shortest
 с 3000 на 3600 м, baseline остаётся 3000; manual risk 1 для 103 меняет safest
 на обход; reset, reopen/reload и смена pack очищают/восстанавливают нужный context.
 Все обращения UI→Scenario API→C++ настоящие; browser QA использовала тот же
@@ -97,14 +108,15 @@ disposable storage double. Временные серверы после пров
 
 Все 6 пунктов №2 имеют реализацию и проверку поведения. Общий persisted DoD
 «user blocks edge → new route; other requests unaffected» окончательно закрывается
-после принятия совместимых #40/#41 и чистого PostGIS/Compose прогона.
+после принятия совместимого #41 и чистого PostGIS/Compose прогона.
 Reference SQL #40 и migration/API #41 ещё требуют совместного review №1/№3
 (ID/owner/FK/action semantics). Наш PR не выдаёт эти работы за выполненные №2.
 
-Поэтому PR до закрытия зависимостей — **draft**. Docker/PostgreSQL в локальной
+PR #43 открыт для review; зависимости перечислены выше. Docker/PostgreSQL в локальной
 среде недоступны: skipped tests не названы passed, YAML parse не заменяет
-`docker compose config`/image test. Exact-head GitHub CI проверяется после
-создания PR; его результат фиксируется отдельно в описании PR.
+`docker compose config`/image test. Exact-head GitHub CI проверяется после каждого
+push; результат и ссылка фиксируются отдельно в описании PR. Предыдущий head
+`c4e1266` прошёл все 8 jobs; этот результат не подменяет CI исправленного head.
 
 W12 требует принятой W11, final model/registry/calibration/Explanation API №3
 и Risk Factors integration №1. Их нет в этой поставке. Разрешение на реализацию
