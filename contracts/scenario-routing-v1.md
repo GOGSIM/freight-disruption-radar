@@ -31,8 +31,11 @@ the server resolves scenario > model > base before calling this method.
 validation rules of risk-overlay-v1. blocked_ids must be one-dimensional,
 unique, known signed-int64 integers. Inputs are copied before releasing the
 GIL for search; graph and request data are never mutated. Old methods retain
-their signatures. This method does not rename/remove #41's scenario_path;
-the API owner can adopt it after joint review. Native scenarios require no DB.
+their signatures. The HTTP-facing name `scenario_path` is a production alias of
+the exact same descriptor. It is assigned after method registration, so #41's
+`run_scenario_route` invokes this validated, GIL-releasing implementation without
+a Python graph adapter or an API rename. Both names have the same seven arguments
+and strict boolean `aware`. Native scenarios require no DB.
 
 The full UI consumes #41's proposed resolve/create/read/compare/result API.
 It never treats missing Scenario API as a successful baseline simulation.

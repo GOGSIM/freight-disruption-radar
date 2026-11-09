@@ -108,7 +108,7 @@ async function boot() {
     const context = initial.data_pack === "dev-mini" ? initial.risk_context : null;
     field("hazard").value = context?.hazard_id ?? ""; field("impact").value = context?.impact_version ?? "";
     field("model").value = context?.model_version ?? ""; field("lambda").value = String(context?.risk_lambda ?? 2);
-    field("use-risk").checked = !!restored.request?.risk_context;
+    field("use-risk").checked = !!initial.risk_context;
     field("risk").disabled = !field("use-risk").checked;
     controller = createScenarioWorkspace({apiUrl: config.apiUrl, onChange: render});
     const maplibre = await import("./maplibre-gl.mjs");

@@ -14,7 +14,7 @@ from backend.app import db, routing
 from backend.app.main import create_app
 from ml.inference.service import EdgeRiskPrediction, RiskPredictionBatch
 
-pytest.importorskip("freight_router_py")
+native_module = pytest.importorskip("freight_router_py")
 scenarios = pytest.importorskip(
     "backend.app.scenarios", reason="Requires participant 3 Scenario API (#41)"
 )
@@ -26,7 +26,7 @@ def scenario_client(monkeypatch):
     monkeypatch.setenv("SCENARIO_WRITE_ENABLED", "1")
     monkeypatch.setenv("ROUTING_GEOMETRY_SOURCE", "file")
     monkeypatch.setattr(db, "is_configured", lambda: True)
-    records, results, calls = {}, {}, []
+    records, results = {}, {}
 
     def create(payload):
         record = {**payload, "id": str(uuid4()), "created_at": datetime.now(UTC)}
@@ -53,15 +53,10 @@ def scenario_client(monkeypatch):
     monkeypatch.setattr(scenarios.scenario_store, "get_result", lambda s, r: results.get((s, r)))
     app = create_app()
     entry = app.state.router_registry.entry_for("dev-mini")
-    native = routing._build_router_graph(entry.snapshot)
-
-    class GraphAdapter:
-        def __getattr__(self, name):
-            return getattr(native, name)
-
-        def scenario_path(self, *args):
-            calls.append(args)
-            return native.scenario_overlay_path(*args)
+    entry.graph = routing._build_router_graph(entry.snapshot)
+    assert type(entry.graph) is native_module.RouterGraph
+    descriptors = vars(native_module.RouterGraph)
+    assert descriptors["scenario_path"] is descriptors["scenario_overlay_path"]
 
     class RiskService:
         def predict(self, **context):
@@ -79,10 +74,9 @@ def scenario_client(monkeypatch):
                 ],
             )
 
-    entry.graph = GraphAdapter()
     app.state.risk_service = RiskService()
     with TestClient(app) as client:
-        yield client, calls
+        yield client
 
 
 def publish(client, overrides):
@@ -111,7 +105,7 @@ def publish(client, overrides):
 
 
 def test_api_workspace_block_read_result_reset_and_shared_native_isolation(scenario_client):
-    client, calls = scenario_client
+    client = scenario_client
     request = {"data_pack": "dev-mini", "origin_node_id": "1", "destination_node_id": "6"}
     baseline = client.post("/api/v1/routes/compare", json=request)
     a = publish(client, [{"edge_id": "101", "blocked": True}])
@@ -125,11 +119,10 @@ def test_api_workspace_block_read_result_reset_and_shared_native_isolation(scena
     stored = client.get(f"/api/v1/scenarios/{a}/results/{first.headers['X-Scenario-Result-ID']}")
     assert stored.json()["response"] == first.json()
     assert client.get(f"/api/v1/scenarios/{a}").json()["id"] == a
-    assert calls, "The real new native scenario boundary must be called"
 
 
 def test_api_workspace_manual_risk_explicit_zero_and_unreachable(scenario_client):
-    client, _ = scenario_client
+    client = scenario_client
     request = {
         "data_pack": "dev-mini",
         "origin_node_id": "1",

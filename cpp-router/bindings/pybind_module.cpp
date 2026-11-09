@@ -578,4 +578,9 @@ PYBIND11_MODULE(freight_router_py, module) {
         "source"_a,
         "target"_a
     );
+
+    // Both public spellings share validation, owned inputs and GIL release.
+    // Assign last so an older scenario_path binding cannot shadow this handler.
+    const py::object router_graph_type = module.attr("RouterGraph");
+    router_graph_type.attr("scenario_path") = router_graph_type.attr("scenario_overlay_path");
 }

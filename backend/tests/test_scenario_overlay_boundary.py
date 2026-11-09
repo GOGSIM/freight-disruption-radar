@@ -50,6 +50,16 @@ def test_blocked_edge_accepts_both_known_signed_int64_endpoints(edge_id):
     assert path(g, [edge_id])["edges"] == [3, 4]
 
 
+def test_http_facing_scenario_path_is_the_production_boundary_without_an_adapter():
+    descriptors = vars(native.RouterGraph)
+    assert descriptors["scenario_path"] is descriptors["scenario_overlay_path"]
+    g = graph()
+    assert g.scenario_path(1, [4], [-1], [], [], 2, False) == path(g, [-1])
+    # A legacy bool-coercing implementation would accept this value instead.
+    with pytest.raises(ValueError, match="boolean"):
+        g.scenario_path(1, [4], [], [], [], 2, 1)
+
+
 @pytest.mark.parametrize(
     "blocked", [[-1, -1], [999], [True], ["-1"], [1.5], [2**63], np.array([[-1]]), np.array(-1)]
 )
