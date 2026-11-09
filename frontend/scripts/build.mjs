@@ -572,6 +572,17 @@ await writeFile(resolve(root, "dist/scenarios.js"), (await readFile(
 )).replace("../routing/route-planner.js", "./route-planner.js"));
 await writeFile(resolve(root, "dist/scenarios-config.json"), JSON.stringify({ request: routeRequest }, null, 2) + "\n");
 
+// W11 full routing UI; keep the draft/participant-1 preview as a separate view.
+await copyFile(resolve(root, "src/features/scenarios/workspace.html"), resolve(root, "dist/scenario-workspace.html"));
+for (const script of ["scenario-workspace.js", "scenario-workspace-page.js"]) {
+  await writeFile(resolve(root, "dist", script), (await readFile(
+    resolve(root, "src/features/scenarios", script), "utf8"
+  )).replaceAll("../routing/route-planner.js", "./route-planner.js")
+    .replaceAll("../map/road-map.js", "./road-map.js")
+    .replaceAll("../map/map-route-config.js", "./map-route-config.js"));
+}
+await writeFile(resolve(root, "dist/scenario-workspace-config.json"), JSON.stringify({apiUrl, request: routeRequest}));
+
 for (const [source, target] of [
   ["src/features/freight/analytics.html", "analytics.html"],
   ["src/features/freight/analytics.js", "analytics.js"],

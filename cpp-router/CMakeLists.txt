@@ -8,6 +8,7 @@ add_library(freight_router_core STATIC
     src/dijkstra.cpp
     src/graph.cpp
     src/graph_loader.cpp
+    src/scenario_overlay.cpp
     src/risk_field.cpp
 )
 add_library(freight_router::core ALIAS freight_router_core)
@@ -34,6 +35,7 @@ endfunction()
 enable_router_warnings(freight_router_core)
 
 if(BUILD_TESTING)
+    find_package(Threads REQUIRED)
     find_package(Catch2 3.7.1 CONFIG QUIET)
 
     if(NOT Catch2_FOUND)
@@ -59,6 +61,7 @@ if(BUILD_TESTING)
         tests/road_graph_test.cpp
         tests/smoke_test.cpp
         tests/stability_test.cpp
+        tests/scenario_overlay_test.cpp
         tests/source_agnostic_test.cpp
         tests/target_set_test.cpp
     )
@@ -67,6 +70,7 @@ if(BUILD_TESTING)
         PRIVATE
             freight_router::core
             Catch2::Catch2WithMain
+            Threads::Threads
     )
     enable_router_warnings(freight_router_tests)
 

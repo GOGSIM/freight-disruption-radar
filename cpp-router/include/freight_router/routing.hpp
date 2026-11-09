@@ -7,6 +7,7 @@
 
 #include "freight_router/graph.hpp"
 #include "freight_router/risk_field.hpp"
+#include "freight_router/scenario_overlay.hpp"
 
 namespace freight_router {
 
@@ -30,6 +31,20 @@ struct RouteResult {
         return status == RouteStatus::ok;
     }
 };
+
+// Scenario-aware overloads share the original kernel and never copy/edit Graph.
+[[nodiscard]] RouteResult dijkstra_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario
+);
+[[nodiscard]] RouteResult astar_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario
+);
+[[nodiscard]] RouteResult risk_aware_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario, double risk_lambda
+);
 
 // One search to the cheapest reachable member of a physical endpoint's state set.
 [[nodiscard]] RouteResult dijkstra_shortest_path_to_any(

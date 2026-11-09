@@ -47,8 +47,10 @@ RouteResult shortest_path(
     std::span<const NodeId> targets,
     const RiskField& risk_field,
     SearchAlgorithm algorithm,
-    double risk_lambda = 0.0
+    double risk_lambda = 0.0,
+    const ScenarioOverlay* scenario = nullptr
 ) {
+    if (scenario != nullptr) scenario->validate_for(graph);
     if (!graph.contains_node(source)) {
         return {RouteStatus::invalid_source, {}, {}, std::nullopt, std::nullopt, std::nullopt, 0};
     }
@@ -101,7 +103,11 @@ RouteResult shortest_path(
         }
 
         for (const Edge& edge : graph.outgoing_edges(node)) {
-            const float active_risk = risk_field.risk_for(edge);
+            const float active_risk = scenario == nullptr
+                ? risk_field.risk_for(edge) : scenario->risk_for(edge, risk_field);
+            if (scenario != nullptr && scenario->is_blocked(edge.id)) {
+                continue;
+            }
             const double multiplier = algorithm == SearchAlgorithm::risk_aware
                 ? 1.0 + risk_lambda * static_cast<double>(active_risk)
                 : 1.0;
@@ -187,6 +193,32 @@ RouteResult shortest_path(
 
 RouteResult dijkstra_shortest_path(const Graph& graph, NodeId source, NodeId target) {
     return dijkstra_shortest_path(graph, source, target, RiskField{});
+}
+
+RouteResult dijkstra_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario
+) {
+    return shortest_path(graph, source, targets, risk_field, SearchAlgorithm::dijkstra, 0.0, &scenario);
+}
+
+RouteResult astar_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario
+) {
+    return shortest_path(graph, source, targets, risk_field, SearchAlgorithm::astar, 0.0, &scenario);
+}
+
+RouteResult risk_aware_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario, double risk_lambda
+) {
+    if (!std::isfinite(risk_lambda) || risk_lambda < 0.0) {
+        throw std::invalid_argument("risk lambda must be finite and non-negative");
+    }
+    return shortest_path(
+        graph, source, targets, risk_field, SearchAlgorithm::risk_aware, risk_lambda, &scenario
+    );
 }
 
 RouteResult dijkstra_shortest_path(

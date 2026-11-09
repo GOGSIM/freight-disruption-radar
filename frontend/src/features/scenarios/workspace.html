@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scenario Simulator · Freight Disruption Radar</title>
+  <link rel="stylesheet" href="./maplibre-gl.css">
+  <style>
+    :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#111e28;color:#ecf4f7;font:16px/1.5 system-ui,sans-serif}
+    main{max-width:1280px;margin:auto;padding:20px}a{color:#8be1cd}h1{margin-bottom:8px}section{padding:16px;border:1px solid #426170;border-radius:8px;margin:16px 0}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;margin:10px 0}input,select,button{font:inherit;padding:9px;border:1px solid #688797;border-radius:4px;background:#203747;color:inherit;max-width:100%}
+    input:not([type=checkbox]),select{width:100%}button{cursor:pointer;margin:5px 6px 5px 0}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #f4c477}
+    #workspace-map{height:440px}#workspace-status{min-height:3em}#workspace-status[data-state=error]{color:#ffb7aa}.notice{color:#ecca90}.muted{color:#adc2cd}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid #426170}pre{white-space:pre-wrap;overflow-wrap:anywhere}.scroll{overflow:auto}fieldset{border:1px solid #426170}
+    @media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:12px}#workspace-map{height:320px}}
+  </style>
+</head>
+<body><main>
+  <nav><a href="./index.html">Dashboard</a> · <a href="./map.html">Route map</a> · <a href="./scenarios.html">Draft / overlay preview</a></nav>
+  <h1>Scenario Simulator</h1>
+  <p>Compare an immutable baseline with a saved scenario. Changes never edit the shared road graph.</p>
+  <p class="notice">Local demo: Scenario API and PostgreSQL must be enabled. EU supports shortest routes and exact directed-transition blocks only; an individual EU transition is not a physical-road closure. No EU ML risk is claimed.</p>
+  <section><h2>1. Load a baseline</h2><form id="workspace-baseline" novalidate>
+    <label>Data pack<select id="workspace-pack"><option value="dev-mini">dev-mini · synthetic</option><option value="osm-houston-downtown">OSM Houston</option><option value="eu-nl-de-be-2024">EU NL–DE road POC</option></select></label>
+    <div class="grid"><label>Origin: signed node ID or lat, lon<input id="workspace-origin" required></label><label>Destination: signed node ID or lat, lon<input id="workspace-destination" required></label></div>
+    <label><input type="checkbox" id="workspace-use-risk"> Use verified dev-mini ML risk context</label>
+    <fieldset id="workspace-risk"><legend>Server-side ML context (no client feature vectors)</legend><div class="grid">
+      <label>Hazard ID<input id="workspace-hazard"></label><label>Impact version<input id="workspace-impact"></label>
+      <label>Requested model version (optional)<input id="workspace-model"></label><label>Risk lambda<input id="workspace-lambda" type="number" min="0" step="any" value="2"></label>
+    </div></fieldset>
+    <button type="submit">Load / retry baseline</button>
+  </form></section>
+  <section><h2>2. Edit directed edges</h2>
+    <p class="muted">Gray: roads. Cyan: baseline shortest. Blue: baseline safest. Orange: scenario shortest. Purple: scenario safest. Red dashed: blocked. Amber: manual risk override. Reverse directions are independent; use the exact ID selector for overlapping geometry.</p>
+    <div id="workspace-map" aria-label="Scenario route map"></div>
+    <label>Directed transition ID (click a road or enter an ID)<input id="workspace-edge" list="workspace-edge-list" disabled><datalist id="workspace-edge-list"></datalist></label>
+    <label><input type="checkbox" id="workspace-blocked" disabled> Block this direction</label>
+    <label>Manual risk 0–1; empty inherits model/base risk<input id="workspace-risk-override" type="number" min="0" max="1" step="any" disabled></label>
+    <button id="workspace-edit" disabled>Apply edge edit</button><button id="workspace-reset" disabled>Reset to baseline</button>
+    <pre id="workspace-overrides">No overrides.</pre>
+  </section>
+  <section><h2>3. Save / compare immutable scenario</h2>
+    <label>Scenario name<input id="workspace-name" maxlength="80" value="Road closure"></label>
+    <button id="workspace-apply" disabled>Save copy and calculate</button>
+    <p class="muted">Editing a published scenario creates a new ID. Reset never deletes a saved scenario.</p>
+    <label>Saved scenario UUID<input id="workspace-saved-id" autocomplete="off"></label><button id="workspace-open" disabled>Load saved scenario</button>
+    <p id="workspace-identity">No saved scenario selected.</p>
+    <div class="scroll"><table><thead><tr><th>Route</th><th>Distance (m)</th><th>Weighted risk</th><th>Max edge risk</th></tr></thead><tbody id="workspace-results"></tbody></table></div>
+    <p id="workspace-result-id" class="muted"></p>
+  </section>
+  <p id="workspace-status" role="status" aria-live="polite" data-state="loading">Loading configuration…</p>
+</main><script type="module" src="./scenario-workspace-page.js"></script></body>
+</html>
