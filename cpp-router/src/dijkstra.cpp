@@ -103,13 +103,14 @@ RouteResult shortest_path(
         }
 
         for (const Edge& edge : graph.outgoing_edges(node)) {
-            const float active_risk = scenario == nullptr
-                ? risk_field.risk_for(edge) : scenario->risk_for(edge, risk_field);
+            const float active_risk = risk_field.risk_for(edge);
             if (scenario != nullptr && scenario->is_blocked(edge.id)) {
                 continue;
             }
+            const float effective_risk = scenario == nullptr
+                ? active_risk : scenario->risk_for(edge, risk_field);
             const double multiplier = algorithm == SearchAlgorithm::risk_aware
-                ? 1.0 + risk_lambda * static_cast<double>(active_risk)
+                ? 1.0 + risk_lambda * static_cast<double>(effective_risk)
                 : 1.0;
             const double edge_cost = edge.distance_m * multiplier;
             const double candidate = objective_cost + edge_cost;
@@ -125,7 +126,7 @@ RouteResult shortest_path(
             previous_nodes[edge.to] = node;
             previous_edges[edge.to] = edge.id;
             previous_edge_distances[edge.to] = edge.distance_m;
-            previous_edge_risks[edge.to] = active_risk;
+            previous_edge_risks[edge.to] = effective_risk;
             queue.emplace(candidate + heuristic(edge.to), candidate, edge.to);
         }
     }
