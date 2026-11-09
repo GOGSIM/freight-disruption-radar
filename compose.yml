@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-freight}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18+ image uses /var/lib/postgresql as the volume path.
       - postgres_data:/var/lib/postgresql
@@ -17,7 +17,7 @@ services:
       retries: 12
 
   bootstrap:
-    image: freight-radar-api:week8
+    image: freight-radar-api:week11
     build:
       context: .
       dockerfile: Dockerfile.api
@@ -37,21 +37,24 @@ services:
     restart: "no"
 
   api:
-    image: freight-radar-api:week8
+    image: freight-radar-api:week11
     build:
       context: .
       dockerfile: Dockerfile.api
     environment:
+      APP_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-freight}:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
       RISK_FEATURE_SOURCE: postgres
       RISK_ARTIFACT_DIR: /app/model-artifacts/synthetic-dev-mini
       ROUTING_GEOMETRY_SOURCE: file
       ROUTING_EU_GRAPH_MANIFEST: /tmp/eu-routing-v2/manifest.yaml
+      SCENARIO_WRITE_ENABLED: "1"
+      SCENARIO_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-8080},http://127.0.0.1:${FRONTEND_PORT:-8080}
     depends_on:
       bootstrap:
         condition: service_completed_successfully
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     command:
       - sh
       - -ec
@@ -71,14 +74,14 @@ services:
       context: .
       dockerfile: Dockerfile.frontend
       args:
-        VITE_API_URL: http://localhost:8000/api/v1
+        VITE_API_URL: http://localhost:${API_PORT:-8000}/api/v1
         VITE_API_MODE: api
         VITE_MAP_MODE: api
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "8080:80"
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
 
 volumes:
   postgres_data:

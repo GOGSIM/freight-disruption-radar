@@ -12,6 +12,7 @@ from backend.app.schemas import ApiErrorEnvelope, HealthLiveResponse
 logger = logging.getLogger(__name__)
 REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,128}")
 ERROR_RESPONSES = {
+    403: {"model": ApiErrorEnvelope, "description": "Browser origin not allowed"},
     404: {"model": ApiErrorEnvelope, "description": "Resource not found"},
     409: {"model": ApiErrorEnvelope, "description": "Version or context conflict"},
     422: {"model": ApiErrorEnvelope, "description": "Invalid request"},
@@ -78,6 +79,7 @@ def create_app():
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
+        expose_headers=["X-Scenario-Result-ID"],
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -91,6 +93,7 @@ def create_app():
         code: str,
         message: str,
         details: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> JSONResponse:
         request_id = getattr(request.state, "request_id", uuid.uuid4().hex)
         payload = ApiErrorEnvelope.model_validate(
@@ -106,7 +109,7 @@ def create_app():
         return JSONResponse(
             status_code=status_code,
             content=payload.model_dump(mode="json"),
-            headers={"X-Request-ID": request_id},
+            headers={"X-Request-ID": request_id, **(headers or {})},
         )
 
     @app.exception_handler(RequestValidationError)
@@ -126,6 +129,7 @@ def create_app():
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         code = {
+            403: "forbidden",
             404: "not_found",
             409: "context_conflict",
             422: "invalid_request",
@@ -148,6 +152,7 @@ def create_app():
             code=code,
             message=message,
             details=details,
+            headers=dict(exc.headers or {}),
         )
 
     @app.exception_handler(db.DatabaseUnavailable)
@@ -223,9 +228,11 @@ def create_app():
 
     from backend.app.international import router as international_router
     from backend.app.mvp import router as mvp_router
+    from backend.app.scenarios import router as scenarios_router
 
     app.include_router(international_router)
     app.include_router(mvp_router)
+    app.include_router(scenarios_router)
     app.include_router(v1_router)
 
     return app

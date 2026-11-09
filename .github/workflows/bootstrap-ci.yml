@@ -121,7 +121,7 @@ jobs:
       - name: Run FastAPI to pybind to C++ end-to-end test
         env:
           PYTHONPATH: build/cpp-router-pybind
-        run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py backend/tests/test_week10_eu_routing.py etl/tests/test_eu_road_graph.py etl/tests/test_eu_turn_endpoints.py etl/tests/test_eu_ambiguous_turns.py -q
+        run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py backend/tests/test_week10_eu_routing.py backend/tests/test_scenarios_native.py etl/tests/test_eu_road_graph.py etl/tests/test_eu_turn_endpoints.py etl/tests/test_eu_ambiguous_turns.py -q
 
   docker-api-native:
     runs-on: ubuntu-latest
@@ -243,7 +243,7 @@ jobs:
       - name: Verify EU graph idempotency and ordered PostGIS geometry
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
-        run: python -m pytest backend/tests/test_week10_eu_db.py -q
+        run: python -m pytest backend/tests/test_week10_eu_db.py backend/tests/test_scenarios_db.py -q
       - name: Load real OSM road snapshot
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
@@ -338,6 +338,8 @@ jobs:
           python scripts/verify_compose_mvp.py
           docker compose -p freight-week8-ci exec -T -e WEEK8_DISPOSABLE_TEST_DB=1 api \
             python -m pytest backend/tests/test_week8_db_native_e2e.py -q
+          docker compose -p freight-week8-ci exec -T api \
+            python -m pytest backend/tests/test_scenarios_e2e.py -q
       - name: Repeat bootstrap and API restart on the same volume
         run: |
           docker compose -p freight-week8-ci run --rm bootstrap
