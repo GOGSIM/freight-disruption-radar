@@ -24,6 +24,7 @@
 - ETL — 71 passed, 4 skipped; ML — 39 passed, 4 subtests; frontend `npm test` — 101/101; typecheck и build — успешно.
 - Локальный Compose на портах 5435/8001/8081: `scripts/verify_compose_mvp.py` успешно. Страница Scenario Simulator загрузилась в браузере; исправлен MIME тип MapLibre `.mjs`.
 - Ручные HTTP проверки: Houston baseline → block → alternate → baseline; EU baseline → block → unreachable → baseline; EU risk → 503.
+- Полный `pytest backend/tests -q` в Compose запущен, но остановлен после длительного ожидания без прогресса; итог полного набора не заявляется. Сквозной UI клик → сохранение → сравнение ещё требуется проверить совместно при интеграции.
 
 ## Интеграция
 
