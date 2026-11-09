@@ -68,8 +68,11 @@ function render(state) {
   field("identity").textContent = state.scenario ? `Scenario ${state.scenario.id} · ${state.scenario.graph_version} · network ${state.scenario.network_release_id}` : "No saved scenario selected. Edits are local until saved.";
   field("result-id").textContent = state.resultId ? `Saved result: ${state.resultId}` : "";
   field("status").dataset.state = state.error ? "error" : state.phase;
+  const completeMessage = state.diagnostics
+    ? `Scenario calculated. Baseline and scenario share the same ${state.diagnostics.context.batch_fingerprint ? "prediction batch" : "graph snapshot"}.`
+    : "Scenario calculated. Baseline is unchanged.";
   field("status").textContent = state.unreachable ? `${state.error} Saved result is unreachable; no scenario geometry is shown.`
-    : state.error ?? (busy ? `${state.phase}…` : state.comparison ? "Scenario calculated. Baseline is unchanged."
+    : state.error ?? (busy ? `${state.phase}…` : state.comparison ? completeMessage
       : ready ? `${state.roads.graph_version} · baseline loaded. Edit or load a scenario.` : "Load a baseline.");
   field("results").replaceChildren();
   for (const [name, comparison] of [["Baseline", state.baseline], ["Scenario", state.comparison]]) {
