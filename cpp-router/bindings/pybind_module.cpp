@@ -482,6 +482,26 @@ py::dict astar_path_from_snapshot(
 
 PYBIND11_MODULE(freight_router_py, module) {
     module.doc() = "Python bindings for Dijkstra, A*, and risk-aware freight routing";
+    // Additive benchmark provenance; independent of routing/scenario methods.
+    module.attr("build_metadata") = py::dict(
+        "configuration"_a = FREIGHT_ROUTER_BUILD_CONFIG,
+        "ndebug"_a =
+#ifdef NDEBUG
+        true,
+#else
+        false,
+#endif
+        "compiler"_a =
+#if defined(__clang__)
+        "clang-" __clang_version__
+#elif defined(__GNUC__)
+        "gcc-" __VERSION__
+#elif defined(_MSC_VER)
+        std::string{"msvc-"} + std::to_string(_MSC_VER)
+#else
+        "unknown"
+#endif
+    );
     py::register_exception<freight_router::GraphLoadError>(module, "GraphLoadError");
     py::enum_<freight_router::GraphLoadErrorCode>(module, "GraphLoadErrorCode")
         .value("invalid_metadata", freight_router::GraphLoadErrorCode::invalid_metadata)

@@ -1,0 +1,10 @@
+{
+  "data_pack": "dev-mini",
+  "graph_version": "dev-mini-v1",
+  "network_release_id": 1,
+  "cases": [
+    {"name": "forward", "source": "1", "targets": ["6"], "expected_status": "ok", "expected_distance_m": 3000},
+    {"name": "reverse", "source": "6", "targets": ["1"], "expected_status": "ok", "expected_distance_m": 3000},
+    {"name": "zero", "source": "1", "targets": ["1", "6"], "expected_status": "ok", "expected_distance_m": 0}
+  ]
+}

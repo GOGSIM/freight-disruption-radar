@@ -130,6 +130,13 @@ jobs:
           PYTHONPATH: build/cpp-router-pybind
         run: python -m pytest backend/tests/test_native_routing_e2e.py backend/tests/test_week9_router_boundary.py backend/tests/test_week10_eu_routing.py backend/tests/test_scenarios_native.py etl/tests/test_eu_road_graph.py etl/tests/test_eu_turn_endpoints.py etl/tests/test_eu_ambiguous_turns.py -q
 
+      - name: Verify W13 benchmark methodology and isolated native smoke
+        env:
+          PYTHONPATH: build/cpp-router-pybind
+        run: |
+          python -c "import freight_router_py; assert hasattr(freight_router_py, 'build_metadata')"
+          python -m pytest backend/tests/test_week13_benchmark.py -q
+
   docker-api-native:
     runs-on: ubuntu-latest
     steps:
