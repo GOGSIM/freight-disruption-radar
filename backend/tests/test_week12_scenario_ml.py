@@ -23,7 +23,7 @@ REQUEST = {
 PATH = "/api/v1/routes/compare-diagnostics"
 
 
-def test_real_api_one_batch_manual_zero_block_persistence_and_baseline(
+def test_real_api_one_batch_manual_provenance_persistence_and_baseline(
     scenario_client, monkeypatch
 ):
     client = scenario_client
@@ -75,6 +75,22 @@ def test_unreachable_keeps_independent_baseline_and_zero_trace(scenario_client):
     zero = client.post(PATH, json={**REQUEST, "destination_node_id": "1"}).json()
     assert zero["baseline"]["segments"] == {"shortest": [], "safest": []}
     assert zero["baseline"]["comparison"]["shortest"]["geometry"] is None
+
+
+def test_api_explicit_zero_override_and_lambda_are_preserved(scenario_client):
+    sid = publish(scenario_client, [{"edge_id": "103", "risk_override": 0}])
+    request = copy.deepcopy(REQUEST)
+    request["risk_context"]["risk_lambda"] = 0
+    response = scenario_client.post(PATH, json={**request, "scenario_id": sid})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["context"]["risk_lambda"] == 0
+    assert (
+        result["scenario"]["comparison"]["shortest"] == result["scenario"]["comparison"]["safest"]
+    )
+    segment = result["scenario"]["segments"]["safest"][1]
+    assert segment["manual_risk"] == segment["effective_risk"] == 0
+    assert segment["model_risk"] == pytest.approx(0.1) and segment["source"] == "scenario"
 
 
 @pytest.mark.parametrize(
