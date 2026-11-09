@@ -14,6 +14,7 @@
 
 #include "freight_router/graph_loader.hpp"
 #include "freight_router/routing.hpp"
+#include "freight_router/risk_diagnostics.hpp"
 
 namespace py = pybind11;
 using namespace pybind11::literals;
@@ -175,12 +176,11 @@ private:
     py::object numpy_timedelta_;
 };
 
-freight_router::RiskField risk_field_from_arrays(
+std::unordered_map<freight_router::EdgeId, float> risk_map_from_arrays(
     const freight_router::Graph& graph,
     const NumericInput& input,
     const py::sequence& edge_ids,
-    const py::sequence& probabilities,
-    const py::sequence* blocked_ids = nullptr
+    const py::sequence& probabilities
 ) {
     const auto require_one_dimension = [](const py::sequence& values, const char* name) {
         if (py::isinstance<py::array>(values)
@@ -213,9 +213,21 @@ freight_router::RiskField risk_field_from_arrays(
             throw py::value_error("risk overlay contains a duplicate edge ID");
         }
     }
+    return overrides;
+}
+
+freight_router::RiskField risk_field_from_arrays(
+    const freight_router::Graph& graph, const NumericInput& input,
+    const py::sequence& edge_ids, const py::sequence& probabilities,
+    const py::sequence* blocked_ids = nullptr
+) {
+    auto overrides = risk_map_from_arrays(graph, input, edge_ids, probabilities);
     std::unordered_set<freight_router::EdgeId> blocked;
     if (blocked_ids != nullptr) {
-        require_one_dimension(*blocked_ids, "blocked edge IDs");
+        if (py::isinstance<py::array>(*blocked_ids)
+            && py::reinterpret_borrow<py::array>(*blocked_ids).ndim() != 1) {
+            throw py::value_error("blocked edge IDs must be one-dimensional");
+        }
         for (const auto value : *blocked_ids) {
             const auto edge_id = input.exact_int64(value, "blocked edge ID");
             if (!graph.contains_edge(edge_id)) {
@@ -239,6 +251,20 @@ std::vector<freight_router::NodeId> target_ids(const NumericInput& input, const 
         result.push_back(input.exact_int64(value, "target node ID"));
     }
     return result;
+}
+
+py::dict diagnostics_to_dict(const freight_router::RouteDiagnostics& result) {
+    py::list segments;
+    for (const auto& s : result.segments) {
+        segments.append(py::dict("ordinal"_a=s.ordinal, "edge_id"_a=s.edge_id,
+            "from_node_id"_a=s.from, "to_node_id"_a=s.to, "distance_m"_a=s.distance_m,
+            "base_risk"_a=s.base_risk, "model_risk"_a=py::cast(s.model_risk),
+            "manual_risk"_a=py::cast(s.manual_risk), "effective_risk"_a=s.effective_risk,
+            "source"_a=s.manual_risk.has_value() ? "scenario" : s.model_risk.has_value() ? "model" : "base",
+            "objective_cost"_a=s.objective_cost));
+    }
+    return py::dict("route"_a=route_to_dict(result.route), "segments"_a=segments,
+        "objective_cost"_a=py::cast(result.objective_cost));
 }
 
 class RouterGraph {
@@ -412,6 +438,39 @@ public:
         return route_to_dict(route);
     }
 
+    [[nodiscard]] py::dict compare_diagnostics(
+        const py::object& source_value, const py::sequence& targets,
+        const py::sequence& model_ids, const py::sequence& model_risks,
+        const py::sequence& manual_ids, const py::sequence& manual_risks,
+        const py::sequence& blocked_ids, const py::object& lambda_value
+    ) const {
+        const NumericInput input;
+        const auto source = input.exact_int64(source_value, "source node ID");
+        const auto ids = target_ids(input, targets);
+        const auto model = risk_map_from_arrays(graph_, input, model_ids, model_risks);
+        const auto manual = risk_map_from_arrays(graph_, input, manual_ids, manual_risks);
+        const double lambda = input.nonnegative_real_scalar(lambda_value, "risk lambda");
+        if (py::isinstance<py::array>(blocked_ids)
+            && py::reinterpret_borrow<py::array>(blocked_ids).ndim() != 1) {
+            throw py::value_error("blocked edge IDs must be one-dimensional");
+        }
+        std::unordered_set<freight_router::EdgeId> blocked;
+        for (const auto value : blocked_ids) {
+            const auto id = input.exact_int64(value, "blocked edge ID");
+            if (!blocked.emplace(id).second) throw py::value_error("duplicate blocked edge ID");
+        }
+        freight_router::DiagnosticComparison result;
+        {
+            py::gil_scoped_release release;
+            result = freight_router::compare_diagnostics(graph_, source, ids, model, manual, blocked, lambda);
+        }
+        return py::dict(
+            "baseline"_a=py::dict("shortest"_a=diagnostics_to_dict(result.baseline_shortest),
+                "safest"_a=diagnostics_to_dict(result.baseline_safest)),
+            "scenario"_a=py::dict("shortest"_a=diagnostics_to_dict(result.scenario_shortest),
+                "safest"_a=diagnostics_to_dict(result.scenario_safest)));
+    }
+
 private:
     freight_router::Graph graph_;
 };
@@ -536,6 +595,9 @@ PYBIND11_MODULE(freight_router_py, module) {
             return graph.metadata().network_release_id;
         })
         .def("shortest_path", &RouterGraph::shortest_path, "source"_a, "target"_a)
+        .def("compare_diagnostics", &RouterGraph::compare_diagnostics,
+            "source"_a, "targets"_a, "model_ids"_a, "model_risks"_a,
+            "manual_ids"_a, "manual_risks"_a, "blocked_ids"_a, "risk_lambda"_a)
         .def("scenario_overlay_path", &RouterGraph::scenario_overlay_path,
             "source"_a, "targets"_a, "blocked_ids"_a, "risk_edge_ids"_a,
             "probabilities"_a, "risk_lambda"_a, "aware"_a)

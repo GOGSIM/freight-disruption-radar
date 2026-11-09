@@ -1,4 +1,5 @@
 #include "freight_router/routing.hpp"
+#include "freight_router/edge_cost.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -112,10 +113,8 @@ RouteResult shortest_path(
             }
             const float effective_risk = scenario == nullptr
                 ? active_risk : scenario->risk_for(edge, risk_field);
-            const double multiplier = algorithm == SearchAlgorithm::risk_aware
-                ? 1.0 + risk_lambda * static_cast<double>(effective_risk)
-                : 1.0;
-            const double edge_cost = edge.distance_m * multiplier;
+            const double edge_cost = edge_objective_cost(edge.distance_m, effective_risk,
+                algorithm == SearchAlgorithm::risk_aware ? risk_lambda : 0.0);
             const double candidate = objective_cost + edge_cost;
             if (!std::isfinite(edge_cost) || !std::isfinite(candidate)) {
                 throw std::invalid_argument("route objective cost must remain finite");
