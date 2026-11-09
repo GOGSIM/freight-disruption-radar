@@ -2,7 +2,7 @@
 
 Дата: 9 ноября 2026. Issue: [#42](https://github.com/GOGSIM/freight-disruption-radar/issues/42).
 Ветка: `konash/week-11-participant-2-scenario-simulator`; актуальный main
-`99bab44` включён обычным merge, включая принятую часть №1 (#40).
+`d8b8be8` включён обычным merge, включая принятые части №1 (#40) и №3 (#41).
 Это отдельная W11 поставка. W12 код не добавлен: по принятому плану его ветка
 создаётся от свежего main после принятия совместной W11, без stacked PR.
 
@@ -32,7 +32,8 @@ Production entrypoint: `/scenario-workspace.html`; ссылка есть в пр
 переписываются; общий backend и SQL принадлежат №3/№1. Пользовательский routing
 workspace №2 использует прежние road/route validators и MapLibre assets.
 
-Без #41 API создание сценария явно unavailable, без фиктивного результата.
+Scenario API #41 вошёл в main и включён в нашу ветку. При недоступном API
+создание сценария явно unavailable, без фиктивного результата.
 Для manual risk нужен проверенный dev-mini risk_context; EU — shortest/block
 only. Без ML risk metrics обозначены как base/fixture scores, не predictions.
 Выбор ребра означает **точный directed router transition**, не физическое
@@ -54,14 +55,16 @@ request; reload открывает тот же scenario и создаёт нов
 - Из consumer integration tests удалён GraphAdapter. Они создают настоящий
   `freight_router_py.RouterGraph` и вызывают API №3. Отдельный native test
   проверяет общий descriptor обоих имён и strict boolean аргумент `aware`.
+- После принятия #41 импорт Scenario API в consumer test обязательный:
+  отсутствие production-модуля больше не может скрываться за skip.
 
 ## Проверки перед push
 
 На своей feature-ветке:
 
-- CMake Release + CTest: **53/53 passed**, включая новую concurrency и pybind import.
-- Полный `python -m pytest -q`: **274 passed, 86 skipped, 44 subtests**.
-- Frontend `node --test tests/*.test.mjs`: **115 passed**, production build и
+- CMake Release + CTest: **55/55 passed**, включая новую concurrency и pybind import.
+- Полный `python -m pytest -q`: **281 passed, 92 skipped, 44 subtests**.
+- Frontend `node --test tests/*.test.mjs`: **122 passed**, production build и
   syntax checks обоих новых ES modules прошли.
 - Ruff для изменённых Python, workflow/Compose YAML parse и diff checks прошли.
 - Все 8 jobs bootstrap-ci сохранены. Новый native suite явно включён в cpp-pybind,
@@ -75,15 +78,16 @@ request; reload открывает тот же scenario и создаёт нов
 
 ## Main и PR других участников
 
-При финальной сверке чужой открытый PR один:
-#41 `c4f6c37ea92d6bd0593b463046235351586f5922`.
-#40 уже merged и проверен в составе main.
+На момент review открытым чужим PR был #41
+`c4f6c37ea92d6bd0593b463046235351586f5922`. Оба опубликованных inline замечания
+автор исправил; повторные воспроизведения и тесты подтвердили исправления.
+После этого #41 принят в main; #40 уже был merged. Чужих открытых PR не осталось.
 
-main: `99bab44a8bef08af662a5aac91710561c5c47dbc`.
-Проверены merge-tree нашей реальной ветки с main и #41, а также общий результат
-main+наша W11+#41: **без content conflicts**. Временный combined tree не
-включён в историю нашей feature-ветки; чужие backend/migration/UI файлы не
-переносились в наш PR. Общий kernel расположен так, что blocked из #41 и наш
+main: `d8b8be866b657e9dfd51456d86bfbfbef1ee76ce`.
+Merge-tree нашей ветки с прежним main и #41 был чистым. Фактический merge нового
+main с принятыми #40/#41 тоже прошёл **без content conflicts**. До принятия #41
+совместимость проверялась во временном combined tree; чужая реализация не
+копировалась в наш PR независимо от main. Общий kernel расположен так, что blocked из #41 и наш
 ScenarioOverlay сочетаются. API-facing native имя направлено в общий новый handler.
 
 Минимальная Compose-интеграция согласована с #41: local-only ports/Origins,
@@ -91,7 +95,7 @@ development scenario flags и configurable API/frontend ports; EU startup из
 main сохранён. Не копировались API, миграция или чужой report. Номера образов
 main не менялись. Закрытые/удалённые remote branches не затрагивались.
 
-В совместном runtime: **55/55 CTest**, **281 Python/native passed, 92 skipped,
+В runtime после включения нового main: **55/55 CTest**, **281 Python/native passed, 92 skipped,
 44 subtests**, **122 frontend passed**, production build. Два consumer integration
 tests вызывают настоящий API №3 и новый native handler на настоящем RouterGraph,
 без переименовывающего graph adapter. Хранилище
@@ -108,7 +112,7 @@ disposable storage double. Временные серверы после пров
 
 Все 6 пунктов №2 имеют реализацию и проверку поведения. Общий persisted DoD
 «user blocks edge → new route; other requests unaffected» окончательно закрывается
-после принятия совместимого #41 и чистого PostGIS/Compose прогона.
+после чистого совместного PostGIS/Compose прогона; #40/#41 уже приняты.
 Reference SQL #40 и migration/API #41 ещё требуют совместного review №1/№3
 (ID/owner/FK/action semantics). Наш PR не выдаёт эти работы за выполненные №2.
 
@@ -116,7 +120,7 @@ PR #43 открыт для review; зависимости перечислены
 среде недоступны: skipped tests не названы passed, YAML parse не заменяет
 `docker compose config`/image test. Exact-head GitHub CI проверяется после каждого
 push; результат и ссылка фиксируются отдельно в описании PR. Предыдущий head
-`c4e1266` прошёл все 8 jobs; этот результат не подменяет CI исправленного head.
+`1f71d79` прошёл все 8 jobs; этот результат не подменяет CI head после нового main.
 
 W12 требует принятой W11, final model/registry/calibration/Explanation API №3
 и Risk Factors integration №1. Их нет в этой поставке. Разрешение на реализацию

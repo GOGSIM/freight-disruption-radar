@@ -1,7 +1,7 @@
 """Consumer contract against P3's API + real W11 C++; storage double, not DB acceptance.
 
-Until PR #41 is integrated this suite is explicitly skipped. SQL/Compose acceptance
-belongs to the combined delivery, not to this in-memory persistence adapter.
+SQL/Compose acceptance is separate from this in-memory persistence double.
+The API import is required; only a genuinely unavailable native module may skip.
 """
 
 from datetime import UTC, datetime
@@ -10,14 +10,11 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app import db, routing
+from backend.app import db, routing, scenarios
 from backend.app.main import create_app
 from ml.inference.service import EdgeRiskPrediction, RiskPredictionBatch
 
 native_module = pytest.importorskip("freight_router_py")
-scenarios = pytest.importorskip(
-    "backend.app.scenarios", reason="Requires participant 3 Scenario API (#41)"
-)
 
 
 @pytest.fixture

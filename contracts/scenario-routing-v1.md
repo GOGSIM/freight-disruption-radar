@@ -1,7 +1,7 @@
 # Participant 2: immutable scenario routing boundary (Week 11)
 
 Additive to route-result-v2, graph-loader-v0 and risk-overlay-v1. The API/SQL
-remain participant 3's work in PR #41; this document introduces no endpoint.
+remain participant 3's work from merged PR #41; this document introduces no endpoint.
 
 `ScenarioOverlay(graph, manual_risks, blocked_ids)` owns its data. It binds to
 that const graph instance; applying it to another instance is an error. Graph
@@ -37,7 +37,7 @@ the exact same descriptor. It is assigned after method registration, so #41's
 a Python graph adapter or an API rename. Both names have the same seven arguments
 and strict boolean `aware`. Native scenarios require no DB.
 
-The full UI consumes #41's proposed resolve/create/read/compare/result API.
+The full UI consumes #41's resolve/create/read/compare/result API from main.
 It never treats missing Scenario API as a successful baseline simulation.
 Manual risk requires dev-mini with a verified nested risk_context; EU stays
 shortest/block-only. Published records are immutable; editing creates a new ID.
