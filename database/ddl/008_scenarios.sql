@@ -1,5 +1,7 @@
 -- W11 reference design only; migration mechanics belong to participant #3.
 -- Apply after the W4 road schema, to a disposable PostgreSQL/PostGIS DB.
+CREATE SCHEMA IF NOT EXISTS analytics;
+
 CREATE TABLE analytics.scenarios (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 80),
