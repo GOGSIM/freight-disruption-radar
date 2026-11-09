@@ -51,6 +51,11 @@ test("scenario skeleton is packaged with the validated baseline, without enablin
   assert.match(workspace, /physical-road closure/);
   assert.doesNotMatch(workspaceScript + workspaceCore, /from "\.\.\/(map|routing)\//);
   assert.match(workspaceScript, /\.\/maplibre-gl\.mjs/);
+  assert.match(workspace, /workspace-segments/);
+  const riskSegments = await readFile(new URL("../dist/risk-segments.js", import.meta.url), "utf8");
+  assert.match(workspaceCore, /from "\.\/risk-segments.js"/);
+  assert.match(riskSegments, /from "\.\/road-map.js"/);
+  assert.doesNotMatch(riskSegments, /from "\.\.\//);
   const workspaceConfig = JSON.parse(await readFile(new URL("../dist/scenario-workspace-config.json", import.meta.url), "utf8"));
   assert.deepEqual(workspaceConfig.request, config.request);
   const exposure = await readFile(new URL("../dist/exposure.html", import.meta.url), "utf8");

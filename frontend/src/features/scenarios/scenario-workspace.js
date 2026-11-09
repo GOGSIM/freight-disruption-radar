@@ -1,5 +1,6 @@
 import { validateRouteRequest } from "../routing/route-planner.js";
 import { validateRoads, routeCollection } from "../map/road-map.js";
+import { validateDiagnostics } from "../routing/risk-segments.js";
 
 const canonicalId = value => typeof value === "string"
   && value.length <= 20
@@ -52,11 +53,11 @@ export class ScenarioApiError extends Error {
   constructor(message, status, resultId = null) { super(message); this.status = status; this.resultId = resultId; }
 }
 
-export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () => {}}) {
+export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () => {}, diagnostics = false}) {
   if (typeof apiUrl !== "string" || !/^https?:\/\//.test(apiUrl)) throw new Error("An HTTP API URL is required.");
   const api = apiUrl.replace(/\/$/, "");
   let state = {phase: "idle", request: null, roads: null, baseline: null, comparison: null,
-    overrides: [], scenario: null, resultId: null, error: null, unreachable: false};
+    overrides: [], scenario: null, resultId: null, error: null, unreachable: false, diagnostics: null};
   let generation = 0, active = null, disposed = false;
   const emit = () => { if (!disposed) onChange(state); };
   function begin(phase) {
@@ -80,7 +81,7 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
   }
   function failed(token, error) {
     if (!current(token)) return;
-    state = {...state, phase: "error", comparison: null, resultId: error.resultId ?? null,
+    state = {...state, phase: "error", comparison: null, diagnostics: null, resultId: error.resultId ?? null,
       unreachable: error.status === 404 && error.resultId !== null && error.resultId !== undefined,
       error: error.status === 404 && !error.resultId && !state.scenario
         ? `${error.message}. Scenario API may not be installed; no scenario route was calculated.` : error.message};
@@ -88,7 +89,7 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
   }
   function invalidate() {
     active?.abort(); generation++;
-    state = {...state, phase: "ready", scenario: null, comparison: null, resultId: null,
+    state = {...state, phase: "ready", scenario: null, comparison: null, diagnostics: null, resultId: null,
       unreachable: false, error: null};
   }
   const graphMatches = payload => payload?.data_pack === state.request.data_pack
@@ -127,17 +128,20 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
       delete baselineRequest.scenario_id;
       const token = begin("loading");
       state = {...state, request: baselineRequest, roads: null, baseline: null,
-        comparison: null, overrides: [], scenario: null, resultId: null, unreachable: false}; emit();
+        comparison: null, diagnostics: null, overrides: [], scenario: null, resultId: null, unreachable: false}; emit();
       try {
         const {payload: roads} = await call(`/roads?${new URLSearchParams({data_pack: baselineRequest.data_pack})}`, token);
         if (!current(token)) return;
         state = {...state, roads: validateRoads(roads)}; emit();
-        const {payload: baseline} = await call("/routes/compare", token, baselineRequest);
+        const {payload} = await call(diagnostics ? "/routes/compare-diagnostics" : "/routes/compare", token, baselineRequest);
         if (!current(token)) return;
+        const envelope = diagnostics ? validateDiagnostics(payload, roads, baselineRequest) : null;
+        const baseline = diagnostics ? envelope.baseline.comparison : payload;
+        if (!baseline) throw new Error("Baseline route is unreachable.");
         validateComparison(baseline, roads);
         const pinned = structuredClone(baselineRequest);
         if (pinned.risk_context) pinned.risk_context.model_version = baseline.risk_version;
-        state = {...state, request: pinned, phase: "ready", baseline}; emit();
+        state = {...state, request: pinned, phase: "ready", baseline, diagnostics: envelope}; emit();
       } catch (error) { failed(token, error); }
     },
     edit(edgeId, blocked, rawRisk) {
@@ -167,7 +171,7 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
       const entries = structuredClone(state.overrides), request = structuredClone(state.request);
       const existing = state.scenario;
       const token = begin("saving");
-      state = {...state, comparison: null, resultId: null, unreachable: false}; emit();
+      state = {...state, comparison: null, diagnostics: null, resultId: null, unreachable: false}; emit();
       try {
         const identity = await resolve(token, entries);
         if (!current(token)) return;
@@ -178,15 +182,24 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
         if (!current(token)) return;
         const scenario = validateRecord(payload, identity, entries);
         state = {...state, scenario, phase: "computing"}; emit();
-        const result = await call("/routes/compare", token, {...request, scenario_id: scenario.id});
+        const calculationRequest = {...request, scenario_id: scenario.id};
+        const result = await call(diagnostics ? "/routes/compare-diagnostics" : "/routes/compare", token, calculationRequest);
         if (!current(token)) return;
+        let envelope = null;
+        if (diagnostics) {
+          envelope = validateDiagnostics(result.payload, state.roads, calculationRequest, entries);
+          if (!envelope.baseline.comparison) throw new Error("Baseline route is unreachable.");
+          state = {...state, baseline: envelope.baseline.comparison};
+          if (envelope.scenario.status === "unreachable") throw new ScenarioApiError("Route is unreachable under scenario overrides", 404, result.resultId);
+          result.payload = envelope.scenario.comparison;
+        }
         validateComparison(result.payload, state.roads);
         if (state.baseline.risk_version !== result.payload.risk_version) throw new Error("Model/risk version changed; reload baseline before comparing.");
         const forbidden = new Set(entries.filter(e => e.blocked).map(e => e.edge_id));
         for (const variant of [result.payload.shortest, result.payload.safest]) {
           if (variant?.edge_ids?.some(id => forbidden.has(id))) throw new Error("Scenario result contains a blocked edge.");
         }
-        state = {...state, phase: "ready", comparison: result.payload, resultId: result.resultId}; emit();
+        state = {...state, phase: "ready", comparison: result.payload, diagnostics: envelope, resultId: result.resultId}; emit();
       } catch (error) { failed(token, error); }
     },
     async open(id) {
@@ -194,7 +207,7 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
       if (!uuid(id)) throw new Error("Enter a scenario UUID.");
       id = id.toLowerCase();
       const token = begin("loading-scenario");
-      state = {...state, comparison: null, scenario: null, resultId: null, unreachable: false}; emit();
+      state = {...state, comparison: null, diagnostics: null, scenario: null, resultId: null, unreachable: false}; emit();
       try {
         const {payload} = await call(`/scenarios/${encodeURIComponent(id)}`, token);
         if (!current(token)) return;

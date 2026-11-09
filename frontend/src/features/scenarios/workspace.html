@@ -48,6 +48,13 @@
     <div class="scroll"><table><thead><tr><th>Route</th><th>Distance (m)</th><th>Weighted risk</th><th>Max edge risk</th></tr></thead><tbody id="workspace-results"></tbody></table></div>
     <p id="workspace-result-id" class="muted"></p>
   </section>
+  <section><h2>4. Route risk segment diagnostics</h2>
+    <p id="workspace-diagnostic-context" class="muted"></p>
+    <label>Route variant<select id="workspace-diagnostic-variant"><option value="baseline:shortest">Baseline shortest</option><option value="baseline:safest">Baseline safest</option><option value="scenario:shortest">Scenario shortest</option><option value="scenario:safest">Scenario safest</option></select></label>
+    <p>Each row is one directed occurrence in the selected route. Model, manual and base risk remain separate; missing prediction inherits base. Select a row to highlight that segment and edit its directed transition.</p>
+    <div class="scroll"><table><thead><tr><th>Occurrence / edge</th><th>Metres</th><th>Base</th><th>Model</th><th>Manual</th><th>Effective</th><th>Source</th><th>Objective cost</th></tr></thead><tbody id="workspace-segments"></tbody></table></div>
+    <p id="workspace-explanation" class="notice" role="status"></p>
+  </section>
   <p id="workspace-status" role="status" aria-live="polite" data-state="loading">Loading configuration…</p>
 </main><script type="module" src="./scenario-workspace-page.js"></script></body>
 </html>

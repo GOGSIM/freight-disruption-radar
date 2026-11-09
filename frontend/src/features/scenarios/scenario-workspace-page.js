@@ -2,10 +2,48 @@ import { createScenarioWorkspace, workspaceLink, readWorkspaceLink } from "./sce
 import { requestForInputs, endpointInput } from "../map/map-route-config.js";
 import { routeCollection, collectionBounds, emptyCollection } from "../map/road-map.js";
 import { validateRouteRequest } from "../routing/route-planner.js";
+import { segmentCollection } from "../routing/risk-segments.js";
 
 const field = id => document.querySelector(`#workspace-${id}`);
 let disposed = false, controller = null, map = null, latest = null, roads = null;
 const bindings = [];
+let diagnosticIdentity = null, selectedSegment = null;
+const diagnosticNumber = value => typeof value === "number"
+  ? new Intl.NumberFormat(undefined, {maximumFractionDigits: 6}).format(value) : String(value);
+function renderDiagnostics(state) {
+  const envelope = state.diagnostics;
+  const variant = field("diagnostic-variant").value || "baseline:shortest";
+  const identity = envelope ? `${envelope.context.calculation_id}:${variant}` : null;
+  if (identity !== diagnosticIdentity) { diagnosticIdentity = identity; selectedSegment = null; }
+  field("segments").replaceChildren();
+  const [scope, name] = variant.split(":");
+  const branch = envelope?.[scope];
+  const segments = branch?.segments?.[name] ?? [];
+  const c = envelope?.context;
+  field("diagnostic-context").textContent = c
+    ? `Calculation ${c.calculation_id} · graph ${c.graph_version} · network ${c.network_release_id} · model ${c.model_version} · batch ${c.batch_fingerprint ?? "base-only"}. Lineage: ${c.lineage_status}.`
+    : "No current segment diagnostics. Calculate or reload a baseline.";
+  field("explanation").textContent = selectedSegment
+    ? `Directed edge ${selectedSegment.edge_id}: effective risk ${diagnosticNumber(selectedSegment.effective_risk)} from ${selectedSegment.source}. Model prediction ${diagnosticNumber(selectedSegment.model_risk ?? "absent; base fallback")}. Model explanations are unavailable for this calculation. Manual edits are shown separately.`
+    : "Select a segment. Model explanations are unavailable. Model source lineage and calibration have not been verified.";
+  for (const segment of segments) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td"), button = document.createElement("button");
+    button.type = "button"; button.textContent = `${segment.ordinal + 1}: ${segment.edge_id}`;
+    button.setAttribute?.("aria-pressed", String(selectedSegment?.ordinal === segment.ordinal));
+    button.addEventListener("click", () => {
+      selectedSegment = segment; selectEdge(segment.edge_id); renderDiagnostics(latest);
+      field("segments").querySelector?.('button[aria-pressed="true"]')?.focus();
+    });
+    cell.append(button); row.append(cell);
+    for (const value of [segment.distance_m, segment.base_risk, segment.model_risk ?? "No prediction",
+      segment.manual_risk ?? "Inherit", segment.effective_risk, segment.source, segment.objective_cost]) {
+      const td = document.createElement("td"); td.textContent = diagnosticNumber(value); row.append(td);
+    }
+    field("segments").append(row);
+  }
+  map?.getSource?.("workspace-selected-segment")?.setData(segmentCollection(selectedSegment));
+}
 function listen(target, event, fn) { target.addEventListener(event, fn); bindings.push(() => target.removeEventListener(event, fn)); }
 function error(message) { field("status").dataset.state = "error"; field("status").textContent = message; }
 function clearLink() {
@@ -20,6 +58,7 @@ function saveLink() {
 function reportError(fn) { return async event => { event?.preventDefault(); try { await fn(); } catch (e) { if (!disposed) error(e.message); } }; }
 function render(state) {
   latest = state;
+  renderDiagnostics(state);
   const ready = !!state.baseline, busy = ["loading", "saving", "computing", "loading-scenario"].includes(state.phase);
   for (const id of ["edge", "blocked", "edit", "reset", "open"]) field(id).disabled = !ready || (busy && id !== "reset");
   field("risk-override").disabled = !ready || busy || state.request?.data_pack !== "dev-mini" || !state.request?.risk_context;
@@ -45,7 +84,9 @@ function render(state) {
       field("results").append(row);
     }
   }
-  if (!map?.isStyleLoaded()) return;
+  // setData starts asynchronous source work, so isStyleLoaded() can become false
+  // while our sources remain usable. Gate on source existence after map load.
+  if (!map?.getSource?.("workspace-roads")) return;
   if (roads !== state.roads) {
     roads = state.roads;
     selectEdge("");
@@ -110,7 +151,7 @@ async function boot() {
     field("model").value = context?.model_version ?? ""; field("lambda").value = String(context?.risk_lambda ?? 2);
     field("use-risk").checked = !!initial.risk_context;
     field("risk").disabled = !field("use-risk").checked;
-    controller = createScenarioWorkspace({apiUrl: config.apiUrl, onChange: render});
+    controller = createScenarioWorkspace({apiUrl: config.apiUrl, onChange: render, diagnostics: true});
     const maplibre = await import("./maplibre-gl.mjs");
     if (disposed) return;
     map = new maplibre.Map({container: "workspace-map", center: [-95.37, 29.76], zoom: 11,
@@ -118,7 +159,7 @@ async function boot() {
     map.addControl(new maplibre.NavigationControl());
     map.on("load", () => {
       if (disposed) return;
-      for (const source of ["workspace-roads", "workspace-edits", "workspace-baseline", "workspace-comparison"]) map.addSource(source, {type: "geojson", data: emptyCollection()});
+      for (const source of ["workspace-roads", "workspace-edits", "workspace-baseline", "workspace-comparison", "workspace-selected-segment"]) map.addSource(source, {type: "geojson", data: emptyCollection()});
       map.addLayer({id: "workspace-road-lines", type: "line", source: "workspace-roads", paint: {"line-color": "#7998aa", "line-width": 4}});
       for (const [source, shortest, safest] of [["workspace-baseline", "#54ddc6", "#61a9ff"], ["workspace-comparison", "#ffad55", "#dca0ff"]]) {
         map.addLayer({id: `${source}-lines`, type: "line", source,
@@ -126,10 +167,19 @@ async function boot() {
       }
       map.addLayer({id: "workspace-risk-lines", type: "line", source: "workspace-edits", filter: ["!=", ["get", "blocked"], true], paint: {"line-color": "#e7bd65", "line-width": 7}});
       map.addLayer({id: "workspace-block-lines", type: "line", source: "workspace-edits", filter: ["==", ["get", "blocked"], true], paint: {"line-color": "#ff807b", "line-width": 7, "line-dasharray": [2, 2]}});
-      map.on("click", "workspace-road-lines", event => { if (event.features?.[0]) selectEdge(event.features[0].properties.edge_id); });
+      map.addLayer({id: "workspace-selected-line", type: "line", source: "workspace-selected-segment", paint: {"line-color": "#ffffff", "line-width": 3}});
+      map.on("click", "workspace-road-lines", event => {
+        if (!event.features?.[0]) return;
+        const edgeId = String(event.features[0].properties.edge_id);
+        selectEdge(edgeId);
+        const [scope, name] = (field("diagnostic-variant").value || "baseline:shortest").split(":");
+        selectedSegment = latest?.diagnostics?.[scope]?.segments?.[name]?.find(s => s.edge_id === edgeId) ?? null;
+        renderDiagnostics(latest);
+      });
       if (latest) render(latest);
     });
     listen(field("baseline"), "submit", reportError(() => controller.load(request())));
+    listen(field("diagnostic-variant"), "change", () => renderDiagnostics(latest));
     listen(field("pack"), "change", reportError(() => { clearLink(); usePreset(); return controller.load(request()); }));
     listen(field("use-risk"), "change", () => { clearLink(); field("risk").disabled = !field("use-risk").checked; controller.invalidateBaseline(); });
     for (const id of ["origin", "destination", "hazard", "impact", "model", "lambda"]) {

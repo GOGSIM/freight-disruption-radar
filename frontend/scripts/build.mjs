@@ -582,8 +582,12 @@ for (const script of ["scenario-workspace.js", "scenario-workspace-page.js"]) {
     resolve(root, "src/features/scenarios", script), "utf8"
   )).replaceAll("../routing/route-planner.js", "./route-planner.js")
     .replaceAll("../map/road-map.js", "./road-map.js")
-    .replaceAll("../map/map-route-config.js", "./map-route-config.js"));
+    .replaceAll("../map/map-route-config.js", "./map-route-config.js")
+    .replaceAll("../routing/risk-segments.js", "./risk-segments.js"));
 }
+await writeFile(resolve(root, "dist/risk-segments.js"), (await readFile(
+  resolve(root, "src/features/routing/risk-segments.js"), "utf8"
+)).replaceAll("../map/road-map.js", "./road-map.js"));
 await writeFile(resolve(root, "dist/scenario-workspace-config.json"), JSON.stringify({apiUrl, request: routeRequest}));
 
 for (const [source, target] of [
