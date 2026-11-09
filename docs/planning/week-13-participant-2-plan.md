@@ -77,3 +77,24 @@ W13 PR может быть подготовлен независимо, но и�
 решение; existing API/algorithms/scenario behavior сохранены; all required CI
 точного head green; текущее main/open PR сочетание проверено. Отчёт содержит
 точные SHA, executed/skipped, commands и limitation memory/timing methodology.
+
+## Уточнения после реализации и повторной сверки — 10 ноября
+
+- Повторно прочитаны README строки 1030–1048: все пять требований и общий DoD
+  сопоставлены с кодом/данными в [итоговом отчёте](week-13-participant-2-report.md).
+- Для полного EU использован фактический формат `expected_distances_m`, а не
+  предполагаемое поле routes. Отдельная проверка сохраняет все arrival states.
+- Выполнены оба порядка запуска, 30 samples после 3 warmups. Optimum совпадает
+  во всех шести направлениях; raw JSON сохранены в docs/benchmarks/results.
+- Замеры относятся к чистому `232d0d3`. Последующее изменение только получения
+  Git provenance исключает присвоение архиву SHA родительского репозитория;
+  оно не меняет измерение native call, memory или native binary.
+- Процессный peak достигается при загрузке; adjacency bottleneck не доказан.
+  Представление оставлено прежним, вывод не выдаётся за native allocation profile.
+- W12 не входит в историю ветки. Проверено временное общее дерево с №44/45/47,
+  в том числе native W12 diagnostics и W13 benchmark с одной общей сборкой.
+- При новых правках W12: получить только её текущий head, повторить merge-tree,
+  сборку общего native module и затронутые suites. Для изменения routing kernel
+  также повторить EU performance experiments; для UI/docs — их профильные checks.
+- Exact-head CI публикуется в PR после push. До завершения CI отчёт не утверждает
+  прохождение Docker/DB на локальном компьютере.
