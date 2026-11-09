@@ -31,3 +31,18 @@ export async function runRouteComparison(send, baselineRequest, scenarioRequest,
   showScenario(scenario);
   return true;
 }
+
+export async function runScenarioSave(resolveEdges, saveScenario, selectionRequest, name, isCurrent, showSaved) {
+  const resolved = await resolveEdges(selectionRequest);
+  if (!isCurrent()) return false;
+  const saved = await saveScenario({
+    name,
+    data_pack: selectionRequest.data_pack,
+    graph_version: resolved.graph_version,
+    network_release_id: resolved.network_release_id,
+    overrides: resolved.edge_ids.map(edge_id => ({edge_id, blocked: true})),
+  });
+  if (!isCurrent()) return false;
+  showSaved(resolved, saved);
+  return true;
+}

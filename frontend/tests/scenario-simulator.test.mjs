@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { endpoint, makeRouteRequest, runRouteComparison } from "../src/features/scenario-simulator/simulator-core.js";
+import { endpoint, makeRouteRequest, runRouteComparison, runScenarioSave } from "../src/features/scenario-simulator/simulator-core.js";
 
 test("scenario route request keeps signed node IDs and explicit scenario identity", () => {
   assert.deepEqual(makeRouteRequest("dev-mini", "1", "-6", "scenario-id"), {
@@ -62,4 +62,49 @@ test("changing selection while scenario is pending ignores its response", async 
   assert.equal(await comparison, false);
   assert.deepEqual(sent, [{scenario_id: null}, {scenario_id: "saved-id"}]);
   assert.deepEqual(shown, ["baseline"]);
+});
+
+test("clearing selection while edge resolution is pending prevents scenario creation", async () => {
+  let resolveEdges;
+  let current = true;
+  const created = [];
+  const shown = [];
+  const selection = {data_pack: "dev-mini", graph_version: "v1", edge_ids: ["101"], polygon: null};
+  const saving = runScenarioSave(
+    () => new Promise(resolve => { resolveEdges = resolve; }),
+    request => { created.push(request); return Promise.resolve({id: "saved-id"}); },
+    selection, "Snapshot name", () => current,
+    (...result) => shown.push(result),
+  );
+  current = false;
+  resolveEdges({edge_ids: ["101"], graph_version: "v1", network_release_id: 1});
+  assert.equal(await saving, false);
+  assert.deepEqual(created, []);
+  assert.deepEqual(shown, []);
+});
+
+test("clearing selection while scenario creation is pending ignores its response", async () => {
+  let resolveSave;
+  let current = true;
+  const created = [];
+  const shown = [];
+  const saving = runScenarioSave(
+    () => Promise.resolve({edge_ids: ["101"], graph_version: "v1", network_release_id: 1}),
+    request => {
+      created.push(request);
+      return new Promise(resolve => { resolveSave = resolve; });
+    },
+    {data_pack: "dev-mini", graph_version: "v1", edge_ids: ["101"], polygon: null},
+    "Snapshot name", () => current,
+    (...result) => shown.push(result),
+  );
+  await Promise.resolve();
+  current = false;
+  resolveSave({id: "saved-id"});
+  assert.equal(await saving, false);
+  assert.deepEqual(created, [{
+    name: "Snapshot name", data_pack: "dev-mini", graph_version: "v1", network_release_id: 1,
+    overrides: [{edge_id: "101", blocked: true}],
+  }]);
+  assert.deepEqual(shown, []);
 });

@@ -1,4 +1,4 @@
-import { makeRouteRequest, runRouteComparison } from "./scenario-simulator-core.js";
+import { makeRouteRequest, runRouteComparison, runScenarioSave } from "./scenario-simulator-core.js";
 
 const config = await (await fetch("./map-config.json")).json();
 const api = config.apiUrl?.replace(/\/$/, "");
@@ -20,6 +20,7 @@ const centers = {
 let roads = null, selected = new Set(), polygon = null, vertices = [], drawing = false;
 let scenarioId = null, currentPack = null;
 let comparisonRevision = 0;
+let selectionRevision = 0, saveRevision = 0;
 const map = new maplibregl.Map({
   container: "map", center: [-95.37, 29.76], zoom: 11,
   style: {version: 8, sources: {}, layers: [
@@ -67,6 +68,7 @@ function showPolygon() {
 
 function clearSelection() {
   comparisonRevision++;
+  selectionRevision++;
   selected = new Set(); polygon = null; vertices = []; drawing = false; scenarioId = null;
   document.querySelector("#draw").disabled = false;
   document.querySelector("#finish").disabled = true;
@@ -123,6 +125,7 @@ map.on("load", async () => {
     const features = map.queryRenderedFeatures(event.point, {layers: ["roads"]});
     if (features.length) {
       comparisonRevision++;
+      selectionRevision++;
       selected.add(String(features[0].properties.edge_id));
       scenarioId = null; updateSelection();
     }
@@ -151,6 +154,7 @@ document.querySelector("#draw").addEventListener("click", () => {
 document.querySelector("#finish").addEventListener("click", () => {
   if (vertices.length < 3) { status.textContent = "Нужно минимум три точки."; return; }
   polygon = {type: "Polygon", coordinates: [[...vertices, vertices[0]]]};
+  selectionRevision++;
   showPolygon();
   drawing = false;
   document.querySelector("#draw").disabled = false;
@@ -159,28 +163,34 @@ document.querySelector("#finish").addEventListener("click", () => {
 });
 document.querySelector("#clear").addEventListener("click", clearSelection);
 document.querySelector("#save").addEventListener("click", async () => {
+  const revision = selectionRevision;
+  const saveAttempt = ++saveRevision;
+  const isCurrent = () => revision === selectionRevision && saveAttempt === saveRevision;
   try {
+    const selectionRequest = {
+      data_pack: currentPack,
+      graph_version: roads.graph_version,
+      edge_ids: [...selected],
+      polygon: polygon ? structuredClone(polygon) : null,
+    };
+    const name = document.querySelector("#name").value;
     status.textContent = "Проверка выбора…";
-    const {body: resolved} = await apiCall("/scenarios/resolve-edges", {
-      method: "POST", body: JSON.stringify({
-        data_pack: currentPack, graph_version: roads.graph_version,
-        edge_ids: [...selected], polygon,
-      }),
-    });
-    selected = new Set(resolved.edge_ids); updateSelection();
-    const {body: saved} = await apiCall("/scenarios", {
-      method: "POST", body: JSON.stringify({
-        name: document.querySelector("#name").value,
-        data_pack: currentPack, graph_version: resolved.graph_version,
-        network_release_id: resolved.network_release_id,
-        overrides: resolved.edge_ids.map(edge_id => ({edge_id, blocked: true})),
-      }),
-    });
-    comparisonRevision++;
-    scenarioId = saved.id; identity.textContent = `Сценарий ${saved.id}`;
-    status.textContent = `Сохранено ${resolved.edge_ids.length} блокировок.`;
-    updateSelection();
-  } catch (error) { status.textContent = error.message; }
+    await runScenarioSave(
+      request => apiCall("/scenarios/resolve-edges", {method: "POST", body: JSON.stringify(request)}).then(({body}) => body),
+      request => apiCall("/scenarios", {method: "POST", body: JSON.stringify(request)}).then(({body}) => body),
+      selectionRequest, name, isCurrent,
+      (resolved, saved) => {
+        comparisonRevision++;
+        selected = new Set(resolved.edge_ids);
+        scenarioId = saved.id;
+        identity.textContent = `Сценарий ${saved.id}`;
+        status.textContent = `Сохранено ${resolved.edge_ids.length} блокировок.`;
+        updateSelection();
+      },
+    );
+  } catch (error) {
+    if (isCurrent()) status.textContent = error.message;
+  }
 });
 document.querySelector("#compare").addEventListener("click", async () => {
   const revision = ++comparisonRevision;
