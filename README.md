@@ -58,7 +58,15 @@ API с DB-backed inference, нативный routing и статический f
 
 ## Быстрый запуск
 
-Самый короткий путь к работающему API с нативным маршрутизатором — Docker. База данных для этого сценария не нужна: read endpoints используют контрактные fixtures, а дорожный граф загружается из `data/sample`.
+Для главной аналитики и карты используйте полный Compose: он поднимает PostGIS, загружает данные, запускает API и собирает frontend.
+
+```powershell
+docker compose up -d --build
+```
+
+Откройте <http://localhost:8080/>. Главная страница показывает учебный набор `dev-mini`: это схематичный граф на однотонном фоне, а не полный план улиц. Страница <http://localhost:8080/international.html> показывает карту реальных границ NL/DE недели 10; для содержимого нужны загруженные GISCO, Eurostat и GDACS согласно [инструкции недели 10](docs/planning/week-10-delivery.md). Сборка frontend указана вверху обеих страниц. Если там нет пометки «Интерфейс недели 10» или время сборки старое, пересоберите `docker compose up -d --build` и обновите страницу через `Ctrl+F5`. Адрес `localhost:5173` относится к отдельно запущенной локальной статической сборке и сам после сборки Compose не обновляется.
+
+Отдельный API без БД нужен только для проверки маршрутизатора и fixture endpoints:
 
 ```powershell
 docker build -f Dockerfile.api -t freight-radar-api .
@@ -86,10 +94,7 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/routes/compare
 
 Актуальные ID контрольного маршрута всегда находятся в `data/sample/osm-houston-downtown/expected-route.json`.
 
-В Docker-only режиме `/health/ready` закономерно отвечает `503`: readiness проверяет настроенную и мигрированную PostgreSQL/PostGIS, а не только процесс API.
-Для главной аналитики с грузами и воздействиями запускайте `docker compose up --build`:
-Compose подготовит данные и подключит API к БД. Отдельный `docker run` и локальный
-`uvicorn` одновременно с Compose API на порту `8000` не нужны.
+В Docker-only режиме `/health/ready` закономерно отвечает `503`: readiness проверяет настроенную и мигрированную PostgreSQL/PostGIS, а не только процесс API. `docker run` не запускайте одновременно с Compose API на порту `8000`.
 
 ## Полное локальное окружение
 
@@ -317,7 +322,7 @@ Frontend сейчас представляет собой тестируемые
 - Dashboard получает summary, hazards, risk и route comparison из API.
 - Analytics фильтрует synthetic freight preview по commodity и OD-паре.
 - MapLibre-карта поддерживает API и fixture preview, включает/выключает слои, проверяет `graph_version` и очищает устаревшие async-ответы.
-- Basemap намеренно не обязателен: дороги и маршрут видны на локальном фоне без tile provider.
+- MVP показывает геометрию выбранного набора на локальном фоне без tile provider; `dev-mini` — учебная схема. Отдельная EU-страница недели 10 показывает реальные границы NL/DE и центроиды GDACS после импорта источников.
 
 `npm run dev` пока является placeholder. Для локального просмотра используйте `npm run build` и любой статический HTTP server, как показано выше.
 
