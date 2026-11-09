@@ -60,6 +60,28 @@ def test_context_unknown_nodes_and_missing_optimum_are_rejected():
             cases_for(bad, snapshot)
 
 
+def test_published_eu_control_format_preserves_all_arrival_states():
+    spec = json.loads(
+        (ROOT / "data/packs/eu-nl-de-be-2024/routing/control-routes.json").read_text()
+    )
+    ids = {
+        signed_id(value)
+        for endpoint in spec["endpoints"].values()
+        for value in [endpoint["node_id"], *endpoint["target_node_ids"]]
+    }
+    snapshot = SimpleNamespace(
+        data_pack_id=spec["data_pack"],
+        graph_version=spec["graph_version"],
+        network_release_id=spec["network_release_id"],
+        node_count=spec["node_count"],
+        edge_count=spec["edge_count"],
+        nodes=[SimpleNamespace(node_id=n) for n in ids],
+    )
+    cases = cases_for(spec, snapshot)
+    assert len(cases) == 6
+    assert cases[0]["targets"] == spec["endpoints"]["ruhr-duisburg"]["target_node_ids"]
+
+
 def test_unreachable_validation_and_timeout(monkeypatch, tmp_path):
     case = {"source": "1", "targets": ["2"], "expected_status": "unreachable"}
     result = {

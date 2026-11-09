@@ -113,7 +113,7 @@ def cases_for(spec, snapshot):
                 "expected_status": "ok",
                 "expected_distance_m": r["distance_m"],
             }
-            for r in spec["routes"]
+            for r in spec["expected_distances_m"]
         ]
     else:
         cases = spec.get("cases")
