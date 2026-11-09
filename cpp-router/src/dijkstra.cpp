@@ -47,8 +47,10 @@ RouteResult shortest_path(
     std::span<const NodeId> targets,
     const RiskField& risk_field,
     SearchAlgorithm algorithm,
-    double risk_lambda = 0.0
+    double risk_lambda = 0.0,
+    const ScenarioOverlay* scenario = nullptr
 ) {
+    if (scenario != nullptr) scenario->validate_for(graph);
     if (!graph.contains_node(source)) {
         return {RouteStatus::invalid_source, {}, {}, std::nullopt, std::nullopt, std::nullopt, 0};
     }
@@ -105,8 +107,13 @@ RouteResult shortest_path(
                 continue;
             }
             const float active_risk = risk_field.risk_for(edge);
+            if (scenario != nullptr && scenario->is_blocked(edge.id)) {
+                continue;
+            }
+            const float effective_risk = scenario == nullptr
+                ? active_risk : scenario->risk_for(edge, risk_field);
             const double multiplier = algorithm == SearchAlgorithm::risk_aware
-                ? 1.0 + risk_lambda * static_cast<double>(active_risk)
+                ? 1.0 + risk_lambda * static_cast<double>(effective_risk)
                 : 1.0;
             const double edge_cost = edge.distance_m * multiplier;
             const double candidate = objective_cost + edge_cost;
@@ -122,7 +129,7 @@ RouteResult shortest_path(
             previous_nodes[edge.to] = node;
             previous_edges[edge.to] = edge.id;
             previous_edge_distances[edge.to] = edge.distance_m;
-            previous_edge_risks[edge.to] = active_risk;
+            previous_edge_risks[edge.to] = effective_risk;
             queue.emplace(candidate + heuristic(edge.to), candidate, edge.to);
         }
     }
@@ -190,6 +197,32 @@ RouteResult shortest_path(
 
 RouteResult dijkstra_shortest_path(const Graph& graph, NodeId source, NodeId target) {
     return dijkstra_shortest_path(graph, source, target, RiskField{});
+}
+
+RouteResult dijkstra_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario
+) {
+    return shortest_path(graph, source, targets, risk_field, SearchAlgorithm::dijkstra, 0.0, &scenario);
+}
+
+RouteResult astar_shortest_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario
+) {
+    return shortest_path(graph, source, targets, risk_field, SearchAlgorithm::astar, 0.0, &scenario);
+}
+
+RouteResult risk_aware_path_to_any(
+    const Graph& graph, NodeId source, std::span<const NodeId> targets,
+    const RiskField& risk_field, const ScenarioOverlay& scenario, double risk_lambda
+) {
+    if (!std::isfinite(risk_lambda) || risk_lambda < 0.0) {
+        throw std::invalid_argument("risk lambda must be finite and non-negative");
+    }
+    return shortest_path(
+        graph, source, targets, risk_field, SearchAlgorithm::risk_aware, risk_lambda, &scenario
+    );
 }
 
 RouteResult dijkstra_shortest_path(

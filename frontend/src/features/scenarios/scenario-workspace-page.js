@@ -1,0 +1,167 @@
+import { createScenarioWorkspace, workspaceLink, readWorkspaceLink } from "./scenario-workspace.js";
+import { requestForInputs, endpointInput } from "../map/map-route-config.js";
+import { routeCollection, collectionBounds, emptyCollection } from "../map/road-map.js";
+import { validateRouteRequest } from "../routing/route-planner.js";
+
+const field = id => document.querySelector(`#workspace-${id}`);
+let disposed = false, controller = null, map = null, latest = null, roads = null;
+const bindings = [];
+function listen(target, event, fn) { target.addEventListener(event, fn); bindings.push(() => target.removeEventListener(event, fn)); }
+function error(message) { field("status").dataset.state = "error"; field("status").textContent = message; }
+function clearLink() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("scenario_id"); url.searchParams.delete("request");
+  window.history.replaceState(null, "", url.href);
+}
+function saveLink() {
+  const state = controller.getState();
+  if (state.scenario) window.history.replaceState(null, "", workspaceLink(window.location.href, state.request, state.scenario.id));
+}
+function reportError(fn) { return async event => { event?.preventDefault(); try { await fn(); } catch (e) { if (!disposed) error(e.message); } }; }
+function render(state) {
+  latest = state;
+  const ready = !!state.baseline, busy = ["loading", "saving", "computing", "loading-scenario"].includes(state.phase);
+  for (const id of ["edge", "blocked", "edit", "reset", "open"]) field(id).disabled = !ready || (busy && id !== "reset");
+  field("risk-override").disabled = !ready || busy || state.request?.data_pack !== "dev-mini" || !state.request?.risk_context;
+  field("apply").disabled = !ready || busy || !state.overrides.length;
+  field("name").disabled = busy;
+  field("overrides").textContent = state.overrides.length ? JSON.stringify(state.overrides, null, 2) : "No overrides.";
+  field("identity").textContent = state.scenario ? `Scenario ${state.scenario.id} · ${state.scenario.graph_version} · network ${state.scenario.network_release_id}` : "No saved scenario selected. Edits are local until saved.";
+  field("result-id").textContent = state.resultId ? `Saved result: ${state.resultId}` : "";
+  field("status").dataset.state = state.error ? "error" : state.phase;
+  field("status").textContent = state.unreachable ? `${state.error} Saved result is unreachable; no scenario geometry is shown.`
+    : state.error ?? (busy ? `${state.phase}…` : state.comparison ? "Scenario calculated. Baseline is unchanged."
+      : ready ? `${state.roads.graph_version} · baseline loaded. Edit or load a scenario.` : "Load a baseline.");
+  field("results").replaceChildren();
+  for (const [name, comparison] of [["Baseline", state.baseline], ["Scenario", state.comparison]]) {
+    for (const variant of ["shortest", "safest"]) {
+      const result = comparison?.[variant];
+      if (!result) continue;
+      const row = document.createElement("tr");
+      for (const value of [`${name} ${variant}`, ...["distance_m", "weighted_risk", "max_edge_risk"].map(key =>
+        result.status === "ok" ? String(result[key]) : result.reason ?? "Unavailable")]) {
+        const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
+      }
+      field("results").append(row);
+    }
+  }
+  if (!map?.isStyleLoaded()) return;
+  if (roads !== state.roads) {
+    roads = state.roads;
+    selectEdge("");
+    map.getSource("workspace-roads").setData(roads ?? emptyCollection());
+    field("edge-list").replaceChildren();
+    // Large EU graphs use exact ID input/map picking instead of a 160k option DOM.
+    for (const feature of (roads?.features ?? []).slice(0, 500)) {
+      const option = document.createElement("option"); option.value = feature.properties.edge_id; field("edge-list").append(option);
+    }
+    const bounds = roads && collectionBounds(roads);
+    if (bounds) map.fitBounds(bounds, {padding: 30, maxZoom: 14, duration: 0});
+  }
+  const changed = new Map(state.overrides.map(e => [e.edge_id, e]));
+  map.getSource("workspace-edits").setData({type: "FeatureCollection", features: (roads?.features ?? [])
+    .filter(f => changed.has(f.properties.edge_id)).map(f => ({...f, properties: {...f.properties, ...changed.get(f.properties.edge_id)}}))});
+  for (const [source, response] of [["workspace-baseline", state.baseline], ["workspace-comparison", state.comparison]]) {
+    map.getSource(source).setData(response ? routeCollection(response, roads.graph_version) : emptyCollection());
+  }
+}
+function selectEdge(id) {
+  field("edge").value = id;
+  const entry = latest?.overrides.find(e => e.edge_id === id);
+  field("blocked").checked = entry?.blocked ?? false;
+  field("risk-override").value = entry?.risk_override == null ? "" : String(entry.risk_override);
+}
+function request() {
+  const value = requestForInputs(field("pack").value, field("origin").value, field("destination").value);
+  if (field("use-risk").checked) {
+    if (value.data_pack !== "dev-mini") throw new Error("ML context is supported only for dev-mini.");
+    const rawLambda = field("lambda").value.trim();
+    if (!rawLambda) throw new Error("Enter an explicit risk lambda; zero is allowed.");
+    value.risk_context = {hazard_id: field("hazard").value, impact_version: field("impact").value,
+      risk_lambda: Number(rawLambda), ...(field("model").value.trim() ? {model_version: field("model").value.trim()} : {})};
+  }
+  return validateRouteRequest(value);
+}
+async function boot() {
+  try {
+    const response = await fetch("./scenario-workspace-config.json", {cache: "no-store"});
+    if (!response.ok) throw new Error(`Configuration unavailable (${response.status}). Reload to retry.`);
+    const config = await response.json(); validateRouteRequest(config.request);
+    if (disposed) return;
+    const presets = {"dev-mini": {origin_node_id: "1", destination_node_id: "6"},
+      "osm-houston-downtown": {origin_node_id: "8719227769", destination_node_id: "10038109778"},
+      "eu-nl-de-be-2024": {origin: {lat: 51.94, lon: 4.435}, destination: {lat: 50.1284144, lon: 8.5905859}}};
+    const restored = readWorkspaceLink(window.location.href);
+    const pack = new URL(window.location.href).searchParams.get("data_pack");
+    const initial = restored.request ?? (pack && presets[pack] && pack !== config.request.data_pack
+      ? {data_pack: pack, ...presets[pack]} : config.request);
+    if (![...field("pack").options].some(option => option.value === initial.data_pack)) {
+      const option = document.createElement("option"); option.value = option.textContent = initial.data_pack; field("pack").append(option);
+    }
+    const usePreset = () => {
+      const pack = field("pack").value;
+      const next = pack === initial.data_pack ? initial : {data_pack: pack, ...presets[pack]};
+      field("origin").value = endpointInput(next, "origin"); field("destination").value = endpointInput(next, "destination");
+      field("use-risk").checked = false; field("risk").disabled = true;
+    };
+    field("pack").value = initial.data_pack; usePreset();
+    const context = initial.data_pack === "dev-mini" ? initial.risk_context : null;
+    field("hazard").value = context?.hazard_id ?? ""; field("impact").value = context?.impact_version ?? "";
+    field("model").value = context?.model_version ?? ""; field("lambda").value = String(context?.risk_lambda ?? 2);
+    field("use-risk").checked = !!initial.risk_context;
+    field("risk").disabled = !field("use-risk").checked;
+    controller = createScenarioWorkspace({apiUrl: config.apiUrl, onChange: render});
+    const maplibre = await import("./maplibre-gl.mjs");
+    if (disposed) return;
+    map = new maplibre.Map({container: "workspace-map", center: [-95.37, 29.76], zoom: 11,
+      style: {version: 8, sources: {}, layers: [{id: "background", type: "background", paint: {"background-color": "#152630"}}]}});
+    map.addControl(new maplibre.NavigationControl());
+    map.on("load", () => {
+      if (disposed) return;
+      for (const source of ["workspace-roads", "workspace-edits", "workspace-baseline", "workspace-comparison"]) map.addSource(source, {type: "geojson", data: emptyCollection()});
+      map.addLayer({id: "workspace-road-lines", type: "line", source: "workspace-roads", paint: {"line-color": "#7998aa", "line-width": 4}});
+      for (const [source, shortest, safest] of [["workspace-baseline", "#54ddc6", "#61a9ff"], ["workspace-comparison", "#ffad55", "#dca0ff"]]) {
+        map.addLayer({id: `${source}-lines`, type: "line", source,
+          paint: {"line-color": ["case", ["==", ["get", "variant"], "shortest"], shortest, safest], "line-width": source === "workspace-baseline" ? 10 : 5}});
+      }
+      map.addLayer({id: "workspace-risk-lines", type: "line", source: "workspace-edits", filter: ["!=", ["get", "blocked"], true], paint: {"line-color": "#e7bd65", "line-width": 7}});
+      map.addLayer({id: "workspace-block-lines", type: "line", source: "workspace-edits", filter: ["==", ["get", "blocked"], true], paint: {"line-color": "#ff807b", "line-width": 7, "line-dasharray": [2, 2]}});
+      map.on("click", "workspace-road-lines", event => { if (event.features?.[0]) selectEdge(event.features[0].properties.edge_id); });
+      if (latest) render(latest);
+    });
+    listen(field("baseline"), "submit", reportError(() => controller.load(request())));
+    listen(field("pack"), "change", reportError(() => { clearLink(); usePreset(); return controller.load(request()); }));
+    listen(field("use-risk"), "change", () => { clearLink(); field("risk").disabled = !field("use-risk").checked; controller.invalidateBaseline(); });
+    for (const id of ["origin", "destination", "hazard", "impact", "model", "lambda"]) {
+      listen(field(id), "input", () => { clearLink(); controller.invalidateBaseline(); });
+    }
+    listen(field("edge"), "change", () => selectEdge(field("edge").value));
+    listen(field("edit"), "click", reportError(() => controller.edit(field("edge").value, field("blocked").checked, field("risk-override").value)));
+    listen(field("reset"), "click", () => { clearLink(); controller.reset(); selectEdge(field("edge").value); });
+    listen(field("apply"), "click", reportError(async () => {
+      await controller.apply(field("name").value);
+      const saved = controller.getState().scenario;
+      if (saved) { field("saved-id").value = saved.id; saveLink(); }
+    }));
+    listen(field("open"), "click", reportError(async () => {
+      await controller.open(field("saved-id").value.trim());
+      const saved = controller.getState().scenario;
+      if (saved) { field("name").value = saved.name; saveLink(); }
+    }));
+    field("inputs").disabled = false;
+    await controller.load(request());
+    if (restored.scenarioId && !disposed && controller.getState().baseline) {
+      field("saved-id").value = restored.scenarioId;
+      await controller.open(restored.scenarioId);
+      const saved = controller.getState().scenario;
+      if (saved) { field("name").value = saved.name; await controller.apply(saved.name); }
+    }
+  } catch (e) { if (!disposed) error(e.message); }
+}
+function onHide(event) {
+  if (event.persisted) return;
+  disposed = true; controller?.dispose(); bindings.forEach(remove => remove()); map?.remove();
+  window.removeEventListener("pagehide", onHide);
+}
+window.addEventListener("pagehide", onHide);
+boot();

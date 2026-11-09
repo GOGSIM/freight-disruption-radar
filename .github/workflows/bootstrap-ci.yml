@@ -115,9 +115,16 @@ jobs:
       - name: Build pybind module
         run: cmake --build build/cpp-router-pybind --parallel
       - name: Run pybind import check
+        # Unlike the Python-only job, this gate must load the newly built module.
         env:
           PYTHONPATH: build/cpp-router-pybind
         run: python cpp-router/tests/pybind_import_check.py
+      - name: Run immutable ScenarioOverlay native boundary
+        env:
+          PYTHONPATH: build/cpp-router-pybind
+        run: |
+          python -c "import freight_router_py; assert hasattr(freight_router_py.RouterGraph, 'scenario_overlay_path')"
+          python -m pytest backend/tests/test_scenario_overlay_boundary.py backend/tests/test_scenario_workspace_integration.py -q
       - name: Run FastAPI to pybind to C++ end-to-end test
         env:
           PYTHONPATH: build/cpp-router-pybind
@@ -196,6 +203,8 @@ jobs:
       - name: Check frontend bootstrap
         working-directory: frontend
         run: |
+          node --check src/features/scenarios/scenario-workspace.js
+          node --check src/features/scenarios/scenario-workspace-page.js
           npm run typecheck
           npm test -- --run
           npm run build
