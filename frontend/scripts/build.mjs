@@ -627,18 +627,24 @@ await writeFile(resolve(root, "dist/exposure-config.json"), JSON.stringify({apiU
 
 await writeFile(resolve(root, "dist/exposure.js"), (await readFile(resolve(root, "src/features/exposure/exposure.js"), "utf8")).replace("../impacts/impacts.js", "./impacts.js"));
 
-await copyFile(resolve(root, "src/features/mvp/mvp.html"), resolve(root, "dist/mvp.html"));
+const frontendBuildTime = new Date().toISOString();
+const stampBuild = html => html.replaceAll("__FRONTEND_BUILD_TIME__", frontendBuildTime);
+const mvpHtml = stampBuild(await readFile(resolve(root, "src/features/mvp/mvp.html"), "utf8"));
+await writeFile(resolve(root, "dist/mvp.html"), mvpHtml);
 await writeFile(resolve(root, "dist/mvp.js"), (await readFile(resolve(root, "src/features/mvp/mvp.js"), "utf8"))
   .replace("../exposure/exposure.js", "./exposure.js").replace("../hazards/hazard-map.js", "./hazard-map.js").replace("../map/road-map.js", "./road-map.js"));
 await writeFile(resolve(root, "dist/mvp-config.json"), JSON.stringify({apiUrl}));
 
-await copyFile(resolve(root, "src/features/mvp/mvp.html"), resolve(root, "dist/index.html"));
+await writeFile(resolve(root, "dist/index.html"), mvpHtml);
 
 await copyFile(resolve(root, "src/features/data-packs/data-packs.html"), resolve(root, "dist/data-packs.html"));
 await writeFile(resolve(root, "dist/data-packs.js"), (await readFile(resolve(root, "src/features/data-packs/data-packs.js"), "utf8")).replace("../map/road-map.js", "./road-map.js"));
 await writeFile(resolve(root, "dist/data-packs-config.json"), JSON.stringify({apiUrl}));
 
 for (const extension of ["html", "js"]) {
-  await copyFile(resolve(root, `src/features/international/international.${extension}`), resolve(root, `dist/international.${extension}`));
+  const source = resolve(root, `src/features/international/international.${extension}`);
+  const target = resolve(root, `dist/international.${extension}`);
+  if (extension === "html") await writeFile(target, stampBuild(await readFile(source, "utf8")));
+  else await copyFile(source, target);
 }
 await writeFile(resolve(root, "dist/international-config.json"), JSON.stringify({apiUrl}));
