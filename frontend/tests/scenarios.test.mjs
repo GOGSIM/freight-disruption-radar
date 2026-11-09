@@ -179,5 +179,7 @@ test("scenario page explicitly discloses unavailable simulation and contains no 
   assert.match(html, /no baseline route has been requested/i);
   assert.match(html, /do not produce route or risk results/);
   assert.match(html, /Returning with Back\/Forward may preserve it in browser memory/);
-  assert.doesNotMatch(html, /<svg|<canvas|localStorage|sessionStorage/);
+  assert.doesNotMatch(html, /localStorage|sessionStorage/);
+  assert.match(html, /Synthetic dev-mini preview/);
+  assert.match(html, /does not save a scenario or calculate a route/);
 });
