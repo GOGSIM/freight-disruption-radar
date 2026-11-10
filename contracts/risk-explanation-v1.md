@@ -1,5 +1,7 @@
-# Risk explanation v1 — proposed
+# Risk Factors contract
 
-Payload: edge_id (decimal string), model_version (string), probability (finite number 0–1), output_space (raw or probability), base_value (finite number), features (array of {name: nonempty unique string, contribution: finite number}). IDs remain strings to preserve bigint precision.
+Risk Factors uses the Explanation API contract `risk-explanations-v1.md` from participant №3. The canonical fixture is `examples/risk-explanation.json`.
 
-The producer must additionally bind the response to prediction ID, run ID, network release, graph version and risk version. The preview consumes an explicitly supplied payload; it does not query or select production predictions. Empty features means no explanation available, never zero risk. Contributions are SHAP values in the stated output space; they are not causal effects or percentage-point changes unless the producer explicitly uses probability space. Top-10 display is not a complete additive decomposition.
+Use output_scale (raw-margin, log-odds, probability) and top_features ({feature, feature_value, contribution}). The previous output_space/features draft is superseded. edge_id is a canonical signed bigint decimal string. Preserve batch_fingerprint, edge_id, graph_version and model_version; callers can pass these as expected identity to validateExplanation or renderExplanation, which reject mismatches.
+
+SHAP contributions describe uncalibrated model output in the specified scale. They are not changes in the displayed calibrated probability. Top features are a subset, not an additive reconstruction. The page remains a JSON preview; live route selection/API fetching is not implemented.
