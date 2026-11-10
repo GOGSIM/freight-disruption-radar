@@ -173,6 +173,37 @@ class RiskPredictResponse(BaseModel):
     edge_risks: list[EdgeRiskPredictionResponse]
 
 
+class RiskExplanationFactor(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    feature: str
+    feature_value: float = Field(allow_inf_nan=False)
+    contribution: float = Field(allow_inf_nan=False)
+
+
+class RiskExplanationResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    batch_fingerprint: str
+    edge_id: str
+    data_pack: str
+    graph_version: str
+    network_release_id: int
+    hazard_id: str
+    impact_version: str
+    feature_schema_version: str
+    model_version: str
+    calibration_version: str | None
+    predicted_at: datetime
+    feature_cutoff_at: datetime
+    source_release_ids: list[int]
+    probability: float = Field(ge=0, le=1, allow_inf_nan=False)
+    method: str
+    output_scale: Literal["raw-margin", "log-odds", "probability"]
+    base_value: float = Field(allow_inf_nan=False)
+    top_features: list[RiskExplanationFactor]
+
+
 class LineStringGeometry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

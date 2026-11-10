@@ -1,0 +1,22 @@
+{
+  "batch_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "edge_id": "153007590000",
+  "data_pack": "osm-houston-downtown",
+  "graph_version": "osm-houston-downtown-20261012",
+  "network_release_id": 2026101201,
+  "hazard_id": "osm-houston-downtown:example:hazard-1",
+  "impact_version": "intersects-v1",
+  "feature_schema_version": "risk-features-v1",
+  "model_version": "example-w12-model",
+  "calibration_version": "platt-logit-v1",
+  "predicted_at": "2026-11-10T00:00:00Z",
+  "feature_cutoff_at": "2026-11-09T00:00:00Z",
+  "source_release_ids": [11, 12],
+  "probability": 0.4,
+  "method": "tree-shap",
+  "output_scale": "raw-margin",
+  "base_value": -0.2,
+  "top_features": [
+    {"feature": "hazard_severity", "feature_value": 0.8, "contribution": 0.3}
+  ]
+}

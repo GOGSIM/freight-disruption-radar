@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -197,10 +197,17 @@ class RiskModelService:
         repository: FeatureRepository,
         *,
         clock: Callable[[], datetime] | None = None,
+        prediction_store: Any | None = None,
+        artifact_metadata: dict[str, Any] | None = None,
+        artifact_uri: str | None = None,
     ) -> None:
         self.bundle = bundle
         self.repository = repository
         self.clock = clock or (lambda: datetime.now(UTC))
+        self.prediction_store = prediction_store
+        self.artifact_metadata = artifact_metadata
+        self.artifact_uri = artifact_uri
+        self.approved_data_packs: set[str] = set()
 
     @classmethod
     def from_artifact(
@@ -209,9 +216,11 @@ class RiskModelService:
         repository: FeatureRepository,
         *,
         clock: Callable[[], datetime] | None = None,
+        prediction_store: Any | None = None,
     ) -> RiskModelService:
-        bundle, _metadata = load_artifact(artifact_dir)
-        return cls(bundle, repository, clock=clock)
+        bundle, metadata = load_artifact(artifact_dir)
+        return cls(bundle, repository, clock=clock, prediction_store=prediction_store,
+                   artifact_metadata=metadata, artifact_uri=str(Path(artifact_dir).resolve()))
 
     def predict(
         self,
@@ -222,6 +231,10 @@ class RiskModelService:
         impact_version: str,
         model_version: str | None = None,
     ) -> RiskPredictionBatch:
+        if data_pack not in {"dev-mini", "osm-houston-downtown"}:
+            raise RiskServiceUnavailable("Risk inference is unavailable for this data pack")
+        if data_pack == "osm-houston-downtown" and data_pack not in self.approved_data_packs:
+            raise RiskServiceUnavailable("Houston model and held-out features are not approved")
         if model_version is not None and model_version != self.bundle.model_version:
             raise RiskContextMismatch(
                 f"requested model {model_version} is not loaded; active={self.bundle.model_version}"
@@ -232,6 +245,12 @@ class RiskModelService:
             graph_version=graph_version,
             impact_version=impact_version,
         )
+        network_releases = {row.network_release_id for row in rows}
+        if len(network_releases) > 1 or (
+            data_pack == "osm-houston-downtown"
+            and network_releases and network_releases != {2026101201}
+        ):
+            raise RiskContextMismatch("feature network release mismatch")
         seen: set[str] = set()
         expected_context = (data_pack, hazard_id, graph_version, impact_version)
         for row in rows:
@@ -267,7 +286,7 @@ class RiskModelService:
             ),
             key=lambda item: int(item.edge_id),
         )
-        return RiskPredictionBatch(
+        batch = RiskPredictionBatch(
             hazard_id=hazard_id,
             data_pack=data_pack,
             graph_version=graph_version,
@@ -277,6 +296,30 @@ class RiskModelService:
             predicted_at=self.clock(),
             edge_risks=edge_risks,
         )
+        if self.prediction_store is not None:
+            try:
+                from ml.inference.explanations import explain_rows
+                from ml.inference.identity import batch_fingerprint
+
+                if self.artifact_metadata is None or self.artifact_uri is None:
+                    raise ValueError("trusted artifact metadata is unavailable")
+                self.prediction_store.record(
+                    batch, rows, explain_rows(self.bundle, rows), self.artifact_metadata,
+                    self.artifact_uri, batch_fingerprint(batch),
+                )
+            except Exception as exc:
+                raise RiskServiceUnavailable(
+                    f"prediction lineage could not be persisted: {type(exc).__name__}"
+                ) from exc
+        return batch
+
+    def explain(self, fingerprint: str, edge_id: str) -> dict[str, Any] | None:
+        if self.prediction_store is None:
+            raise RiskServiceUnavailable("prediction registry is unavailable")
+        try:
+            return self.prediction_store.explanation(fingerprint, edge_id)
+        except Exception as exc:
+            raise RiskServiceUnavailable("stored explanation is unavailable") from exc
 
 
 class UnavailableRiskService:
@@ -284,4 +327,7 @@ class UnavailableRiskService:
         self.reason = reason
 
     def predict(self, **_kwargs: object) -> RiskPredictionBatch:
+        raise RiskServiceUnavailable(self.reason)
+
+    def explain(self, _fingerprint: str, _edge_id: str) -> dict[str, Any] | None:
         raise RiskServiceUnavailable(self.reason)

@@ -38,6 +38,15 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--dataset", required=True)
     compare.add_argument("--artifact-dir", required=True)
     compare.add_argument("--report")
+    final = commands.add_parser(
+        "week12-final", help="Audit and train on a Houston historical export"
+    )
+    final.add_argument("--dataset", required=True)
+    final.add_argument("--manifest", required=True)
+    final.add_argument("--artifact-dir", required=True)
+    final.add_argument("--report", required=True)
+    final.add_argument("--features-output", required=True,
+                       help="Ignored inference export for held-out Houston hazards")
     return parser
 
 
@@ -50,6 +59,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     observations = load_observations(args.dataset)
+    if args.command == "week12-final":
+        from ml.training.week12 import train_week12, validate_export
+
+        manifest = validate_export(args.dataset, args.manifest, observations)
+        result = train_week12(observations, dataset_sha256=sha256_file(args.dataset))
+        report = result.report()
+        report["export"] = manifest
+        _write_heldout_features(args.features_output, result.split.test)
+        report["heldout_features_sha256"] = sha256_file(args.features_output)
+        save_artifact(result.winner, args.artifact_dir,
+                      dataset_sha256=sha256_file(args.dataset), report=report)
+        _write_report(args.report, report)
+        print(f"week12 model ready: {result.winner.model_version}")
+        return 0
     if args.command == "audit-leakage":
         report = audit_leakage(observations).as_dict()
         _write_report(args.report, report)
@@ -83,6 +106,29 @@ def _write_report(path: str | None, payload: dict[str, object]) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _write_heldout_features(path: str, rows: list) -> None:
+    from ml.features.schema import RiskFeatureVector
+
+    grouped = {}
+    for row in rows:
+        features = RiskFeatureVector.model_validate({
+            key: getattr(row, key) for key in RiskFeatureVector.model_fields
+        })
+        grouped.setdefault(row.hazard_id, {}).setdefault(row.impact_version, []).append(
+            features.model_dump(mode="json")
+        )
+    hazards = [
+        {"data_pack": "osm-houston-downtown", "hazard_id": hazard_id,
+         "calculations": [
+             {"graph_version": "osm-houston-downtown-20261012",
+              "impact_version": impact_version, "status": "ready", "features": features}
+             for impact_version, features in sorted(calculations.items())
+         ]}
+        for hazard_id, calculations in sorted(grouped.items())
+    ]
+    _write_report(path, {"export_version": "risk-feature-export-v1", "hazards": hazards})
 
 
 if __name__ == "__main__":

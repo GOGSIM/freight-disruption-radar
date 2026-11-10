@@ -256,7 +256,9 @@ def create_scenario(payload: ScenarioCreate, request: Request):
         if edge_id not in known or edge_id in seen:
             raise HTTPException(422, "Unknown or duplicate scenario edge ID")
         if override.risk_override is not None and payload.data_pack != "dev-mini":
-            raise HTTPException(422, "Risk override requires supported dev-mini risk context")
+            approved = getattr(request.app.state.risk_service, "approved_data_packs", set())
+            if payload.data_pack != "osm-houston-downtown" or payload.data_pack not in approved:
+                raise HTTPException(422, "Risk override requires an approved risk model")
         seen.add(edge_id)
     try:
         return scenario_store.create_scenario(payload.model_dump())
@@ -316,7 +318,9 @@ def run_scenario_route(payload: RouteCompareRequest, request: Request, response:
     if manual_risk and payload.risk_context is None:
         raise HTTPException(422, "Scenario risk overrides require risk_context")
     if payload.risk_context is not None and payload.data_pack != "dev-mini":
-        raise HTTPException(503, "Risk inference is unavailable for this data pack")
+        approved = getattr(request.app.state.risk_service, "approved_data_packs", set())
+        if payload.data_pack != "osm-houston-downtown" or payload.data_pack not in approved:
+            raise HTTPException(503, "Risk inference is unavailable for this data pack")
     try:
         source = routing._resolve_node(snapshot, explicit_node_id=payload.origin_node_id,
                                        coordinate=payload.origin)

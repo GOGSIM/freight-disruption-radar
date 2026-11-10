@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import secrets
 from collections.abc import Callable
 from datetime import date, datetime
@@ -33,6 +34,7 @@ from backend.app.schemas import (
     HazardListItem,
     ImpactSummary,
     RegionResponse,
+    RiskExplanationResponse,
     RiskPredictionResponse,
     RiskPredictRequest,
     RiskPredictResponse,
@@ -199,7 +201,9 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
 
 
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
-def compare_routes(payload: RouteCompareRequest, request: Request, response: Response) -> RouteComparisonResponse:
+def compare_routes(
+    payload: RouteCompareRequest, request: Request, response: Response
+) -> RouteComparisonResponse:
     if payload.scenario_id is not None:
         from backend.app.scenarios import run_scenario_route
 
@@ -290,6 +294,27 @@ def predict_risk(payload: RiskPredictRequest, request: Request) -> RiskPredictRe
         ) from exc
     except RiskContextMismatch as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get(
+    "/risk/explanations/{batch_fingerprint}/{edge_id}",
+    response_model=RiskExplanationResponse,
+)
+def risk_explanation(
+    batch_fingerprint: str, edge_id: str, request: Request
+) -> RiskExplanationResponse:
+    if not re.fullmatch(r"[0-9a-f]{64}", batch_fingerprint) or not re.fullmatch(
+        r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)", edge_id
+    ) or not -(2**63) <= int(edge_id) <= 2**63 - 1:
+        raise HTTPException(status_code=422, detail="Invalid batch fingerprint or edge ID")
+    service = request.app.state.risk_service
+    try:
+        record = service.explain(batch_fingerprint, edge_id)
+    except RiskServiceUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Prediction explanation not found")
+    return RiskExplanationResponse.model_validate(record)
 
 
 @router.get("/exposure/options")

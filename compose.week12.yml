@@ -1,0 +1,10 @@
+services:
+  api:
+    environment:
+      RISK_FEATURE_SOURCE: json
+      RISK_FEATURES_PATH: /app/week12/features.json
+      RISK_ARTIFACT_DIR: /app/week12/artifact
+      RISK_PREDICTION_STORE: postgres
+    volumes:
+      - ${W12_FEATURES_PATH:?Set W12_FEATURES_PATH}:/app/week12/features.json:ro
+      - ${W12_ARTIFACT_DIR:?Set W12_ARTIFACT_DIR}:/app/week12/artifact:ro
