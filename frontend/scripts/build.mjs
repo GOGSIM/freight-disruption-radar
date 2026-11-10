@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {loadEuMapData} from "./eu-map-data.mjs";
 
 import {
   routePlannerStops,
@@ -611,32 +612,9 @@ for (const [source, target] of [
   await copyFile(resolve(root, source), resolve(root, "dist", target));
 }
 
-// A small, checksummed OSM fixture supplies local road geometry. The full graph
-// figures come from its published control-route manifest, not invented map data.
-const euFixture = JSON.parse(await readFile(resolve(root, "../data/sample/eu-osm-offline/expected-route.json"), "utf8"));
-const euControl = JSON.parse(await readFile(resolve(root, "../data/packs/eu-nl-de-be-2024/routing/control-routes.json"), "utf8"));
-const euRoadCsv = await readFile(resolve(root, "../data/sample/eu-osm-offline/road_edges.csv"), "utf8");
-const euRoadFeatures = euRoadCsv.trim().split(/\r?\n/).slice(1).map(line => {
-  const quote = line.indexOf(',"');
-  if (quote < 0 || !line.endsWith('"')) throw new Error("Invalid EU fixture road CSV");
-  const [edgeId, fromNode, toNode, distance, , osmWay, roadClass] = line.slice(0, quote).split(",");
-  return {type: "Feature", properties: {edge_id: edgeId, from_node: fromNode,
-    to_node: toNode, distance_m: Number(distance), osm_way_id: osmWay, road_class: roadClass},
-  geometry: {type: "LineString", coordinates: JSON.parse(line.slice(quote + 2, -1))}};
-});
-const euById = new Map(euRoadFeatures.map(feature => [feature.properties.edge_id, feature]));
-const euRouteFeatures = euFixture.edge_ids.map(id => {
-  const feature = euById.get(id);
-  if (!feature) throw new Error(`Missing EU route edge ${id}`);
-  return feature;
-});
-const euDistance = euRouteFeatures.reduce((sum, feature) => sum + feature.properties.distance_m, 0);
-if (Math.abs(euDistance - euFixture.distance_m) > 0.01) throw new Error("EU fixture route distance mismatch");
-await writeFile(resolve(root, "dist/eu-map-data.json"), JSON.stringify({
-  control: euControl, fixture: euFixture,
-  roads: {type: "FeatureCollection", features: euRoadFeatures},
-  route: {type: "FeatureCollection", features: euRouteFeatures},
-}));
+// A small OSM fixture supplies local geometry; the published control-route
+// manifest supplies the full graph figures.
+await writeFile(resolve(root, "dist/eu-map-data.json"), JSON.stringify(await loadEuMapData()));
 await copyFile(resolve(root, "src/features/eu-map/eu-map.html"), resolve(root, "dist/eu-map.html"));
 await copyFile(resolve(root, "src/features/eu-map/eu-map.js"), resolve(root, "dist/eu-map.js"));
 
