@@ -99,12 +99,21 @@ class ModelBundle:
     feature_schema_version: str
     preprocessor: FeaturePreprocessor
     estimator: Any
+    calibrator: Any | None = None
+    calibration_version: str | None = None
+    decision_threshold: float | None = None
 
     def predict_probabilities(self, rows: list[RiskFeatureVector]) -> list[float]:
         if not rows:
             return []
         matrix = self.preprocessor.transform(rows)
         values = self.estimator.predict_proba(matrix)[:, 1]
+        if self.calibrator is not None:
+            import numpy as np
+
+            clipped = np.clip(values, 1e-12, 1 - 1e-12)
+            logits = np.log(clipped / (1 - clipped)).reshape(-1, 1)
+            values = self.calibrator.predict_proba(logits)[:, 1]
         probabilities = [float(value) for value in values]
         if any(not math.isfinite(value) or not 0.0 <= value <= 1.0 for value in probabilities):
             raise ValueError("model returned a non-finite or out-of-range probability")
@@ -221,6 +230,9 @@ def save_artifact(
         "transformed_feature_names": list(bundle.preprocessor.output_names),
         "report": report,
     }
+    if bundle.calibrator is not None:
+        metadata["calibration_version"] = bundle.calibration_version
+        metadata["decision_threshold"] = bundle.decision_threshold
     (target / METADATA_FILENAME).write_text(
         json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -251,6 +263,10 @@ def load_artifact(target_dir: str | Path) -> tuple[ModelBundle, dict[str, Any]]:
         raise ValueError("model feature schema does not match metadata")
     if list(predictor_names(bundle.feature_schema_version)) != metadata.get("predictor_names"):
         raise ValueError("model predictor order does not match metadata")
+    if bundle.calibration_version != metadata.get("calibration_version"):
+        raise ValueError("model calibration version does not match metadata")
+    if bundle.decision_threshold != metadata.get("decision_threshold"):
+        raise ValueError("model decision threshold does not match metadata")
     return bundle, metadata
 
 
