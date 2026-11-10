@@ -1,0 +1,9 @@
+{
+  "name": "Закрытая дорога",
+  "data_pack": "dev-mini",
+  "graph_version": "dev-mini-v1",
+  "network_release_id": 1,
+  "overrides": [
+    {"edge_id": "101", "blocked": true}
+  ]
+}

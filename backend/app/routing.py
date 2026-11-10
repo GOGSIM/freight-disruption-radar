@@ -174,6 +174,8 @@ def compare_shortest_route(
     risk_service: Any | None = None,
 ) -> RouteComparisonResponse:
     registry = registry or build_router_registry()
+    if request.scenario_id is not None:
+        raise RouterBindingUnavailable("Scenario requests require the Scenario API orchestration")
     if request.data_pack == "eu-nl-de-be-2024" and request.risk_context is not None:
         raise RiskServiceUnavailable(
             "EU risk inference is unavailable: no validated EU feature calculation or model"

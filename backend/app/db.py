@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.app.settings import psycopg_database_url
 
-EXPECTED_ALEMBIC_VERSION = "202610230001"
+EXPECTED_ALEMBIC_VERSION = "202611090001"
 FOUNDATION_TABLES = (
     "meta.data_sources",
     "meta.dataset_releases",
@@ -22,6 +22,9 @@ FOUNDATION_TABLES = (
     "core.freight_flows",
     "analytics.od_route_assignments",
     "analytics.od_route_edges",
+    "analytics.scenarios",
+    "analytics.scenario_edge_overrides",
+    "analytics.scenario_results",
     "analytics.route_graph_snapshots",
     "analytics.mv_edge_freight_load",
     "analytics.impact_runs",

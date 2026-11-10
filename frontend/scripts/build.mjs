@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {loadEuMapData} from "./eu-map-data.mjs";
 
 import {
   routePlannerStops,
@@ -567,10 +568,24 @@ console.log("frontend demo build ok");
 
 // Week 8 participant 2: a draft-only workspace, not a scenario backend.
 await copyFile(resolve(root, "src/features/scenarios/scenarios.html"), resolve(root, "dist/scenarios.html"));
+await copyFile(resolve(root, "src/features/scenario-simulator/simulator.html"), resolve(root, "dist/scenario-simulator.html"));
+await copyFile(resolve(root, "src/features/scenario-simulator/simulator.js"), resolve(root, "dist/scenario-simulator.js"));
+await copyFile(resolve(root, "src/features/scenario-simulator/simulator-core.js"), resolve(root, "dist/scenario-simulator-core.js"));
 await writeFile(resolve(root, "dist/scenarios.js"), (await readFile(
   resolve(root, "src/features/scenarios/scenarios.js"), "utf8",
 )).replace("../routing/route-planner.js", "./route-planner.js"));
 await writeFile(resolve(root, "dist/scenarios-config.json"), JSON.stringify({ request: routeRequest }, null, 2) + "\n");
+
+// W11 full routing UI; keep the draft/participant-1 preview as a separate view.
+await copyFile(resolve(root, "src/features/scenarios/workspace.html"), resolve(root, "dist/scenario-workspace.html"));
+for (const script of ["scenario-workspace.js", "scenario-workspace-page.js"]) {
+  await writeFile(resolve(root, "dist", script), (await readFile(
+    resolve(root, "src/features/scenarios", script), "utf8"
+  )).replaceAll("../routing/route-planner.js", "./route-planner.js")
+    .replaceAll("../map/road-map.js", "./road-map.js")
+    .replaceAll("../map/map-route-config.js", "./map-route-config.js"));
+}
+await writeFile(resolve(root, "dist/scenario-workspace-config.json"), JSON.stringify({apiUrl, request: routeRequest}));
 
 for (const [source, target] of [
   ["src/features/freight/analytics.html", "analytics.html"],
@@ -596,6 +611,12 @@ for (const [source, target] of [
 ]) {
   await copyFile(resolve(root, source), resolve(root, "dist", target));
 }
+
+// A small OSM fixture supplies local geometry; the published control-route
+// manifest supplies the full graph figures.
+await writeFile(resolve(root, "dist/eu-map-data.json"), JSON.stringify(await loadEuMapData()));
+await copyFile(resolve(root, "src/features/eu-map/eu-map.html"), resolve(root, "dist/eu-map.html"));
+await copyFile(resolve(root, "src/features/eu-map/eu-map.js"), resolve(root, "dist/eu-map.js"));
 
 const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import date, datetime
 from typing import TypeVar
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 
 from backend.app import db
 from backend.app.fixtures import load_example
@@ -48,6 +48,7 @@ from ml.inference.service import (
 )
 
 ERROR_RESPONSES = {
+    403: {"model": ApiErrorEnvelope, "description": "Browser origin not allowed"},
     404: {"model": ApiErrorEnvelope, "description": "Resource not found"},
     409: {"model": ApiErrorEnvelope, "description": "Version or context conflict"},
     422: {"model": ApiErrorEnvelope, "description": "Invalid request"},
@@ -198,7 +199,11 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
 
 
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
-def compare_routes(payload: RouteCompareRequest, request: Request) -> RouteComparisonResponse:
+def compare_routes(payload: RouteCompareRequest, request: Request, response: Response) -> RouteComparisonResponse:
+    if payload.scenario_id is not None:
+        from backend.app.scenarios import run_scenario_route
+
+        return run_scenario_route(payload, request, response)
     try:
         return compare_shortest_route(
             payload,
