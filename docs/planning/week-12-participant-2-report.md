@@ -92,3 +92,20 @@ joint review; PR до него draft. Полный hazard→prediction→explana
 safe route→block→new route закрывается после этих зависимостей и совместной
 приёмки. Scope №2 и недостающие командные зависимости перечислены отдельно.
 Merge в main этим агентом не выполнялся.
+## Исправления по ревью GOGSIM — 10 ноября 2026
+
+- Геометрии сегментов и полного маршрута используют общий построитель,
+  ориентирующий каждое ребро по from/to узлам. Направление первой геометрии
+  также проверяется; сохранённые file/PostGIS coordinates не изменяются.
+  Четыре регрессионных API/native случая разворачивают первый/средний stored
+  segment для обоих источников и сравнивают диагностику с прежним REST route.
+- Успешный HTTP 200 с недостижимым сценарием сохраняет проверенный envelope,
+  baseline segments и result ID. Очищается scenario comparison; reset по-прежнему
+  сбрасывает диагностику. Добавлен frontend regression test.
+- Полный Python/native suite: 322 passed, 95 skipped, 44 subtests; frontend:
+  138 passed, production build passed. Целевые W12/W9/W10 API/native: 54 passed;
+  Ruff пройден. Native C++ и frozen response schemas не изменены.
+- Для текущей совместимости проверяются main `0f1102f`, наша W13 №49 и
+  открытые №50 (ML/Explanation) / №51 (Risk Factors); замечания к peer-контрактам
+  публикуются отдельно от исправления нашей ветки. Итоговые SHA, результаты
+  интеграции и exact-head CI фиксируются в PR.

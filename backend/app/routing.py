@@ -418,9 +418,14 @@ def _variant_from_route(snapshot: RoadGraphSnapshot, route: dict[str, Any]) -> R
     )
 
 
-def _route_geometry(snapshot: RoadGraphSnapshot, edge_ids: list[int]) -> dict[str, Any] | None:
+def _route_edge_geometries(
+    snapshot: RoadGraphSnapshot, edge_ids: list[int]
+) -> list[dict[str, Any]]:
+    """Orient each stored shape by its directed graph endpoints, including the first edge."""
     if not edge_ids:
-        return None
+        return []
+    edges = {edge.edge_id: edge for edge in snapshot.edges}
+    positions = {node.node_id: [node.lon, node.lat] for node in snapshot.nodes}
     if _uses_postgis(snapshot):
         rows = db.route_edge_geometries(
             edge_ids, snapshot.network_release_id, snapshot.graph_version
@@ -429,22 +434,37 @@ def _route_geometry(snapshot: RoadGraphSnapshot, edge_ids: list[int]) -> dict[st
             raise ValueError("PostGIS route geometry does not match ordered C++ edge IDs")
         geometries = [row["geometry"]["coordinates"] for row in rows]
     else:
-        edges = {edge.edge_id: edge for edge in snapshot.edges}
         geometries = []
         for edge_id in edge_ids:
             edge = edges[edge_id]
             if edge.geometry is None:
                 raise ValueError(f"Road edge {edge_id} is missing geometry")
             geometries.append(edge.geometry)
-    coordinates: list[list[float]] = []
-    for raw_geometry in geometries:
+    result = []
+    for edge_id, raw_geometry in zip(edge_ids, geometries, strict=True):
+        edge = edges[edge_id]
         segment = [[float(lon), float(lat)] for lon, lat in raw_geometry]
+        origin, destination = positions[edge.from_node], positions[edge.to_node]
+        if _same_position(segment[0], origin) and _same_position(segment[-1], destination):
+            pass
+        elif _same_position(segment[-1], origin) and _same_position(segment[0], destination):
+            segment.reverse()
+        else:
+            raise ValueError(f"Road edge {edge_id} geometry does not match directed endpoints")
+        result.append({"type": "LineString", "coordinates": segment})
+    return result
+
+
+def _route_geometry(snapshot: RoadGraphSnapshot, edge_ids: list[int]) -> dict[str, Any] | None:
+    if not edge_ids:
+        return None
+    coordinates: list[list[float]] = []
+    for geometry in _route_edge_geometries(snapshot, edge_ids):
+        segment = geometry["coordinates"]
         if not coordinates:
             coordinates.extend(segment)
         elif _same_position(coordinates[-1], segment[0]):
             coordinates.extend(segment[1:])
-        elif _same_position(coordinates[-1], segment[-1]):
-            coordinates.extend(reversed(segment[:-1]))
         else:
             raise ValueError("Ordered road edge geometries are not contiguous")
     return {"type": "LineString", "coordinates": coordinates}

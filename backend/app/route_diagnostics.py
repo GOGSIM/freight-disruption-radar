@@ -165,11 +165,14 @@ def _branch(snapshot, native, risk_version, aware):
             raise ValueError("native variants disagree on reachability")
         variants[name] = routing._variant_from_route(snapshot, result["route"])
         traces[name] = []
-        for segment in result["segments"]:
+        geometries = routing._route_edge_geometries(
+            snapshot, [int(segment["edge_id"]) for segment in result["segments"]]
+        )
+        for segment, geometry in zip(result["segments"], geometries, strict=True):
             value = dict(segment)
             for key in ("edge_id", "from_node_id", "to_node_id"):
                 value[key] = str(value[key])
-            value["geometry"] = routing._route_geometry(snapshot, [int(value["edge_id"])])
+            value["geometry"] = geometry
             traces[name].append(Segment.model_validate(value))
     return DiagnosticBranch(
         status="ok",

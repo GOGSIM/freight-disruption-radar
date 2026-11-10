@@ -190,7 +190,11 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
           envelope = validateDiagnostics(result.payload, state.roads, calculationRequest, entries);
           if (!envelope.baseline.comparison) throw new Error("Baseline route is unreachable.");
           state = {...state, baseline: envelope.baseline.comparison};
-          if (envelope.scenario.status === "unreachable") throw new ScenarioApiError("Route is unreachable under scenario overrides", 404, result.resultId);
+          if (envelope.scenario.status === "unreachable") {
+            state = {...state, phase: "ready", comparison: null, diagnostics: envelope,
+              resultId: result.resultId, unreachable: true, error: "Route is unreachable under scenario overrides"};
+            emit(); return;
+          }
           result.payload = envelope.scenario.comparison;
         }
         validateComparison(result.payload, state.roads);

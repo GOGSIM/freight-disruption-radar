@@ -1,6 +1,7 @@
 """Real Scenario API/native integration; W11 fixture explicitly doubles storage/model."""
 
 import copy
+from dataclasses import replace
 
 import pytest
 
@@ -21,6 +22,53 @@ REQUEST = {
     "risk_context": {"hazard_id": "test-hazard", "impact_version": "test-impact", "risk_lambda": 2},
 }
 PATH = "/api/v1/routes/compare-diagnostics"
+
+
+@pytest.mark.parametrize("edge_id", [101, 103])
+@pytest.mark.parametrize("source", ["file", "postgis"])
+def test_reversed_stored_shapes_keep_directed_route_and_segment_geometry(
+    scenario_client, monkeypatch, edge_id, source
+):
+    from backend.app import routing
+
+    entry = scenario_client.app.state.router_registry.entry_for("dev-mini")
+    original = scenario_client.post(PATH, json=REQUEST).json()["baseline"]
+    if source == "file":
+        entry.snapshot = replace(
+            entry.snapshot,
+            edges=tuple(
+                edge.model_copy(update={"geometry": list(reversed(edge.geometry))})
+                if edge.edge_id == edge_id
+                else edge
+                for edge in entry.snapshot.edges
+            ),
+        )
+    else:
+        edges = {edge.edge_id: edge for edge in entry.snapshot.edges}
+        monkeypatch.setattr(routing, "_uses_postgis", lambda snapshot: True)
+        monkeypatch.setattr(
+            routing.db,
+            "route_edge_geometries",
+            lambda ids, *_: [
+                {
+                    "edge_id": str(i),
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": list(reversed(edges[i].geometry))
+                        if i == edge_id
+                        else edges[i].geometry,
+                    },
+                }
+                for i in ids
+            ],
+        )
+    response = scenario_client.post(PATH, json=REQUEST)
+    assert response.status_code == 200, response.text
+    assert response.json()["baseline"] == original
+    # The shared builder keeps the previous route API coherent with diagnostics.
+    comparison = scenario_client.post("/api/v1/routes/compare", json=REQUEST)
+    assert comparison.status_code == 200, comparison.text
+    assert comparison.json() == original["comparison"]
 
 
 def test_real_api_one_batch_manual_provenance_persistence_and_baseline(

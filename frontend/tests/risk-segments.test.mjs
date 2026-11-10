@@ -90,3 +90,32 @@ test("late paired response after reset cannot restore old trace or scenario geom
   assert.equal(controller.getState().diagnostics, null);
   assert.equal(controller.getState().comparison, null);
 });
+
+test("unreachable paired scenario preserves selectable baseline diagnostics and saved identity", async () => {
+  let computed;
+  const resultId = "11111111-1111-4111-8111-111111111111";
+  const api = server({compute: body => {
+    computed = structuredClone(fixture);
+    computed.context.request = body;
+    computed.scenario = {status: "unreachable", comparison: null, segments: {shortest: [], safest: []}};
+    return {ok: true, status: 200, json: async () => computed, headers: {get: () => resultId}};
+  }});
+  const controller = createScenarioWorkspace({apiUrl: "http://local/api/v1", fetcher: api.fetcher, diagnostics: true});
+  const baselineRequest = {...request}; delete baselineRequest.scenario_id;
+  await controller.load(baselineRequest);
+  controller.edit("103", true, "");
+  await controller.apply("No exit");
+  const state = controller.getState();
+  assert.equal(state.phase, "ready", state.error);
+  assert.equal(state.unreachable, true);
+  assert.equal(state.resultId, resultId);
+  assert.equal(state.comparison, null);
+  assert.deepEqual(state.diagnostics, computed);
+  assert.deepEqual(state.baseline, computed.baseline.comparison);
+  assert.ok(state.diagnostics.baseline.segments.shortest.length > 0);
+  assert.ok(state.diagnostics.baseline.segments.safest.length > 0);
+  assert.equal(state.diagnostics.scenario.comparison, null);
+  controller.reset();
+  assert.equal(controller.getState().diagnostics, null);
+  assert.equal(controller.getState().unreachable, false);
+});
