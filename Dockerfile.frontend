@@ -6,6 +6,8 @@ RUN npm ci
 COPY frontend ./
 COPY contracts /app/contracts
 COPY data/sample/dev-mini /app/data/sample/dev-mini
+COPY data/sample/eu-osm-offline /app/data/sample/eu-osm-offline
+COPY data/packs/eu-nl-de-be-2024/routing/control-routes.json /app/data/packs/eu-nl-de-be-2024/routing/control-routes.json
 
 ARG VITE_API_URL=http://localhost:8000/api/v1
 ARG VITE_API_MODE=api

@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {loadEuMapData} from "./eu-map-data.mjs";
 
 import {
   routePlannerStops,
@@ -610,6 +611,12 @@ for (const [source, target] of [
 ]) {
   await copyFile(resolve(root, source), resolve(root, "dist", target));
 }
+
+// A small OSM fixture supplies local geometry; the published control-route
+// manifest supplies the full graph figures.
+await writeFile(resolve(root, "dist/eu-map-data.json"), JSON.stringify(await loadEuMapData()));
+await copyFile(resolve(root, "src/features/eu-map/eu-map.html"), resolve(root, "dist/eu-map.html"));
+await copyFile(resolve(root, "src/features/eu-map/eu-map.js"), resolve(root, "dist/eu-map.js"));
 
 const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
