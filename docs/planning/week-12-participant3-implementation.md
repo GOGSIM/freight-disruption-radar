@@ -74,3 +74,10 @@ only.
 - Docker daemon was unavailable. No real Houston export was present in the
   workspace. No real-data metrics, complete native/API/UI checkpoint, or
   exact-head GitHub CI outcome is claimed.
+- Temporary uncommitted integration of participant 3 `119ff5a` with PR #47
+  `38c66d9` merged without text conflicts. Its newly built Release pybind
+  passed the W12 boundary tests (40 passed), and the full combined Python/native
+  suite passed (332 passed, 91 skipped, 44 subtests). Combined frontend
+  typecheck, 138 tests and production build passed locally on Node 26; CI's
+  required Node 24 and the real PostGIS/Compose run remain pending. The
+  integration worktree was removed; PR #47 commits remain outside this branch.
