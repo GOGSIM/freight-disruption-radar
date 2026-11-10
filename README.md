@@ -1,81 +1,63 @@
 # Freight Disruption Radar
 
-> Система мониторинга сбоев грузовых перевозок: объединяет грузопотоки, дорожный граф и природные угрозы, показывает их на карте и строит маршруты через нативный C++-движок.
+Мониторинг грузопотоков, дорожной сети и природных угроз с картой, аналитикой и маршрутизацией через C++20. Текущий этап — **Week 10: International POC**. Синтетический `dev-mini` остаётся воспроизводимым MVP; отдельно доступны реальный граф Хьюстона и европейский дорожный коридор.
 
-`Week 8 synthetic MVP + Week 7 exposure integrated` · `Python 3.11+` · `C++20` · `FastAPI` · `PostgreSQL + PostGIS` · `MapLibre GL`
-
----
+`Python >=3.11,<3.14` · `C++20` · `FastAPI` · `PostgreSQL/PostGIS` · `MapLibre GL` · `Node.js 24`
 
 ## Содержание
 
-- [Текущее состояние](#текущее-состояние)
-- [Что умеет проект](#что-умеет-проект)
+- [Состояние проекта](#состояние-проекта)
 - [Быстрый запуск](#быстрый-запуск)
-- [Полное локальное окружение](#полное-локальное-окружение)
-- [Архитектура](#архитектура)
-- [API](#api)
-- [ETL и наборы данных](#etl-и-наборы-данных)
+- [Европейские данные W10](#европейские-данные-w10)
+- [Локальная разработка](#локальная-разработка)
+- [Архитектура и API](#архитектура-и-api)
+- [Наборы данных и ETL](#наборы-данных-и-etl)
 - [Frontend](#frontend)
-- [Тестирование](#тестирование)
+- [Проверки](#проверки)
 - [Структура репозитория](#структура-репозитория)
 - [Конфигурация](#конфигурация)
-- [Команда и зоны ответственности](#команда-и-зоны-ответственности)
-- [Pull Request и обязательное ревью](#pull-request-и-обязательное-ревью)
-- [Ограничения текущей версии](#ограничения-текущей-версии)
+- [Границы текущей версии](#границы-текущей-версии)
+- [Разработка и ревью](#разработка-и-ревью)
 - [Полный план на 16 недель](#28-полный-план-на-16-недель)
 
-## Текущее состояние
+## Состояние проекта
 
-Проект доведён до воспроизводимого synthetic `dev-mini` MVP Week 8 с интегрированной
-Week 7 freight exposure: чистый Compose-старт поднимает PostGIS, повторяемый bootstrap,
-API с DB-backed inference, нативный routing и статический frontend. Публичный контракт
-зафиксирован как OpenAPI `1.0.0`.
+Код W10 объединяет прежний US synthetic MVP, source-neutral ETL, реальный EU OSM routing POC и отдельную EU аналитику. Это разные уровни готовности данных:
 
-| Область | Реализовано сейчас |
+| Область | Реализовано |
 |---|---|
-| Database | Alembic до `202610220001`: PostGIS road/hazard/impact, OD assignments, immutable graph snapshots и edge-level freight view; новой Week 8 схемы нет |
-| ETL | Provider pipeline для FAF, road graph и NOAA/FEMA/GDACS; bootstrap повторно использует идентичный `dev-mini` graph, загружает synthetic freight/OD routes и обновляет impacts |
-| Routing | Native `shortest_path_with_risk` и `risk_aware_path`; shortest/safest сравнение получает модельный overlay через pybind11 |
-| Backend | FastAPI/OpenAPI `1.0.0`, единый error envelope и request ID, readiness, exposure API и DB-backed edge-level risk features для `dev-mini` |
-| Frontend | Dashboard, freight exposure и объединённая MapLibre-карта доступны из статического Compose-сервиса после API healthcheck |
-| Data | Детерминированный `dev-mini` остаётся Week 8 acceptance pack; реальный OSM snapshot центра Хьюстона сохранён отдельно |
-| ML | Trusted synthetic artifact собирается в API image; PostGIS impact + versioned edge freight features проходят inference и передаются в нативный safest route |
+| База | Alembic/PostGIS, версионированные источники, дорожные графы, грузы, события, impacts и OD assignments. Compose выполняет миграции и повторяемый bootstrap `dev-mini`. |
+| ETL | FAF, road graph, NOAA/FEMA/GDACS; W9 Eurostat provider; W10 закреплённые реальные Eurostat и GDACS с проверкой provenance и загрузкой в PostgreSQL. GISCO loader регистрирует настоящие границы NL/DE. |
+| Routing | Общий нативный Dijkstra/A*, pybind11, shortest и risk-aware пути для поддерживаемого US `dev-mini`; для EU опубликован статический направленный OSM-граф с проверенными поворотами и кратчайшими маршрутами. |
+| API | FastAPI `/api/v1`, OpenAPI `1.0.0`, readiness, единый формат ошибок, грузовая и hazard-аналитика, exposure, route comparison, EU read-only snapshot. |
+| Интерфейс | Статическая сборка ES modules: MVP, карты, data packs, freight/exposure/impacts и отдельная EU-страница с границами, событиями и диаграммой тоннажа. |
+| ML | Для `dev-mini` — доверенный synthetic artifact и DB-backed edge features. Для EU API явно отклоняет risk inference: совместимого pre-event датасета и проверенной модели нет. |
 
-> Важно: это воспроизводимый synthetic MVP. Acceptance на реальных NOAA/FEMA/GDACS + FAF
-> данных и общий real-data DoD проекта пока не заявлены.
-
-## Что умеет проект
-
-- валидировать и нормализовать грузопотоки FAF;
-- сводить события NOAA, FEMA и GDACS к единому hazard-контракту;
-- загружать версионированный дорожный snapshot в PostGIS;
-- строить кратчайший путь по синтетическому или реальному OSM-графу;
-- принимать точки как ID узлов или WGS84-координаты;
-- собирать геометрию маршрута из файлов snapshot либо из PostGIS;
-- отдавать fixture-данные без БД и автоматически использовать PostgreSQL, когда он настроен;
-- строить и проверять historical ML features, сравнивать три модели и обслуживать доверенный artifact;
-- отображать freight metrics, угрозы, дороги и маршрут в браузере.
+**W10 завершена как proof of concept**, а не как готовая система оценки риска европейских перевозок. Подробности реализации: [EU API и карта](docs/planning/week-10-delivery.md), [ETL и источники](docs/planning/week-10-participant3.md), [маршрутизатор](docs/planning/week-10-participant-2.md), [совместимость ML](docs/ml/week-10-eu-compatibility.md).
 
 ## Быстрый запуск
 
-Для аналитики и карты используйте полный Compose: он поднимает PostGIS, загружает данные, подключает ранее опубликованный европейский дорожный граф, запускает API и собирает frontend. Выполняйте команду из корня репозитория:
+Нужен Docker с Compose v2. Из корня репозитория:
 
 ```powershell
 docker compose up -d --build
+docker compose ps
 ```
 
-Откройте <http://localhost:8080/>. Главная страница показывает учебный набор `dev-mini`: это схематичный граф на однотонном фоне, а не полный план улиц. [Реальный OSM-граф Хьюстона](http://localhost:8080/data-packs.html?pack=osm-houston-downtown) можно открыть уже сейчас. Страница <http://localhost:8080/international.html> показывает карту реальных границ NL/DE недели 10; для содержимого нужны загруженные GISCO, Eurostat и GDACS согласно [инструкции недели 10](docs/planning/week-10-delivery.md). Сборка frontend указана вверху главной и EU-страницы. Если там нет пометки «Интерфейс недели 10» или время сборки старое, пересоберите `docker compose up -d --build` и обновите страницу через `Ctrl+F5`. Адрес `localhost:5173` относится к отдельно запущенной локальной статической сборке и сам после сборки Compose не обновляется.
+Compose запускает PostGIS, миграции и synthetic bootstrap, материализует опубликованный EU road graph, затем поднимает API и frontend. Проверка:
 
-Ранее загруженный европейский маршрут открывается отдельно: <http://localhost:8080/map.html?data_pack=eu-nl-de-be-2024>. Это реальный статический OSM-граф коридора NL–DE с кратчайшим маршрутом. Он не является подтверждённым маршрутом конкретного груза или расчётом EU ML-риска. Страница `international.html` использует другие, отдельные импорты GISCO/Eurostat/GDACS; её пустые данные не мешают работе дорожного маршрута.
+| Адрес | Что открывается |
+|---|---|
+| <http://localhost:8080/> | `dev-mini` MVP: учебная схема дорог, воздействия и сравнение маршрутов |
+| <http://localhost:8080/data-packs.html?pack=osm-houston-downtown> | реальный OSM-граф центра Хьюстона |
+| <http://localhost:8080/map.html?data_pack=eu-nl-de-be-2024> | статический EU OSM-коридор и кратчайший маршрут |
+| <http://localhost:8080/international.html> | EU границы NL/DE, тоннаж и события после отдельного импорта W10 |
+| <http://localhost:8000/docs> | Swagger UI |
+| <http://localhost:8000/health/ready> | готовность API и БД |
 
-Проверка после запуска:
+Compose **не загружает реальные GISCO, Eurostat и GDACS автоматически**. До их импорта EU аналитика сообщает о недоступности данных; дорожный маршрут работает независимо. Пустая EU аналитика не должна заполняться `dev-mini` или US данными. На страницах указано время сборки frontend; после изменения кода пересоберите образы и обновите браузер через `Ctrl+F5`.
 
-- Swagger UI: <http://localhost:8000/docs>
-- готовность API: <http://localhost:8000/health/ready> (ответ `200`)
-- список наборов данных: <http://localhost:8000/api/v1/data-packs>
-- дороги Хьюстона: <http://localhost:8000/api/v1/roads?data_pack=osm-houston-downtown>
-
-Пример реального OSM-маршрута:
+Для проверки API маршрута Хьюстона:
 
 ```powershell
 $body = @{
@@ -83,28 +65,66 @@ $body = @{
   origin_node_id = "8719227769"
   destination_node_id = "10038109778"
 } | ConvertTo-Json
-
 Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/routes/compare" -ContentType "application/json" -Body $body
 ```
 
-Актуальные ID контрольного маршрута всегда находятся в `data/sample/osm-houston-downtown/expected-route.json`.
+Актуальные контрольные узлы находятся в `data/sample/osm-houston-downtown/expected-route.json`. Для EU используйте координатные пресеты на карте: ID узлов опубликованного графа — производные состояния поворотов, а не OSM node IDs.
 
-Не запускайте отдельный `docker run -p 8000:8000 ... freight-radar-api` для этой аналитики: контейнер без `DATABASE_URL` возвращает `503` на запросы грузов и событий и занимает порт Compose API. Если он уже запущен, остановите его через `Ctrl+C` в его терминале, затем повторите `docker compose up -d --build`.
+## Европейские данные W10
 
-## Полное локальное окружение
+Набор `eu-nl-de-be-2024` разделяет четыре выпуска: дорожный OSM-граф, GISCO границы, Eurostat грузопотоки и GDACS события имеют собственный provenance. Для заполнения EU-страницы нужна работающая PostGIS БД с миграциями и оригинальные байты закреплённых источников. Команды ниже выполняются из корня репозитория в PowerShell с установленными Python-зависимостями:
 
-### Требования
+```powershell
+uv sync --all-extras
+$databaseUrl = uv run python -c "from backend.app.settings import configured_database_url; print(configured_database_url())"
+uv run python -m scripts.fetch_week10_sources all
+```
+
+`fetch_week10_sources` сохраняет Eurostat и GDACS в игнорируемом `data/raw/week-10-eu/` и сверяет SHA-256 и размер с manifest. Если upstream изменился, нужен сохранённый исходный файл либо новый проверенный release. Границы GISCO загрузите отдельно; их URL и контрольная сумма закреплены в `contracts/data-packs/eu-nl-de-be-2024/boundaries.json`:
+
+```powershell
+New-Item -ItemType Directory -Force data/raw/week-10-eu | Out-Null
+Invoke-WebRequest -Uri "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_20M_2024_4326.geojson" -OutFile data/raw/week-10-eu/countries-2024.geojson
+```
+
+Затем загрузите границы и подготовьте freight release:
+
+```powershell
+uv run python -m scripts.load_eu_boundaries --input data/raw/week-10-eu/countries-2024.geojson --database-url $databaseUrl
+uv run python -m etl.cli ingest eurostat --manifest data/packs/eu-nl-de-be-2024/manifest.yaml --input data/raw/week-10-eu/eurostat-road-go-cta-gtt-2024-gt01-gt04.json --database-url $databaseUrl --prepare-only
+```
+
+Первая команда печатает `zone_release_id`. Сохраните выведенное число в `$zoneReleaseId` и выполните:
+
+```powershell
+$zoneReleaseId = 123  # замените на выведенный zone_release_id
+uv run python -m etl.cli ingest eurostat --manifest data/packs/eu-nl-de-be-2024/manifest.yaml --input data/raw/week-10-eu/eurostat-road-go-cta-gtt-2024-gt01-gt04.json --database-url $databaseUrl --zone-release-id $zoneReleaseId
+uv run python -m etl.cli ingest gdacs-geojson --manifest data/packs/eu-nl-de-be-2024/gdacs-manifest.yaml --input data/raw/week-10-eu/gdacs-floods-2024-jul09-jul24.json --database-url $databaseUrl
+```
+
+Если исходные данные или release не совпадают, загрузка завершается ошибкой; `GET /api/v1/international` не подменяет результат демонстрационными числами. Закреплённый срез Eurostat: `2024`, `c_load=NL`, `c_unload=DE`, `geo=BE`, `tra_type=TOTAL`, `GT01/GT04`, `THS_T`. Он содержит **44 000 тонн перевозок бельгийских операторов**, а не весь поток NL→DE. Источник не содержит денежной оценки, поэтому `monetary_value` остаётся `null`. Три выбранных события GDACS отображаются центроидами, а не контурами затопления. Годовой тоннаж нельзя трактовать как потери от события или pre-event ML-признак.
+
+Полный EU граф уже включён в репозиторий как нормализованный архив и собирается Compose офлайн. Для отдельного локального API:
+
+```powershell
+uv run python -m scripts.materialize_eu_graph --output data/processed/eu-routing-v2
+$env:ROUTING_EU_GRAPH_MANIFEST = "$(Get-Location)/data/processed/eu-routing-v2/manifest.yaml"
+$env:ROUTING_GEOMETRY_SOURCE = "auto"
+uv run uvicorn backend.app.main:app --port 8000
+```
+
+Подробности графа, ограничений движения и воспроизведения — в [документации release](data/packs/eu-nl-de-be-2024/routing/README.md); [performance smoke](docs/benchmarks/week-10-eu-router.md) измерен на полном коридоре. Без `ROUTING_EU_GRAPH_MANIFEST` отдельный API не регистрирует EU граф; Compose задаёт его автоматически.
+
+## Локальная разработка
 
 | Инструмент | Версия |
-|---|---:|
+|---|---|
 | Python | `>=3.11,<3.14` |
 | uv | актуальная стабильная |
 | Node.js | `>=24,<25` |
 | CMake | `>=3.25` |
-| C++ compiler | C++20: MSVC, Clang или GCC |
-| Docker | Compose v2 |
-
-### 1. Python и PostGIS
+| Компилятор C++ | C++20: MSVC, Clang или GCC |
+| Docker | Compose v2 для PostGIS и полной сборки |
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
@@ -112,60 +132,27 @@ Remove-Item Env:DATABASE_URL, Env:ALEMBIC_DATABASE_URL -ErrorAction SilentlyCont
 uv sync --all-extras
 docker compose up -d db
 uv run alembic upgrade head
-```
-
-Если порт `5432` занят локальным PostgreSQL, до `docker compose up` задайте свободный
-порт в `.env`, например `POSTGRES_PORT=5434`, и укажите тот же порт в `DATABASE_URL`.
-Compose опубликует контейнер на этом порту. Команду `Remove-Item` выполняйте в том же
-окне PowerShell, где запускаете Alembic: старые переменные окружения перекрывают `.env`.
-
-Проверить состояние:
-
-```powershell
-docker compose ps
-uv run python scripts/verify_environment.py
 uv run python -m etl.cli doctor
 ```
 
-### 2. Загрузить OSM snapshot в PostGIS
+Если локальный `5432` занят, задайте `POSTGRES_PORT` в `.env` и тот же порт в `DATABASE_URL`. Переменные окружения текущего PowerShell перекрывают `.env`. Для загрузки Houston snapshot в PostGIS:
 
 ```powershell
 $databaseUrl = uv run python -c "from backend.app.settings import configured_database_url; print(configured_database_url())"
 uv run python -m etl.cli ingest road-graph --manifest data/sample/osm-houston-downtown/manifest.yaml --database-url $databaseUrl
 ```
 
-Команда идемпотентно заменяет выбранную версию snapshot в `core.road_nodes` и `core.road_edges`.
-
-### 3. Собрать C++ и pybind11
-
-Windows PowerShell:
+Сборка C++ и pybind11 в Windows PowerShell:
 
 ```powershell
 $pybind11Dir = uv run python -m pybind11 --cmakedir
 cmake -S cpp-router -B build/cpp-router -Dpybind11_DIR="$pybind11Dir" -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON
 cmake --build build/cpp-router --config Release --parallel
 $env:PYTHONPATH = "$(Resolve-Path build/cpp-router/Release);$env:PYTHONPATH"
-```
-
-macOS/Linux:
-
-```bash
-cmake -S cpp-router -B build/cpp-router \
-  -Dpybind11_DIR="$(uv run python -m pybind11 --cmakedir)" \
-  -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON
-cmake --build build/cpp-router --parallel
-export PYTHONPATH="$PWD/build/cpp-router:$PYTHONPATH"
-```
-
-### 4. Запустить API
-
-```powershell
 uv run uvicorn backend.app.main:app --reload --port 8000
 ```
 
-Если `DATABASE_URL` доступен, API читает поддерживаемые сущности из PostgreSQL. При отсутствии БД read endpoints используют `contracts/examples`; ошибки подключения логируются, после чего применяется тот же fallback.
-
-### 5. Собрать и открыть frontend
+На macOS/Linux путь CMake для pybind11 можно получить той же командой `uv run python -m pybind11 --cmakedir`; в `PYTHONPATH` укажите `build/cpp-router`. Для frontend:
 
 ```powershell
 Set-Location frontend
@@ -177,70 +164,39 @@ Set-Location ..
 uv run python scripts/serve_frontend.py
 ```
 
-Открыть <http://localhost:5173>. Доступны:
+Локальная статическая сборка открывается на <http://localhost:5173/>. `npm run dev` сейчас placeholder. Локальный сервер проекта корректно отдаёт `.mjs` как JavaScript-модуль.
 
-- `/index.html` — dashboard;
-- `/analytics.html` — freight analytics;
-- `/map.html` — дорожный граф и маршрут.
+## Архитектура и API
 
-Локальный сервер отдаёт `.mjs` как JavaScript-модуль; стандартный `python -m http.server`
-на Windows может отдать его как `text/plain`, из-за чего карта не загрузится.
-
-## Архитектура
-
-Проект организован как modular monolith. PostgreSQL/PostGIS остаётся источником истины для загруженных данных, Python отвечает за orchestration и контракты, а C++ — только за граф и алгоритмы маршрутизации.
+PostgreSQL/PostGIS хранит загруженные версии источников, Python валидирует данные и обслуживает API, C++ выполняет поиск по направленному графу. EU граф компилирует статические ограничения поворотов в состояния, сохраняя один общий нативный движок. Python не рассчитывает альтернативный кратчайший путь. ETL и обучение модели не выполняются в web request.
 
 ```mermaid
 flowchart LR
-    S["FAF · OSM · NOAA · FEMA · GDACS"] --> E["ETL providers"]
-    M["manifest.yaml + provenance"] --> E
-    E --> DB[("PostgreSQL + PostGIS")]
-    F["Versioned fixtures"] --> API["FastAPI /api/v1"]
-    DB --> API
-    API --> B["pybind11 boundary"]
-    B --> C["C++20 graph + Dijkstra"]
-    C --> API
-    API --> UI["Dashboard · Analytics · MapLibre"]
+  S["FAF · Eurostat · OSM · GISCO · NOAA/FEMA/GDACS"] --> E["ETL + проверенные manifests"]
+  E --> DB[(PostgreSQL/PostGIS)]
+  P["Версионированные graph snapshots"] --> API["FastAPI /api/v1"]
+  DB --> API
+  API --> PY[pybind11]
+  PY --> CPP["C++ Dijkstra / A*"]
+  CPP --> API
+  API --> UI["MVP · карты · аналитика · EU"]
 ```
 
-Ключевые правила:
+Геометрии API используют WGS84 (`EPSG:4326`); ID рёбер передаются строками для точности `bigint` в JavaScript. Схема БД меняется через Alembic; `database/ddl` — справочный слой. Контракты графа описаны в `contracts/graph-snapshot-v0.md` и `contracts/graph-loader-v0.md`.
 
-- Python не дублирует алгоритм кратчайшего пути;
-- C++ не знает о HTTP, GeoJSON и PostgreSQL;
-- graph snapshot передаётся через типизированные batch-массивы;
-- ID рёбер в JSON сериализуются строками, чтобы не терять `bigint` в JavaScript;
-- все геометрии API используют WGS84, `EPSG:4326`;
-- исполняемый source of truth схемы — Alembic, а `database/ddl` служит review/reference-слоем;
-- ETL и обучение моделей не выполняются внутри web request.
-
-Подробные границы snapshot описаны в `contracts/graph-snapshot-v0.md` и `contracts/graph-loader-v0.md`.
-
-## API
-
-Базовый prefix: `/api/v1`.
-
-| Метод | Endpoint | Назначение |
+| Метод | Путь | Назначение |
 |---|---|---|
-| `GET` | `/health/live` | процесс API жив |
-| `GET` | `/health/ready` | БД доступна, миграция и foundation-таблицы актуальны |
-| `GET` | `/api/v1/db/status` | диагностический статус подключения |
-| `GET` | `/api/v1/data-packs` | доступные data packs |
-| `GET` | `/api/v1/regions` | регионы |
-| `GET` | `/api/v1/freight/summary` | агрегаты грузопотоков |
-| `GET` | `/api/v1/hazards` | угрозы с bbox/type/time-фильтрами |
-| `GET` | `/api/v1/hazards/{hazard_id}` | карточка угрозы |
-| `GET` | `/api/v1/hazards/{hazard_id}/exposure` | затронутые рёбра и freight exposure |
-| `GET` | `/api/v1/roads?data_pack=...` | дорожный граф как GeoJSON FeatureCollection |
-| `POST` | `/api/v1/routes/compare` | shortest route и optional risk overlay context |
-| `GET` | `/api/v1/risk/prediction` | текущий контракт risk prediction |
-| `POST` | `/api/v1/risk/predict` | batch edge-risk inference из server-side features |
-| `GET/PUT` | `/api/v1/demo-state` | чтение/административная замена demo state |
+| `GET` | `/health/live`, `/health/ready` | состояние процесса и готовность БД/API |
+| `GET` | `/api/v1/db/status`, `/api/v1/data-packs`, `/api/v1/regions` | диагностика и каталог |
+| `GET` | `/api/v1/freight/summary`, `/api/v1/hazards`, `/api/v1/hazards/{id}` | грузы и события |
+| `GET` | `/api/v1/hazards/{id}/exposure`, `/api/v1/exposure/options`, `/api/v1/exposure`, `/api/v1/impacts` | воздействия и подверженность |
+| `GET` | `/api/v1/roads?data_pack=...` | геометрия дорожного графа |
+| `POST` | `/api/v1/routes/compare` | кратчайший маршрут и, где поддерживается, сравнение с риском |
+| `GET` | `/api/v1/risk/prediction`; `POST` `/api/v1/risk/predict` | risk API; EU inference возвращает `503` |
+| `GET` | `/api/v1/international`, `/api/v1/mvp` | согласованные снимки EU и MVP |
+| `GET/PUT` | `/api/v1/demo-state` | demo state; запись требует `DATABASE_URL` и `X-Admin-Token` |
 
-`PUT /demo-state` доступен только при настроенных `DATABASE_URL` и `ADMIN_TOKEN`; токен передаётся в `X-Admin-Token`.
-
-### Route request
-
-Можно указать либо ID, либо координату для каждой стороны маршрута:
+Маршрут принимает ID узла или WGS84-координату для каждой стороны:
 
 ```json
 {
@@ -250,218 +206,98 @@ flowchart LR
 }
 ```
 
-Обе формы одновременно для одной стороны запрещены. Контракт также проверяет диапазоны WGS84 и signed 64-bit для ID.
+Нельзя одновременно передать ID и координату одной стороны. Для EU `risk_context` отклоняется явно; обычный shortest route доступен. Полные схемы и ответы — в `/docs` и OpenAPI snapshot.
 
-## ETL и наборы данных
+## Наборы данных и ETL
 
-CLI запускается как `uv run python -m etl.cli ...`.
-
-```powershell
-# Проверка manifest
-uv run python -m etl.cli validate-manifest data/sample/dev-mini/manifest.yaml
-
-# FAF + summary/EDA
-uv run python -m etl.cli ingest faf --manifest data/sample/dev-mini/manifest.yaml --summary-json data/processed/freight-summary.json --eda-json data/processed/faf-eda.json
-
-# Унификация NOAA/FEMA/GDACS
-uv run python -m etl.cli ingest hazards --manifest data/sample/dev-mini/manifest.yaml --hazards-json data/processed/hazards.json
-
-# GraphSnapshot JSON без загрузки в БД
-uv run python -m etl.cli ingest road-graph --manifest data/sample/osm-houston-downtown/manifest.yaml --snapshot-json data/processed/osm-houston-snapshot.json
-```
-
-### Data packs
-
-Week 9 adds a source-neutral freight provider boundary. The `road_go_cta_gtt`
-Eurostat adapter reads a **pinned local** JSON-stat 2.0 file; it does not fetch
-the changing upstream dataset during a run. The committed
-`eurostat-cross-trade-v0` input is a hand-authored teaching fixture, and its
-catalog entry is `planned` with no graph. It accepts detailed `GT01`–`GT20`
-commodity codes and rejects a selection combining `TOTAL` transport with
-`OWN`/`HIRE` components. To check the adapter and write a
-reproducibility report:
-
-```powershell
-uv run python -m etl.cli ingest eurostat --manifest data/sample/eurostat-cross-trade-v0/manifest.yaml --input data/sample/eurostat-cross-trade-v0/observations.json --state-path data/processed/eurostat-state.json --report-json data/processed/eurostat-report.json
-```
-
-The report records exact input SHA-256/size, selected dimensions, upstream
-reference, extraction time when known, accepted/rejected observations and
-normalization units. FAF keeps its existing CLI and staging JSON format; use
-`--report-json` to export the same provenance report. Eurostat cross-trade is
-only one transport category. Week 10 owns real EU ingestion, commodity mapping,
-graph integration and model compatibility checks. See
-`docs/planning/week-9-participant3.md` and
-`docs/adr/0001-week9-freight-provider.md`.
-
-Participant №3's pinned real Eurostat/GDACS Week 10 sources, ETL commands,
-DB prerequisites and ML compatibility audit are documented in
-`docs/planning/week-10-participant3.md` and
-`docs/ml/week-10-eu-compatibility.md`. The published EU road graph is available
-for shortest-path routing in Compose. The linked freight/event analytics still
-requires GISCO, Eurostat and GDACS imports, zone mappings and team integration.
-
-| Набор | Тип | Для чего |
+| Набор | Содержание | Статус |
 |---|---|---|
-| `dev-mini` | synthetic | быстрые детерминированные тесты; не использовать для научных выводов |
-| `osm-houston-downtown` | real snapshot | реальная топология дорог центра Хьюстона и E2E routing |
-| `eu-nl-de-be-2024` | real OSM road POC | статический кратчайший маршрут NL–DE; грузовой путь и EU ML-риск не подтверждены |
-| `eurostat-cross-trade-v0` | synthetic JSON-stat structure fixture | проверка Eurostat adapter; не маршрутизируется |
+| `dev-mini` | синтетические грузы, угрозы и небольшой граф | воспроизводимый MVP и тестовый ML/risk-aware маршрут |
+| `osm-houston-downtown` | реальная OSM-топология центра Хьюстона | routing E2E, отдельно от synthetic аналитики |
+| `eu-nl-de-be-2024` | закреплённый OSM major-road коридор, Eurostat/GDACS/GISCO releases | EU shortest готов в Compose; EU аналитика после импорта; EU ML недоступен |
+| `eurostat-cross-trade-v0` | учебный JSON-stat fixture | проверка provider, без графа |
 
-Каждый набор содержит `manifest.yaml` с версией, spatial/temporal scope, источником и provenance. Большие raw/processed-артефакты не коммитятся.
+CLI: `uv run python -m etl.cli ...`. Примеры:
 
-OSM snapshot основан на данных © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) и распространяется на условиях [ODbL](https://opendatacommons.org/licenses/odbl/).
+```powershell
+uv run python -m etl.cli validate-manifest data/sample/dev-mini/manifest.yaml
+uv run python -m etl.cli ingest faf --manifest data/sample/dev-mini/manifest.yaml --summary-json data/processed/freight-summary.json --eda-json data/processed/faf-eda.json
+uv run python -m etl.cli ingest hazards --manifest data/sample/dev-mini/manifest.yaml --hazards-json data/processed/hazards.json
+uv run python -m etl.cli ingest road-graph --manifest data/sample/osm-houston-downtown/manifest.yaml --snapshot-json data/processed/osm-houston-snapshot.json
+uv run python -m etl.cli ingest eurostat --manifest data/sample/eurostat-cross-trade-v0/manifest.yaml --input data/sample/eurostat-cross-trade-v0/observations.json --report-json data/processed/eurostat-report.json
+```
+
+Manifests фиксируют версию, источник, пространственный и временной охват и контрольные суммы. Реальный Eurostat ETL использует закреплённый локальный JSON-stat, не меняющийся сетевой ответ во время ingest. Raw inputs и processed exports не коммитятся. Дорожные данные © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/).
 
 ## Frontend
 
-Frontend сейчас представляет собой тестируемые ES modules и статическую сборку, а не полноценный React/Vite application shell.
+Frontend — тестируемые ES modules и статическая Node-сборка, без React/Vite dev server. Страницы: `index.html` (MVP), `data-packs.html`, `map.html`, `international.html`, `analytics.html`, `exposure.html`, `impacts.html`, `scenarios.html`. Карты используют MapLibre на локальном фоне без внешних географических тайлов. `dev-mini` показывает учебную схему; EU экран после импорта показывает настоящие полигоны NL/DE. Слои и показатели очищаются при ошибке или смене среза, чтобы не оставлять старые данные на экране.
 
-- Dashboard получает summary, hazards, risk и route comparison из API.
-- Analytics фильтрует synthetic freight preview по commodity и OD-паре.
-- MapLibre-карта поддерживает API и fixture preview, включает/выключает слои, проверяет `graph_version` и очищает устаревшие async-ответы.
-- MVP показывает геометрию выбранного набора на локальном фоне без tile provider; `dev-mini` — учебная схема. Отдельная EU-страница недели 10 показывает реальные границы NL/DE и центроиды GDACS после импорта источников.
-
-`npm run dev` пока является placeholder. Для локального просмотра используйте `npm run build` и любой статический HTTP server, как показано выше.
-
-## Тестирование
-
-Основные проверки перед PR:
+## Проверки
 
 ```powershell
 uv run pytest -q
-
 cmake --build build/cpp-router --config Release --parallel
 ctest --test-dir build/cpp-router -C Release --output-on-failure
-
 Set-Location frontend
 npm run typecheck
 npm test
 npm run build
+Set-Location ..
 ```
 
-DB integration tests требуют запущенного PostGIS и применённых миграций:
-
-```powershell
-docker compose up -d db
-uv run alembic upgrade head
-uv run pytest backend/tests/test_db_foundation.py backend/tests/test_db_roads.py -q
-```
-
-GitHub Actions отдельно проверяет repository sanity, Python, C++, pybind E2E, Docker API, frontend и миграции с PostGIS.
+DB integration tests требуют PostGIS и применённых миграций. GitHub Actions отдельно проверяет Python/ETL/ML, C++/pybind11, frontend, OpenAPI, миграции, DB bootstrap и Compose. EU контрольные маршруты и методика performance smoke описаны в `docs/benchmarks/week-10-eu-router.md`; время из локального benchmark не является SLA.
 
 ## Структура репозитория
 
 ```text
-backend/          FastAPI, Pydantic contracts, DB repository, routing adapter
-cpp-router/       C++20 graph, Dijkstra, GraphLoader, pybind11 bindings
-etl/              manifests and FAF / hazards / road graph providers
-ml/               historical features, training/comparison, trusted artifacts and inference
-frontend/         dashboard, analytics, MapLibre map, Node tests and build script
-migrations/       executable Alembic schema history
-database/         reference DDL, SQL queries, assertions and domain docs
-contracts/        JSON examples and Python↔C++ boundary documentation
-data/sample/      versioned dev-mini and Houston OSM fixtures
-docs/             ADR, ER, planning, ML notes and wireframes
-scripts/          environment, smoke and fixture utilities
+backend/       FastAPI, API contracts, DB repositories, routing adapter
+cpp-router/    C++20 граф, поиск путей и pybind11
+etl/           manifests, providers, CLI, DB sinks
+ml/            features, training, inference, synthetic artifact
+frontend/      страницы, MapLibre, сборка и Node tests
+migrations/    исполняемая история схемы Alembic
+database/      DDL reference, SQL, документация домена
+contracts/     примеры, OpenAPI и границы модулей
+data/sample/   dev-mini, Houston и маленькие тестовые fixtures
+data/packs/    закреплённые реальные EU manifests и дорожный release
+docs/          ADR, планы, benchmark и ML audit
+scripts/       bootstrap, источники, проверки и утилиты
 ```
 
 ## Конфигурация
 
-Создайте локальный `.env` из `.env.example`. Файл `.env` не коммитится.
+Создайте `.env` из `.env.example`; секреты и локальные файлы не коммитятся. Compose задаёт собственные `DATABASE_URL`, `RISK_FEATURE_SOURCE=postgres`, `ROUTING_GEOMETRY_SOURCE=file` и путь к материализованному EU manifest.
 
-| Переменная | Назначение | Значение по умолчанию |
-|---|---|---|
-| `DATABASE_URL` | SQLAlchemy/PostgreSQL connection URL | local `freight` DB |
-| `DATABASE_SSLMODE` | режим TLS для PostgreSQL | `prefer` |
-| `ADMIN_TOKEN` | защита `PUT /demo-state` | не задан |
-| `VITE_API_URL` | API prefix во frontend build | deployed demo URL |
-| `VITE_API_MODE` | legacy bootstrap-флаг; текущая сборка его не читает | `mock` |
-| `VITE_MAP_MODE` | `api` или `preview` | `api` |
-| `VITE_MAP_STYLE_URL` | зарезервирован для basemap; сейчас используется локальный фон | пусто |
-| `DEFAULT_DATA_PACK` | зарезервирован; текущий registry задаётся в коде | `osm-houston-downtown` |
-| `ROUTING_GEOMETRY_SOURCE` | `auto`, `file` или `postgis` | `auto` |
-| `MODEL_ROOT` | корень локальных доверенных model artifacts | `ml/artifacts` |
-| `RISK_MODEL_VERSION` | точная версия загружаемой модели | не задана |
-| `RISK_FEATURES_PATH` | нормализованный JSON feature export для inference | не задан |
-| `CONNECTOR_MAX_DISTANCE_M` | планируемый лимит zone connector | `25000` |
-| `LOG_LEVEL` | зарезервированный уровень логирования | `INFO` |
-
-Для локальной сборки frontend всегда задавайте `VITE_API_URL` явно, иначе build script использует URL развёрнутого demo API.
-
-В режиме геометрии `auto` manifest каждого дорожного набора задаёт
-`road_geometry_source: file|postgis` (по умолчанию `file`). Наличие `DATABASE_URL`
-само по себе не переключает новый файловый набор на БД. Houston manifest сохраняет
-выбор PostGIS; глобальные режимы `file` и `postgis` позволяют переопределить источник.
-
-## Команда и зоны ответственности
-
-| Участник | Основная зона |
+| Переменная | Назначение |
 |---|---|
-| №1 — Database & Data Visualization Engineer | PostgreSQL/PostGIS, schema/migrations review, SQL analytics, map/analytics UI |
-| №2 — C++ Routing & Frontend Engineer | graph structures, Dijkstra/A*, pybind11 boundary, routing/scenario UI |
-| №3 — Python Backend & ML Engineer | FastAPI, ETL providers, ML pipeline, интеграция Python↔C++ |
+| `POSTGRES_PORT`, `DATABASE_URL`, `ALEMBIC_DATABASE_URL` | порт PostGIS, подключение API/ETL и миграций |
+| `ADMIN_TOKEN` | запись `PUT /api/v1/demo-state` |
+| `ROUTING_GEOMETRY_SOURCE` | `auto`, `file` или `postgis`; `auto` следует manifest набора |
+| `ROUTING_EU_GRAPH_MANIFEST` | путь к материализованному EU дорожному графу для отдельного API |
+| `RISK_FEATURE_SOURCE`, `RISK_ARTIFACT_DIR`, `RISK_MODEL_VERSION` | источник признаков и доверенный model artifact |
+| `VITE_API_URL`, `VITE_MAP_MODE`, `VITE_ROUTE_RISK_LAMBDA` | API и настройки статической сборки |
 
-Изменения межмодульных контрактов согласуются владельцами обеих сторон. Подробный неизменённый понедельный план каждого участника сохранён ниже.
+Остальные примеры переменных и значения для локальной среды — в `.env.example`. При сборке frontend задавайте `VITE_API_URL`: без него build script использует URL развёрнутого demo API. Наличие `DATABASE_URL` само по себе не переводит файловый дорожный graph на PostGIS.
 
-## Pull Request и обязательное ревью
+## Границы текущей версии
 
-Ревью проверяет не только качество кода, но и границы между модулями. PR должен смотреть участник, который будет использовать изменённый контракт в своей части системы.
+- EU граф — статический major-road motorcar POC. Он не проверяет все ограничения грузовиков по массе, высоте, товару или времени; контрольный путь Rotterdam–Ruhr–Frankfurt не доказывает фактический маршрут конкретного груза.
+- Country-level Eurostat OD cells не дают привязки 44 000 тонн к дорожным рёбрам. EU connector/OD assignment и расчёт воздействия на дороги не заявлены как готовые.
+- GDACS search geometry — центроид события, не footprint наводнения. Пересечение с дорогами и EU impact не вычисляются автоматически.
+- Существующая US synthetic ML-модель не валидирована для EU. `risk_context` и `/risk/predict` для EU недоступны; годовые данные 2024 года не являются доказуемо известными до события июля 2024 года.
+- Реальные EU источники загружаются отдельно; чистый Compose обеспечивает рабочий synthetic MVP и EU road route, но не заполненную EU аналитику.
+- `scenarios.html` и контракты сценариев пока не означают готовый Scenario Simulator W11. React/Vite shell, model registry, calibration, SHAP и production restore остаются будущими этапами.
 
-| Изменяемая область | Автор | Обязательный reviewer | Что проверяется |
-|---|---:|---:|---|
-| Database, PostgreSQL, PostGIS, SQL | №1 | **№3** | Совместимость с Python/FastAPI/ETL, миграции, названия и типы полей, constraints и потребности API |
-| C++ routing, Dijkstra, A*, graph logic | №2 | **№3** | Публичный C++ contract, типы, ошибки, формат входа/выхода и совместимость с pybind11 |
-| Python, FastAPI, ETL, ML | №3 | **№1 или №2** | Для DB/ETL предпочтителен №1; для routing/pybind11 — №2; чистый API/ML может смотреть любой из них |
-| Frontend №1: map, freight, hazards, analytics | №1 | **№2** | Общий frontend, shared-компоненты, routing UI и API types |
-| Frontend №2: routing, Scenario Simulator, route comparison | №2 | **№1** | Совместимость с картой, слоями, общими компонентами и визуальным стилем |
+## Разработка и ревью
 
-Краткая матрица:
+| Участник | Основная зона | Reviewer для межмодульных изменений |
+|---|---|---|
+| №1 — Database & Data Visualization | PostGIS, миграции, SQL, карта и аналитика | №3 для БД; №2 для frontend |
+| №2 — C++ Routing & Frontend | граф, Dijkstra/A*, pybind11, routing UI | №3 для C++; №1 для frontend |
+| №3 — Python Backend & ML | FastAPI, ETL, ML и Python↔C++ | №1 для DB/ETL, №2 для routing boundary |
 
-```text
-№1 DB       → review №3
-№2 C++      → review №3
-№3 Python   → review №1 или №2
-
-№1 Frontend → review №2
-№2 Frontend → review №1
-```
-
-Если PR затрагивает несколько границ, автор запрашивает ревью у всех соответствующих владельцев. Минимум одного approval достаточно только тогда, когда reviewer действительно покрывает все изменённые контракты.
-
-### Общие merge-gates
-
-1. Рабочие изменения нельзя пушить напрямую в `main`.
-2. Каждая задача выполняется в отдельной ветке: `feat/*`, `fix/*`, `refactor/*` или `docs/*`.
-3. После завершения работы создаётся Pull Request в `main`.
-4. Для merge нужен минимум **один approval от другого участника** согласно матрице выше.
-5. Автор PR не может approve собственный PR.
-6. Все комментарии reviewer должны быть исправлены либо обсуждены и закрыты.
-7. При красном CI merge запрещён.
-8. Основной способ merge — **Squash merge**.
-9. После merge feature-ветка удаляется.
-
-Главная цель — не формальное одобрение, а проверка каждой межмодульной границы тем участником, который будет использовать её дальше.
-
-## Ограничения текущей версии
-
-- C++/pybind risk-aware методы ещё не находятся в `main`; risk-context явно возвращает `503`;
-- hazard exposure endpoint пока опирается на fixtures или заранее загруженный demo state;
-- DB feature adapter, model registry, calibration и SHAP остаются будущей работой;
-- committed ML dataset является synthetic test fixture, а не real-data experiment;
-- freight analytics использует synthetic preview, а не полноценную production-витрину;
-- frontend build генерируется Node-скриптом; dev server и React/Vite foundation ещё не добавлены;
-- `compose.yml` поднимает только PostgreSQL/PostGIS, API собирается отдельно через `Dockerfile.api`;
-- readiness требует БД на migration head и не предназначен для DB-free fixture режима.
-
-## Правила разработки
-
-- для служебных изменений также допустимы ветки `chore/*`;
-- commits — Conventional Commits;
-- schema меняется через новую Alembic migration;
-- секреты, `.env`, raw data, model artifacts и build outputs не коммитятся;
-- перед PR выполняются релевантные Python, C++, frontend и DB checks.
-
-См. также `CONTRIBUTING.md`, `docs/bootstrap-checklist.md` и `docs/adr/TEMPLATE.md`.
+Работа идёт через отдельные ветки и PR в `main`, с минимум одним approval другого участника, зелёным CI и закрытыми замечаниями. Основной способ merge — squash. Схема меняется новой Alembic migration; коммиты следуют Conventional Commits. Детали: [CONTRIBUTING.md](CONTRIBUTING.md). Понедельный план ниже сохранён как **исторический план**, а не описание текущей реализации. W0–W10 выполнены; W11–W16 остаются планом.
 
 ---
 
