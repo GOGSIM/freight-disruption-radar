@@ -118,23 +118,48 @@ class PredictionStore:
                     }:
                         raise ValueError("captured edge lineage conflicts with registry")
                     explanation = by_explanation[prediction.edge_id]
-                    for rank, factor in enumerate(explanation.factors):
+                    expected_factors = [
+                        {
+                            "rank": rank,
+                            "feature": factor["feature"],
+                            "feature_value": factor["feature_value"],
+                            "contribution": factor["contribution"],
+                            "base_value": explanation.base_value,
+                            "method": explanation.method,
+                            "output_scale": explanation.output_scale,
+                        }
+                        for rank, factor in enumerate(explanation.factors)
+                    ]
+                    factors_sql = """SELECT rank, feature, feature_value, contribution,
+                                            base_value, method, output_scale
+                                     FROM ml.prediction_explanations
+                                     WHERE batch_fingerprint=%s AND edge_id=%s ORDER BY rank"""
+                    factors_key = (fingerprint, int(prediction.edge_id))
+                    existing_factors = connection.execute(factors_sql, factors_key).fetchall()
+                    if existing_factors and existing_factors != expected_factors:
+                        raise ValueError("captured explanation conflicts with registry")
+                    for expected_factor in expected_factors:
                         connection.execute(
                             """INSERT INTO ml.prediction_explanations
                                (batch_fingerprint, edge_id, rank, feature, feature_value,
                                 contribution, base_value, method, output_scale)
                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
-                            (fingerprint, int(prediction.edge_id), rank, factor["feature"],
-                             factor["feature_value"], factor["contribution"],
-                             explanation.base_value, explanation.method, explanation.output_scale),
+                            (fingerprint, int(prediction.edge_id),
+                             *expected_factor.values()),
                         )
+                    saved_factors = connection.execute(factors_sql, factors_key).fetchall()
+                    if saved_factors != expected_factors:
+                        raise ValueError("captured explanation conflicts with registry")
 
     def explanation(self, fingerprint: str, edge_id: str) -> dict[str, Any] | None:
         from psycopg import connect
         from psycopg.rows import dict_row
 
-        if not SHA256.fullmatch(fingerprint) or not re.fullmatch(
-            r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)", edge_id
+        if (
+            not SHA256.fullmatch(fingerprint)
+            or len(edge_id.removeprefix("-")) > 19
+            or not re.fullmatch(r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)", edge_id)
+            or not -(2**63) <= int(edge_id) <= 2**63 - 1
         ):
             return None
         with connect(self.database_url, row_factory=dict_row) as connection:

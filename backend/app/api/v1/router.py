@@ -303,9 +303,12 @@ def predict_risk(payload: RiskPredictRequest, request: Request) -> RiskPredictRe
 def risk_explanation(
     batch_fingerprint: str, edge_id: str, request: Request
 ) -> RiskExplanationResponse:
-    if not re.fullmatch(r"[0-9a-f]{64}", batch_fingerprint) or not re.fullmatch(
-        r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)", edge_id
-    ) or not -(2**63) <= int(edge_id) <= 2**63 - 1:
+    if (
+        not re.fullmatch(r"[0-9a-f]{64}", batch_fingerprint)
+        or len(edge_id.removeprefix("-")) > 19
+        or not re.fullmatch(r"(?:0|-[1-9][0-9]*|[1-9][0-9]*)", edge_id)
+        or not -(2**63) <= int(edge_id) <= 2**63 - 1
+    ):
         raise HTTPException(status_code=422, detail="Invalid batch fingerprint or edge ID")
     service = request.app.state.risk_service
     try:

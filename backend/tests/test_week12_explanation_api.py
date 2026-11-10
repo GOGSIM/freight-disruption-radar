@@ -50,6 +50,11 @@ def test_explanation_reads_captured_batch_without_inference():
     with pytest.raises(HTTPException) as invalid:
         risk_explanation("not-a-hash", "1", request)
     assert invalid.value.status_code == 422
+    for edge_id in ("9" * 5000, "-" + "9" * 5000, "9223372036854775808"):
+        with pytest.raises(HTTPException) as invalid_edge:
+            risk_explanation(FINGERPRINT, edge_id, request)
+        assert invalid_edge.value.status_code == 422
+    assert service.reads == 2
 
 
 def test_explanation_unavailable_is_explicit():

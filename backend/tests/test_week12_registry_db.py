@@ -61,6 +61,42 @@ def test_registry_saves_exact_batch_and_rejects_mutation():
     assert saved["source_release_ids"] == row.source_release_ids
     assert saved["top_features"][0]["feature"] == "hazard_severity"
     assert store.explanation(fingerprint, "999999") is None
+    assert store.explanation(fingerprint, "9" * 5000) is None
+    original_factor = explanation.factors[0]
+    changed_factors = [
+        [{**original_factor, "feature_value": 0.123}],
+        [{**original_factor, "contribution": 0.4}],
+        [original_factor, {"feature": "extra", "feature_value": 1.0,
+                           "contribution": 0.1}],
+        [],
+    ]
+    conflicting_explanations = [
+        RawExplanation(row.edge_id, explanation.method, explanation.output_scale,
+                       explanation.base_value, factors)
+        for factors in changed_factors
+    ] + [
+        RawExplanation(row.edge_id, "tree-shap", explanation.output_scale,
+                       explanation.base_value, explanation.factors),
+        RawExplanation(row.edge_id, explanation.method, "raw-margin",
+                       explanation.base_value, explanation.factors),
+        RawExplanation(row.edge_id, explanation.method, explanation.output_scale,
+                       -0.2, explanation.factors),
+    ]
+    for conflicting in conflicting_explanations:
+        with pytest.raises(ValueError, match="captured explanation conflicts"):
+            store.record(batch, [row], [conflicting], metadata, "/test/artifact", fingerprint)
+        with psycopg.connect(database_url) as connection:
+            persisted = connection.execute(
+                """SELECT rank, feature, feature_value, contribution, base_value,
+                          method, output_scale FROM ml.prediction_explanations
+                   WHERE batch_fingerprint=%s AND edge_id=%s ORDER BY rank""",
+                (fingerprint, int(row.edge_id)),
+            ).fetchall()
+        assert persisted == [
+            (0, original_factor["feature"], original_factor["feature_value"],
+             original_factor["contribution"], explanation.base_value,
+             explanation.method, explanation.output_scale)
+        ]
     with psycopg.connect(database_url) as connection:
         with pytest.raises(psycopg.Error):
             connection.execute(
