@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Risk Factors</title>
+<style>body{font:17px system-ui;background:#111820;color:#eef4f8;max-width:850px;margin:48px auto;padding:24px}textarea{width:100%;min-height:200px}button{padding:12px;margin-top:12px}li{padding:10px}a{color:#8edac4}</style></head>
+<body><a href="index.html">Freight Disruption Radar</a><h1>Risk Factors</h1><p>Explanation preview. Paste an explanation payload from the agreed contract. Demo values are synthetic.</p>
+<label for="payload">Explanation JSON</label><textarea id="payload"></textarea><button id="show">Show factors</button><p id="status" role="status"></p><section id="factors" aria-live="polite"></section>
+<script type="module">
+import {renderExplanation} from './risk-factors.js';
+const input = document.querySelector('#payload');
+input.value = JSON.stringify({edge_id:'101',model_version:'demo',probability:0.65,output_space:'raw',base_value:0.1,features:[{name:'Flood depth',contribution:0.7},{name:'Road elevation',contribution:-0.18}]},null,2);
+document.querySelector('#show').addEventListener('click',()=>{
+  const root=document.querySelector('#factors');
+  try {renderExplanation(root,JSON.parse(input.value));document.querySelector('#status').textContent='Explanation loaded';}
+  catch {root.replaceChildren();document.querySelector('#status').textContent='Invalid explanation. Check the JSON and required fields.';}
+});
+</script></body></html>
