@@ -7,3 +7,5 @@
 Risk Factors принимает фактический API payload из contracts/examples/risk-explanation.json, сохраняет identity и разделяет вклад в некалиброванный выход и калиброванную вероятность. После сборки открыть risk-factors.html. Это preview с вводом JSON, без автоматического получения объяснения выбранного маршрута.
 
 Проверка reference: SQL побайтно после нормализации отступов соответствует upgrade миграции. Проверка записи/чтения PostgreSQL выполняется backend/tests/test_week12_registry_db.py в интегрированном проекте; локально в этой правке PostgreSQL не запускался.
+
+Risk Factors displays up to five factors, matching PredictionStore. Required provenance fields are validated before rendering; calibration_version may be null.

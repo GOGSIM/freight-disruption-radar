@@ -38,3 +38,25 @@ test('rejects invalid factors and legacy scale', () => {
   }
   assert.throws(() => validateExplanation({...fixture, top_features: [fixture.top_features[0], fixture.top_features[0]]}));
 });
+test('requires all API provenance fields and validates their types', () => {
+  const keys = ['data_pack', 'network_release_id', 'hazard_id', 'impact_version', 'feature_schema_version', 'calibration_version', 'predicted_at', 'feature_cutoff_at', 'source_release_ids'];
+  for (const key of keys) {
+    const missing = {...fixture}; delete missing[key];
+    assert.throws(() => validateExplanation(missing), /provenance/, key);
+  }
+  for (const [key, value] of [['data_pack', ''], ['hazard_id', 1], ['impact_version', null], ['feature_schema_version', ' '], ['network_release_id', '123'], ['network_release_id', 1.5], ['calibration_version', false], ['predicted_at', 'invalid'], ['feature_cutoff_at', 123], ['source_release_ids', [1, '2']], ['source_release_ids', null]]) {
+    assert.throws(() => validateExplanation({...fixture, [key]: value}), /provenance/);
+  }
+  assert.equal(validateExplanation({...fixture, calibration_version: null}).calibration_version, null);
+});
+test('renders at most five factors', () => {
+  const original = globalThis.document;
+  const element = () => ({textContent: '', children: [], append(child) {this.children.push(child);}, replaceChildren() {this.children = [];}});
+  globalThis.document = {createElement: element};
+  try {
+    const root = element();
+    renderExplanation(root, {...fixture, top_features: Array.from({length: 10}, (_, i) => ({feature: `f${i}`, feature_value: i, contribution: i}))});
+    assert.equal(root.children[2].children.length, 5);
+    assert.match(root.children[2].children[0].textContent, /^f9:/);
+  } finally {globalThis.document = original;}
+});
