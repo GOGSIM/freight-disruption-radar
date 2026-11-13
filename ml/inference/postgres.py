@@ -52,29 +52,53 @@ order by i.edge_id
 
 BASELINE_QUERY = """
 /* risk-feature-baseline */
-select m.edge_id, sum(m.tonnage)::double precision as baseline_tonnage,
-       count(distinct m.commodity_id)::int as commodity_count,
-       max(m.freight_release_id) as freight_release_id,
-       max(m.period_end) as period_end,
-       (
-         select sum(f.monetary_value)::double precision
-         from (select distinct assignment_id, edge_id from analytics.od_route_edges) re
-         join analytics.od_route_assignments a on a.id=re.assignment_id and a.status='ok'
-         join core.freight_flows f on f.origin_zone_id=a.origin_zone_id
-             and f.destination_zone_id=a.destination_zone_id
-         join core.transport_modes mode on mode.id=f.transport_mode_id and mode.code='road'
-         where re.edge_id=m.edge_id and a.network_release_id=%s
-           and a.graph_version=%s and a.assignment_version='dev-mini-shortest-v1'
-           and f.source_release_id=m.freight_release_id
-           and f.period_start='2025-01-01' and f.period_end='2026-01-01'
-       ) as baseline_value_usd
+with impacted as (
+    select distinct edge_id from analytics.hazard_road_impacts where run_id=%s
+), baseline as (
+    select m.edge_id, sum(m.tonnage)::double precision as baseline_tonnage,
+           count(distinct m.commodity_id)::int as commodity_count,
+           m.freight_release_id, max(m.period_end) as period_end
+    from analytics.mv_edge_freight_load m
+    join impacted i on i.edge_id=m.edge_id
+    join meta.dataset_releases freight_release on freight_release.id=m.freight_release_id
+    where m.network_release_id=%s and m.graph_version=%s
+      and m.assignment_version='dev-mini-shortest-v1'
+      and freight_release.synthetic_key='dev-mini-freight-v1'
+      and m.period_start='2025-01-01' and m.period_end='2026-01-01'
+    group by m.edge_id, m.freight_release_id
+), route_edges as (
+    select distinct re.assignment_id, re.edge_id
+    from analytics.od_route_edges re
+    join impacted i on i.edge_id=re.edge_id
+), route_values as (
+    select re.edge_id, f.source_release_id as freight_release_id,
+           sum(f.monetary_value)::double precision as baseline_value_usd
+    from route_edges re
+    join analytics.od_route_assignments a on a.id=re.assignment_id and a.status='ok'
+    join core.freight_flows f on f.origin_zone_id=a.origin_zone_id
+        and f.destination_zone_id=a.destination_zone_id
+    join core.transport_modes mode on mode.id=f.transport_mode_id and mode.code='road'
+    where a.network_release_id=%s and a.graph_version=%s
+      and a.assignment_version='dev-mini-shortest-v1'
+      and f.period_start='2025-01-01' and f.period_end='2026-01-01'
+    group by re.edge_id, f.source_release_id
+)
+select b.edge_id, b.baseline_tonnage, b.commodity_count,
+       b.freight_release_id, b.period_end, v.baseline_value_usd
+from baseline b
+left join route_values v on v.edge_id=b.edge_id
+    and v.freight_release_id=b.freight_release_id
+"""
+
+BASELINE_METADATA_QUERY = """
+/* risk-feature-baseline-metadata */
+select distinct m.freight_release_id, m.period_end
 from analytics.mv_edge_freight_load m
 join meta.dataset_releases freight_release on freight_release.id=m.freight_release_id
 where m.network_release_id=%s and m.graph_version=%s
   and m.assignment_version='dev-mini-shortest-v1'
   and freight_release.synthetic_key='dev-mini-freight-v1'
   and m.period_start='2025-01-01' and m.period_end='2026-01-01'
-group by m.edge_id, m.freight_release_id
 """
 
 
@@ -90,12 +114,18 @@ class PostgresFeatureRepository:
             raise ValueError("DATABASE_URL is required for PostgreSQL risk features")
         self.database_url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
         self._query_runner = query_runner
+        self.query_observer: Callable[[str], None] | None = None
 
     @contextmanager
     def _snapshot_queries(self) -> Iterator[QueryRunner]:
         """Use one read-only snapshot for the entire feature calculation."""
         if self._query_runner is not None:
-            yield self._query_runner
+            def observed_query(query: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+                if self.query_observer is not None:
+                    self.query_observer(query)
+                return self._query_runner(query, params)
+
+            yield observed_query
             return
         try:
             import psycopg
@@ -107,6 +137,8 @@ class PostgresFeatureRepository:
                 connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
 
                 def run_query(query: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+                    if self.query_observer is not None:
+                        self.query_observer(query)
                     return list(connection.execute(query, params).fetchall())
 
                 yield run_query
@@ -186,20 +218,24 @@ class PostgresFeatureRepository:
         rows = run_query(FEATURES_QUERY, (run["id"],))
         if not rows:
             return []
+        metadata = run_query(
+            BASELINE_METADATA_QUERY,
+            (run["network_release_id"], run["graph_version"]),
+        )
+        if not metadata:
+            raise RiskFeaturesUnavailable("synthetic freight baseline is unavailable for dev-mini")
+        freight_releases = {item["freight_release_id"] for item in metadata}
+        period_ends = {item["period_end"] for item in metadata}
+        if len(freight_releases) != 1 or len(period_ends) != 1:
+            raise RiskContextMismatch("freight baseline versions are inconsistent")
         baselines = run_query(
             BASELINE_QUERY,
-            (run["network_release_id"], run["graph_version"],
+            (run["id"], run["network_release_id"], run["graph_version"],
              run["network_release_id"], run["graph_version"]),
         )
-        if not baselines:
-            raise RiskFeaturesUnavailable("synthetic freight baseline is unavailable for dev-mini")
         baseline_by_edge = {str(item["edge_id"]): item for item in baselines}
         if len(baseline_by_edge) != len(baselines):
             raise RiskContextMismatch("duplicate edge freight baseline")
-        freight_releases = {item["freight_release_id"] for item in baselines}
-        period_ends = {item["period_end"] for item in baselines}
-        if len(freight_releases) != 1 or len(period_ends) != 1:
-            raise RiskContextMismatch("freight baseline versions are inconsistent")
         freight_release_id = freight_releases.pop()
         freight_feature_at = datetime.combine(period_ends.pop(), time.min, tzinfo=UTC)
         if hazard.get("severity") is None or hazard.get("geometry_confidence") is None:

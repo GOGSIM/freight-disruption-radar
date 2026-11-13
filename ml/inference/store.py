@@ -15,6 +15,12 @@ SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 class PredictionStore:
     def __init__(self, database_url: str) -> None:
         self.database_url = database_url
+        self.query_observer = None
+
+    def _execute(self, connection, query, params):
+        if self.query_observer is not None:
+            self.query_observer(query)
+        return connection.execute(query, params)
 
     def record(
         self,
@@ -40,7 +46,7 @@ class PredictionStore:
             raise ValueError("prediction, feature and explanation edge sets differ")
         with connect(self.database_url, row_factory=dict_row) as connection:
             with connection.transaction():
-                connection.execute(
+                self._execute(connection,
                     """INSERT INTO ml.models
                        (model_version, model_name, feature_schema_version, artifact_sha256,
                         artifact_uri, calibration_version, decision_threshold, metadata)
@@ -49,7 +55,7 @@ class PredictionStore:
                      metadata["artifact_sha256"], artifact_uri, metadata.get("calibration_version"),
                      metadata.get("decision_threshold"), Jsonb(metadata)),
                 )
-                existing = connection.execute(
+                existing = self._execute(connection,
                     """SELECT artifact_sha256, calibration_version
                        FROM ml.models WHERE model_version=%s""",
                     (batch.model_version,),
@@ -58,20 +64,20 @@ class PredictionStore:
                                 "calibration_version": metadata.get("calibration_version")}:
                     raise ValueError("registered model version conflicts with the trusted artifact")
                 report = metadata.get("report") or {}
-                connection.execute(
+                self._execute(connection,
                     """INSERT INTO ml.model_runs
                        (model_version, dataset_sha256, split_manifest, metrics)
                        VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
                     (batch.model_version, metadata["dataset_sha256"],
                      Jsonb(report.get("split", {})), Jsonb(report.get("test_metrics", {}))),
                 )
-                run = connection.execute(
+                run = self._execute(connection,
                     "SELECT dataset_sha256 FROM ml.model_runs WHERE model_version=%s",
                     (batch.model_version,),
                 ).fetchone()
                 if run["dataset_sha256"] != metadata["dataset_sha256"]:
                     raise ValueError("registered model run has a different dataset")
-                connection.execute(
+                self._execute(connection,
                     """INSERT INTO ml.prediction_batches
                        (batch_fingerprint, model_version, data_pack, graph_version, hazard_id,
                         impact_version, feature_schema_version, predicted_at)
@@ -80,7 +86,7 @@ class PredictionStore:
                      batch.hazard_id, batch.impact_version, batch.feature_schema_version,
                      batch.predicted_at),
                 )
-                saved_batch = connection.execute(
+                saved_batch = self._execute(connection,
                     """SELECT model_version, data_pack, graph_version, hazard_id,
                               impact_version, feature_schema_version, predicted_at
                        FROM ml.prediction_batches WHERE batch_fingerprint=%s""",
@@ -96,7 +102,7 @@ class PredictionStore:
                     raise ValueError("captured batch identity conflicts with registry")
                 for prediction in batch.edge_risks:
                     row = by_edge[prediction.edge_id]
-                    connection.execute(
+                    self._execute(connection,
                         """INSERT INTO ml.risk_predictions
                            (batch_fingerprint, edge_id, probability, network_release_id,
                             source_release_ids, feature_cutoff_at)
@@ -104,7 +110,7 @@ class PredictionStore:
                         (fingerprint, int(prediction.edge_id), prediction.probability,
                          row.network_release_id, row.source_release_ids, row.feature_cutoff_at),
                     )
-                    saved_prediction = connection.execute(
+                    saved_prediction = self._execute(connection,
                         """SELECT probability, network_release_id, source_release_ids,
                                   feature_cutoff_at FROM ml.risk_predictions
                            WHERE batch_fingerprint=%s AND edge_id=%s""",
@@ -135,11 +141,13 @@ class PredictionStore:
                                      FROM ml.prediction_explanations
                                      WHERE batch_fingerprint=%s AND edge_id=%s ORDER BY rank"""
                     factors_key = (fingerprint, int(prediction.edge_id))
-                    existing_factors = connection.execute(factors_sql, factors_key).fetchall()
+                    existing_factors = self._execute(
+                        connection, factors_sql, factors_key
+                    ).fetchall()
                     if existing_factors and existing_factors != expected_factors:
                         raise ValueError("captured explanation conflicts with registry")
                     for expected_factor in expected_factors:
-                        connection.execute(
+                        self._execute(connection,
                             """INSERT INTO ml.prediction_explanations
                                (batch_fingerprint, edge_id, rank, feature, feature_value,
                                 contribution, base_value, method, output_scale)
@@ -147,7 +155,7 @@ class PredictionStore:
                             (fingerprint, int(prediction.edge_id),
                              *expected_factor.values()),
                         )
-                    saved_factors = connection.execute(factors_sql, factors_key).fetchall()
+                    saved_factors = self._execute(connection, factors_sql, factors_key).fetchall()
                     if saved_factors != expected_factors:
                         raise ValueError("captured explanation conflicts with registry")
 
@@ -163,7 +171,7 @@ class PredictionStore:
         ):
             return None
         with connect(self.database_url, row_factory=dict_row) as connection:
-            prediction = connection.execute(
+            prediction = self._execute(connection,
                 """SELECT b.batch_fingerprint, b.model_version, b.data_pack, b.graph_version,
                           b.hazard_id, b.impact_version, b.feature_schema_version,
                           b.predicted_at, m.calibration_version, p.edge_id, p.probability,
@@ -176,7 +184,7 @@ class PredictionStore:
             ).fetchone()
             if prediction is None:
                 return None
-            factors = connection.execute(
+            factors = self._execute(connection,
                 """SELECT rank, feature, feature_value, contribution, base_value,
                           method, output_scale
                    FROM ml.prediction_explanations

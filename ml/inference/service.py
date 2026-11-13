@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -56,6 +56,17 @@ class RiskPredictionBatch(BaseModel):
 
     def overlay(self) -> dict[int, float]:
         return {int(item.edge_id): item.probability for item in self.edge_risks}
+
+
+class RiskInferenceContext(BaseModel):
+    """One offline inference request; no new HTTP contract is implied."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    data_pack: str
+    hazard_id: str
+    graph_version: str
+    impact_version: str
+    model_version: str | None = None
 
 
 class FeatureRepository(Protocol):
@@ -143,6 +154,13 @@ class JsonFeatureRepository:
         self.path = Path(path)
         loaded = json.loads(self.path.read_text(encoding="utf-8"))
         self._export = RiskFeatureExport.model_validate(loaded)
+        self._hazards = {
+            (hazard.data_pack, hazard.hazard_id): {
+                (calculation.graph_version, calculation.impact_version): calculation
+                for calculation in hazard.calculations
+            }
+            for hazard in self._export.hazards
+        }
 
     def features_for(
         self,
@@ -152,32 +170,16 @@ class JsonFeatureRepository:
         graph_version: str,
         impact_version: str,
     ) -> list[RiskFeatureVector]:
-        hazard = next(
-            (
-                item
-                for item in self._export.hazards
-                if item.data_pack == data_pack and item.hazard_id == hazard_id
-            ),
-            None,
-        )
-        if hazard is None:
+        calculations = self._hazards.get((data_pack, hazard_id))
+        if calculations is None:
             raise RiskEntityNotFound(f"unknown hazard: {hazard_id}")
-        calculation = next(
-            (
-                item
-                for item in hazard.calculations
-                if item.graph_version == graph_version and item.impact_version == impact_version
-            ),
-            None,
-        )
+        calculation = calculations.get((graph_version, impact_version))
         if calculation is None:
-            if not hazard.calculations:
+            if not calculations:
                 raise RiskFeaturesUnavailable(
                     f"feature calculation has not started for hazard: {hazard_id}"
                 )
-            available = sorted(
-                (item.graph_version, item.impact_version) for item in hazard.calculations
-            )
+            available = sorted(calculations)
             raise RiskContextMismatch(
                 "feature versions do not match the request; "
                 f"requested=({graph_version}, {impact_version}), available={available}"
@@ -231,13 +233,83 @@ class RiskModelService:
         impact_version: str,
         model_version: str | None = None,
     ) -> RiskPredictionBatch:
+        context = RiskInferenceContext(
+            data_pack=data_pack, hazard_id=hazard_id, graph_version=graph_version,
+            impact_version=impact_version, model_version=model_version,
+        )
+        rows = self._prepare_rows(context)
+        try:
+            probabilities = self.bundle.predict_probabilities(rows)
+        except Exception as exc:
+            raise RiskServiceUnavailable(
+                f"risk inference failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        batch = self._make_batch(context, rows, probabilities)
+        self._persist(batch, rows)
+        return batch
+
+    def predict_many(
+        self, contexts: Sequence[RiskInferenceContext]
+    ) -> list[RiskPredictionBatch]:
+        """Infer multiple hazards in one model call, preserving per-hazard lineage.
+
+        Validation and model inference finish before the first registry write. Each
+        registry record retains its existing per-hazard transaction boundary.
+        """
+        if not contexts:
+            return []
+        identities = [
+            (item.data_pack, item.hazard_id, item.graph_version, item.impact_version)
+            for item in contexts
+        ]
+        if len(identities) != len(set(identities)):
+            raise RiskContextMismatch("duplicate inference context")
+        groups = [self._prepare_rows(item) for item in contexts]
+        combined = [row for rows in groups for row in rows]
+        try:
+            probabilities = self.bundle.predict_probabilities(combined)
+        except Exception as exc:
+            raise RiskServiceUnavailable(
+                f"risk inference failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        if len(probabilities) != len(combined):
+            raise RiskServiceUnavailable(
+                "risk inference returned the wrong number of probabilities"
+            )
+        batches = []
+        offset = 0
+        for context, rows in zip(contexts, groups, strict=True):
+            values = probabilities[offset:offset + len(rows)]
+            batches.append(self._make_batch(context, rows, values))
+            offset += len(rows)
+        if self.prediction_store is not None:
+            from ml.inference.explanations import explain_rows
+
+            try:
+                explanations = explain_rows(self.bundle, combined)
+            except Exception as exc:
+                raise RiskServiceUnavailable(
+                    f"risk explanation failed: {type(exc).__name__}: {exc}"
+                ) from exc
+            offset = 0
+            for batch, rows in zip(batches, groups, strict=True):
+                self._persist(batch, rows, explanations[offset:offset + len(rows)])
+                offset += len(rows)
+        return batches
+
+    def _prepare_rows(self, context: RiskInferenceContext) -> list[RiskFeatureVector]:
+        data_pack = context.data_pack
+        hazard_id = context.hazard_id
+        graph_version = context.graph_version
+        impact_version = context.impact_version
         if data_pack not in {"dev-mini", "osm-houston-downtown"}:
             raise RiskServiceUnavailable("Risk inference is unavailable for this data pack")
         if data_pack == "osm-houston-downtown" and data_pack not in self.approved_data_packs:
             raise RiskServiceUnavailable("Houston model and held-out features are not approved")
-        if model_version is not None and model_version != self.bundle.model_version:
+        if context.model_version is not None and context.model_version != self.bundle.model_version:
             raise RiskContextMismatch(
-                f"requested model {model_version} is not loaded; active={self.bundle.model_version}"
+                f"requested model {context.model_version} is not loaded; "
+                f"active={self.bundle.model_version}"
             )
         rows = self.repository.features_for(
             data_pack=data_pack,
@@ -273,12 +345,12 @@ class RiskModelService:
                     "feature schema does not match the loaded model: "
                     f"{row.feature_schema_version} != {self.bundle.feature_schema_version}"
                 )
-        try:
-            probabilities = self.bundle.predict_probabilities(rows)
-        except Exception as exc:
-            raise RiskServiceUnavailable(
-                f"risk inference failed: {type(exc).__name__}: {exc}"
-            ) from exc
+        return rows
+
+    def _make_batch(
+        self, context: RiskInferenceContext, rows: list[RiskFeatureVector],
+        probabilities: list[float],
+    ) -> RiskPredictionBatch:
         edge_risks = sorted(
             (
                 EdgeRiskPrediction(edge_id=row.edge_id, probability=probability)
@@ -287,31 +359,38 @@ class RiskModelService:
             key=lambda item: int(item.edge_id),
         )
         batch = RiskPredictionBatch(
-            hazard_id=hazard_id,
-            data_pack=data_pack,
-            graph_version=graph_version,
-            impact_version=impact_version,
+            hazard_id=context.hazard_id,
+            data_pack=context.data_pack,
+            graph_version=context.graph_version,
+            impact_version=context.impact_version,
             feature_schema_version=self.bundle.feature_schema_version,
             model_version=self.bundle.model_version,
             predicted_at=self.clock(),
             edge_risks=edge_risks,
         )
-        if self.prediction_store is not None:
-            try:
-                from ml.inference.explanations import explain_rows
-                from ml.inference.identity import batch_fingerprint
-
-                if self.artifact_metadata is None or self.artifact_uri is None:
-                    raise ValueError("trusted artifact metadata is unavailable")
-                self.prediction_store.record(
-                    batch, rows, explain_rows(self.bundle, rows), self.artifact_metadata,
-                    self.artifact_uri, batch_fingerprint(batch),
-                )
-            except Exception as exc:
-                raise RiskServiceUnavailable(
-                    f"prediction lineage could not be persisted: {type(exc).__name__}"
-                ) from exc
         return batch
+
+    def _persist(
+        self, batch: RiskPredictionBatch, rows: list[RiskFeatureVector],
+        explanations: Any | None = None,
+    ) -> None:
+        if self.prediction_store is None:
+            return
+        try:
+            from ml.inference.explanations import explain_rows
+            from ml.inference.identity import batch_fingerprint
+
+            if self.artifact_metadata is None or self.artifact_uri is None:
+                raise ValueError("trusted artifact metadata is unavailable")
+            self.prediction_store.record(
+                batch, rows,
+                explain_rows(self.bundle, rows) if explanations is None else explanations,
+                self.artifact_metadata, self.artifact_uri, batch_fingerprint(batch),
+            )
+        except Exception as exc:
+            raise RiskServiceUnavailable(
+                f"prediction lineage could not be persisted: {type(exc).__name__}"
+            ) from exc
 
     def explain(self, fingerprint: str, edge_id: str) -> dict[str, Any] | None:
         if self.prediction_store is None:

@@ -47,11 +47,45 @@ def build_parser() -> argparse.ArgumentParser:
     final.add_argument("--report", required=True)
     final.add_argument("--features-output", required=True,
                        help="Ignored inference export for held-out Houston hazards")
+    infer_batch = commands.add_parser(
+        "infer-batch", help="Run trusted offline inference for multiple hazard contexts"
+    )
+    infer_batch.add_argument("--contexts", required=True, help="JSON array of risk contexts")
+    infer_batch.add_argument("--output", required=True, help="Ignored batch result JSON")
+    errors = commands.add_parser(
+        "week13-errors", help="Analyze W12 model errors on Houston validation only"
+    )
+    errors.add_argument("--dataset", required=True)
+    errors.add_argument("--manifest", required=True)
+    errors.add_argument("--artifact-dir", required=True)
+    errors.add_argument("--report", required=True)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "infer-batch":
+        from backend.app.risk import build_risk_service
+        from ml.inference.identity import batch_fingerprint
+        from ml.inference.service import RiskInferenceContext, RiskModelService
+
+        service = build_risk_service()
+        if not isinstance(service, RiskModelService):
+            raise RuntimeError(service.reason)
+        contexts_json = json.loads(Path(args.contexts).read_text(encoding="utf-8"))
+        if not isinstance(contexts_json, list):
+            raise ValueError("batch contexts must be a JSON array")
+        contexts = [RiskInferenceContext.model_validate(item) for item in contexts_json]
+        batches = service.predict_many(contexts)
+        _write_report(args.output, {
+            "format": "risk-inference-batch-v1",
+            "batches": [
+                {"batch_fingerprint": batch_fingerprint(batch), **batch.model_dump(mode="json")}
+                for batch in batches
+            ],
+        })
+        print(f"batch inference ok: hazards={len(batches)} output={args.output}")
+        return 0
     if args.command == "build-features":
         observations = build_dataset(read_jsonl(args.input))
         write_observations(args.output, observations)
@@ -59,6 +93,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     observations = load_observations(args.dataset)
+    if args.command == "week13-errors":
+        from ml.evaluation.week13 import validation_error_report
+        from ml.training.pipeline import load_artifact
+        from ml.training.week12 import four_way_temporal_split, validate_export
+
+        validate_export(args.dataset, args.manifest, observations)
+        bundle, metadata = load_artifact(args.artifact_dir)
+        if metadata["dataset_sha256"] != sha256_file(args.dataset):
+            raise ValueError("model artifact and Houston dataset do not match")
+        validation = four_way_temporal_split(observations).validation
+        _write_report(args.report, validation_error_report(bundle, validation))
+        print(f"validation error report ready: {args.report}")
+        return 0
     if args.command == "week12-final":
         from ml.training.week12 import train_week12, validate_export
 
