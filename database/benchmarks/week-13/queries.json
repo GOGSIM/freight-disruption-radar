@@ -1,0 +1,6 @@
+{
+  "distance_selective": "SELECT e.id,e.source_record_id,e.length_m,ST_Distance(e.geom::geography,ST_SetSRID(ST_MakePoint(4.5,50.05),4326)::geography) AS distance_m FROM w13_roads e WHERE e.network_release_id=1 AND e.graph_version='w13-0' AND ST_DWithin(e.geom::geography,ST_SetSRID(ST_MakePoint(4.5,50.05),4326)::geography,100) ORDER BY e.id",
+  "distance_broad": "SELECT e.id,e.source_record_id,e.length_m,ST_Distance(e.geom::geography,ST_SetSRID(ST_MakePoint(4.5,50.05),4326)::geography) AS distance_m FROM w13_roads e WHERE e.network_release_id=1 AND e.graph_version='w13-0' AND ST_DWithin(e.geom::geography,ST_SetSRID(ST_MakePoint(4.5,50.05),4326)::geography,100000) ORDER BY e.id",
+  "intersects": "SELECT e.id FROM w13_roads e WHERE e.network_release_id=1 AND e.graph_version='w13-0' AND ST_Intersects(e.geom,ST_MakeEnvelope(4.49,50.04,4.51,50.06,4326)) ORDER BY e.id",
+  "freight_summary": "SELECT commodity_id,currency_code,price_basis,count(*),sum(tonnage),sum(monetary_value),count(monetary_value) FROM w13_freight WHERE source_release_id=1 AND period_start='2026-01-01' AND period_end='2027-01-01' GROUP BY commodity_id,currency_code,price_basis ORDER BY commodity_id,currency_code,price_basis"
+}
