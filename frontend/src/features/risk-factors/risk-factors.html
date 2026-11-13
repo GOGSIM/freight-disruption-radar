@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Risk Factors</title>
+<style>body{font:17px system-ui;background:#111820;color:#eef4f8;max-width:850px;margin:48px auto;padding:24px}textarea{width:100%;min-height:200px}button{padding:12px;margin-top:12px}li{padding:10px}a{color:#8edac4}</style></head>
+<body><a href="index.html">Freight Disruption Radar</a><h1>Risk Factors</h1><p>Explanation preview. Paste an explanation payload from the agreed contract. Shows up to five factors, matching the Explanation API. Demo values are synthetic.</p>
+<label for="payload">Explanation JSON</label><textarea id="payload"></textarea><button id="show">Show factors</button><p id="status" role="status"></p><section id="factors" aria-live="polite"></section>
+<script type="module">
+import {renderExplanation} from './risk-factors.js';
+const input = document.querySelector('#payload');
+input.value = JSON.stringify({"batch_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "edge_id": "153007590000", "data_pack": "osm-houston-downtown", "graph_version": "osm-houston-downtown-20261012", "network_release_id": 2026101201, "hazard_id": "osm-houston-downtown:example:hazard-1", "impact_version": "intersects-v1", "feature_schema_version": "risk-features-v1", "model_version": "example-w12-model", "calibration_version": "platt-logit-v1", "predicted_at": "2026-11-10T00:00:00Z", "feature_cutoff_at": "2026-11-09T00:00:00Z", "source_release_ids": [11, 12], "probability": 0.4, "method": "tree-shap", "output_scale": "raw-margin", "base_value": -0.2, "top_features": [{"feature": "hazard_severity", "feature_value": 0.8, "contribution": 0.3}]},null,2);
+document.querySelector('#show').addEventListener('click',()=>{
+  const root=document.querySelector('#factors');
+  try {renderExplanation(root,JSON.parse(input.value));document.querySelector('#status').textContent='Explanation loaded';}
+  catch {root.replaceChildren();document.querySelector('#status').textContent='Invalid explanation. Check the JSON and required fields.';}
+});
+</script></body></html>

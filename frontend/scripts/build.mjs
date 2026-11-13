@@ -673,3 +673,7 @@ await writeFile(resolve(root, "dist/international-config.json"), JSON.stringify(
 await writeFile(resolve(root, "dist/scenario-overlay.js"), (await readFile(
   resolve(root, "src/features/scenarios/scenario-overlay.js"), "utf8"
 )).replace("../map/road-map.js", "./road-map.js"));
+
+for (const extension of ["html", "js"]) {
+  await copyFile(resolve(root, `src/features/risk-factors/risk-factors.${extension}`), resolve(root, `dist/risk-factors.${extension}`));
+}
