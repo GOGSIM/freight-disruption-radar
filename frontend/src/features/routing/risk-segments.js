@@ -12,12 +12,14 @@ const point = p => Array.isArray(p) && p.length === 2 && p.every(finite)
   && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
 const samePoint = (a, b) => Math.abs(a[0] - b[0]) <= 1e-7 && Math.abs(a[1] - b[1]) <= 1e-7;
 function fail(message) { throw new Error(`Invalid route diagnostics: ${message}`); }
+const requestLambda = value => value.risk_context
+  ? (value.risk_context.risk_lambda === undefined ? 2 : value.risk_context.risk_lambda) : 0;
 function requestKey(value) {
   const coordinate = p => p ? [p.lat, p.lon] : null;
   return JSON.stringify([value.data_pack, value.origin_node_id ?? null, coordinate(value.origin),
     value.destination_node_id ?? null, coordinate(value.destination), value.scenario_id ?? null,
     value.risk_context ? [value.risk_context.hazard_id, value.risk_context.impact_version,
-      value.risk_context.model_version ?? null, value.risk_context.risk_lambda] : null]);
+      value.risk_context.model_version ?? null, requestLambda(value)] : null]);
 }
 
 export function validateDiagnostics(value, roads, request, overrides = []) {
@@ -28,7 +30,7 @@ export function validateDiagnostics(value, roads, request, overrides = []) {
     || !Number.isSafeInteger(c.network_release_id) || c.network_release_id <= 0
     || c.scenario_id !== (request.scenario_id ?? null)
     || requestKey(c.request) !== requestKey(request)) fail("calculation identity");
-  if (!finite(c.risk_lambda) || c.risk_lambda !== (request.risk_context?.risk_lambda ?? 0)
+  if (!finite(c.risk_lambda) || c.risk_lambda !== requestLambda(request)
     || typeof c.model_version !== "string" || !c.model_version
     || c.explanation_status !== "unavailable") fail("risk context");
   if (request.risk_context) {

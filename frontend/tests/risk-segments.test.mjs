@@ -17,11 +17,24 @@ test("real API/native fixture validates model/manual segments and geometry", () 
   assert.deepEqual(segmentCollection(null).features, []);
 });
 
+test("diagnostics accepts the server default lambda while retaining explicit zero and base-only zero", () => {
+  const omitted = structuredClone(request);
+  delete omitted.risk_context.risk_lambda;
+  assert.equal(validateDiagnostics(fixture, roads, omitted, overrides), fixture);
+  const explicitZero = structuredClone(request);
+  explicitZero.risk_context.risk_lambda = 0;
+  assert.throws(() => validateDiagnostics(fixture, roads, explicitZero, overrides));
+  const baseOnly = structuredClone(request);
+  delete baseOnly.risk_context;
+  assert.throws(() => validateDiagnostics(fixture, roads, baseOnly, overrides));
+});
+
 for (const [name, mutate] of [
   ["graph", d => { d.context.graph_version = "foreign"; }],
   ["model", d => { d.context.model_version = "foreign"; }],
   ["batch", d => { d.context.batch_fingerprint = ""; }],
   ["request", d => { d.context.request.risk_context.risk_lambda = 3; }],
+  ["request lambda null", d => { d.context.request.risk_context.risk_lambda = null; }],
   ["scenario", d => { d.context.scenario_id = null; }],
   ["ordinal", d => { d.scenario.segments.shortest[0].ordinal = 9; }],
   ["source", d => { d.scenario.segments.shortest[1].source = "model"; }],
@@ -47,7 +60,9 @@ function server({compute = null} = {}) {
     else if (path.endsWith("/routes/compare-diagnostics")) {
       if (body.scenario_id && compute) return compute(body);
       value = structuredClone(fixture);
-      value.context.request = body; value.context.scenario_id = body.scenario_id ?? null;
+      value.context.request = structuredClone(body);
+      if (value.context.request.risk_context) value.context.request.risk_context.risk_lambda ??= 2;
+      value.context.scenario_id = body.scenario_id ?? null;
       if (!body.scenario_id) value.scenario = null;
       else result = "11111111-1111-4111-8111-111111111111";
     } else throw new Error(path);
@@ -73,6 +88,23 @@ test("production diagnostics mode replaces the pair together and clears trace on
   assert.ok(!api.calls.some(c => c.path.endsWith("/routes/compare")));
   controller.reset(); assert.equal(controller.getState().diagnostics, null);
   assert.equal(controller.getState().comparison, null);
+});
+
+test("workspace load and paired scenario accept omitted lambda normalized by the server", async () => {
+  const api = server();
+  const controller = createScenarioWorkspace({apiUrl: "http://local/api/v1", fetcher: api.fetcher, diagnostics: true});
+  const omitted = structuredClone(request);
+  delete omitted.scenario_id;
+  delete omitted.risk_context.risk_lambda;
+  await controller.load(omitted);
+  assert.equal(controller.getState().phase, "ready", controller.getState().error);
+  assert.equal(controller.getState().diagnostics.context.risk_lambda, 2);
+  controller.edit("103", false, "1");
+  await controller.apply("Default lambda");
+  const state = controller.getState();
+  assert.equal(state.phase, "ready", state.error);
+  assert.equal(state.diagnostics.context.request.risk_context.risk_lambda, 2);
+  assert.deepEqual(state.comparison, state.diagnostics.scenario.comparison);
 });
 
 test("late paired response after reset cannot restore old trace or scenario geometry", async () => {
