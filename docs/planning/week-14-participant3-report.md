@@ -57,9 +57,16 @@ run stalled in its existing `TestClient` path and was stopped, so no full local
 pytest success is claimed. The Docker daemon is unavailable locally, so no
 PostGIS, migration, SQL `EXPLAIN` or restore result is claimed before CI.
 
-Before merging W14, run all existing CI jobs on the exact combined head, check
-the new restore job's dump/checkpoint hashes and route/ML assertions, and repeat
-the affected checks if #52 or main changes. Participant 1 reviews the SQL result
+The first complete CI run after the restore fixes passed all **9/9 jobs** on
+code head `df99dc81be75d6a3acbfad6ee881f8bcfe0a8030`:
+[bootstrap-ci #183](https://github.com/GOGSIM/freight-disruption-radar/actions/runs/43859291447).
+Its `week14-restore` job passed the empty-DB migration cycle, old/new SQL
+equivalence with `EXPLAIN`, full dump/restore and persisted API/ML checkpoint.
+The job uploaded `week14-regression-evidence` with SQL plans and the checkpoint.
+
+Before merging W14, repeat the affected checks if #52 or main changes, and
+review the restore job's dump/checkpoint hashes and route/ML assertions.
+Participant 1 reviews the SQL result
 and DB backup/restore evidence; participant 2 verifies the routing/UI result
 against the same checkpoint. The #53 index candidate requires its own measured
 production adoption decision and is not applied by W14.
