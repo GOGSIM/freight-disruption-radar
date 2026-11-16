@@ -57,3 +57,46 @@ PostgreSQL 18.6 / PostGIS 3.6.4, Alembic `202611100001`. Docker image linux/amd6
 Индекс: 9,830,400 байт; построение 8778.5 мс. Для всех четырёх запросов совпали SHA-256 полных отсортированных результатов. Узкий поиск использует `ix_road_edges_geography`. Широкий поиск возвращает 20 000 рёбер: median почти не меняется, P95 вырос; улучшение относится только к селективному spatial lookup. Небольшие различия контрольных запросов не приписываем новому индексу.
 
 Итог №1: воспроизводимый before/after и SQL-кандидат готовы. Production adoption требует review №3, Alembic-миграции и повторного измерения на реальном распределении геометрии; в этой работе production schema не изменена.
+
+## Проверка замечания: полный statement affected_roads
+
+Замер `distance_selective` выше относится к прямому spatial WHERE. Он **не подтверждает ускорение `analytics.affected_roads`**: установленная функция использует `CASE p_method` внутри `EXISTS`. Индекс остаётся экспериментальным reference candidate; перенос результата 605,739 → 0,627 мс на функцию недопустим.
+
+Дополнительный benchmark `scripts/benchmark_week13_affected_roads.py` извлекает полный `RETURN QUERY` через `pg_get_functiondef` установленной функции. В измеряемом SQL заменяются только имена двух таблиц на temporary clones и пять именованных аргументов на параметры PREPARE. Сохраняются correlated MIN(ST_Distance), EXISTS, CASE, фильтры hazard/network/graph и ORDER BY. Определение функции, SHA-256 и обе версии statement включены в raw report. Миграция функции сверена с актуальной main: различий нет.
+
+```sh
+python scripts/benchmark_week13_affected_roads.py --output database/benchmarks/week-13/affected-roads-results.json.gz --repeats 20
+```
+
+Fixture содержит 10 000 рёбер в пяти графах; hazard 1 имеет одну точку, hazard 2 — три перекрывающихся полигона. Проверяются радиусы 100 и 100 000 м и метод intersects. Это отдельный набор данных; его абсолютные времена нельзя сравнивать с прежним набором из 100 000 рёбер.
+
+Каждая комбинация проходит семь прогревочных выполнений и 20 EXPLAIN ANALYZE в одной сессии. Режим `auto` дополнен `force_custom_plan` и `force_generic_plan`, чтобы не делать вывод по одному первому custom plan. Для каждого режима сохраняются счётчики prepared generic/custom plans, все raw plans с BUFFERS, median/P95, число строк и SHA-256 результата. Между кейсами одного режима подготовленный statement сохраняется, между фазами и режимами создаётся заново. Сравниваются результаты всех режимов до/после с baseline auto; пустой результат и повторяющиеся edge ID считаются ошибкой.
+
+Измеряется полный внутренний statement, допустимый в замечании как альтернатива вызову функции. Это не внешний Function Scan: планы его внутренних узлов видны напрямую. PREPARE моделирует custom/generic parameter planning, но не измеряет собственный кеш PL/pgSQL и проверки аргументов функции; использование production-функции на реальных данных остаётся отдельной проверкой. Таблицы клонируются с индексами и CHECK, без FK/триггеров; изменения откатываются. Production-функция и миграции не меняются.
+
+### Результат проверки полного statement — 16 ноября 2026
+
+| Режим | Кейс | Строк | Median до → после, мс | P95 до → после, мс |
+| --- | --- | ---: | ---: | ---: |
+| auto | single_selective | 1 | 66.527 → 67.218 | 73.869 → 71.498 |
+| auto | multiple_selective | 4 | 1130.074 → 1017.016 | 1973.756 → 1064.652 |
+| auto | multiple_broad | 2000 | 1310.073 → 1304.202 | 2156.768 → 1321.017 |
+| auto | multiple_intersects | 4 | 20.431 → 19.142 | 33.870 → 19.338 |
+| force_custom_plan | single_selective | 1 | 65.844 → 65.745 | 68.697 → 66.687 |
+| force_custom_plan | multiple_selective | 4 | 1015.378 → 1008.234 | 1106.959 → 1037.367 |
+| force_custom_plan | multiple_broad | 2000 | 1304.657 → 1295.182 | 1368.432 → 1306.219 |
+| force_custom_plan | multiple_intersects | 4 | 20.335 → 19.158 | 21.437 → 19.521 |
+| force_generic_plan | single_selective | 1 | 144.361 → 127.942 | 169.093 → 136.981 |
+| force_generic_plan | multiple_selective | 4 | 1134.076 → 1056.861 | 1733.299 → 1068.823 |
+| force_generic_plan | multiple_broad | 2000 | 1377.341 → 1354.793 | 1787.246 → 1464.688 |
+| force_generic_plan | multiple_intersects | 4 | 83.249 → 82.380 | 100.821 → 84.140 |
+
+Во всех 240 after-планах кандидат `ix_road_edges_geography` **не использовался**. Двенадцать before/after сравнений (480 измеренных планов) сохранили число строк и SHA-256; результаты также совпали между auto/custom/generic. Несколько перекрывающихся геометрий не дублируют рёбра. Небольшие изменения времени не считаем эффектом неиспользуемого индекса: порядок фаз фиксирован, среда Docker linux/amd64 эмулируется на Apple Silicon.
+
+**Вывод:** добавление только geography GiST не подтвердило ускорение текущего полного statement `affected_roads` на этом fixture. Не рекомендуем внедрять индекс в рабочий путь на основании прежних 605,739 → 0,627 мс. Для следующего эксперимента нужна отдельная проверка переписывания spatial predicate с сохранением семантики, несколькими геометриями и всеми режимами planning. Production-функция в этой правке не переписывается.
+
+Raw evidence: `database/benchmarks/week-13/affected-roads-results.json.gz` (gzip JSON, все планы без сокращений, исходное определение функции и SHA-256). Воспроизведение и распаковка:
+
+```sh
+python -m gzip -d database/benchmarks/week-13/affected-roads-results.json.gz
+```
