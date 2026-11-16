@@ -29,7 +29,10 @@ below exercise the implementation and measurement method only.
 - `scripts.profile_week13` captures raw samples, median/P95, input hashes,
   environment, and the source revision for `api`, `etl`, `batch`, and `sql`
   workloads. SQL mode checks old/new result equivalence before alternating
-  `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` runs.
+  `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` runs. Its before query is the
+  versioned `docs/benchmarks/cases/week13-feature-baseline-before.sql` from
+  main `d276df7`, verified by SHA-256
+  `81529ec39f6d7d8bf8fcbf062f04fbf8a5a3610572e91ca4053a913eea0d05e1`.
 
 ## Local measurements (synthetic/ETL method checks)
 
@@ -63,6 +66,10 @@ not a claimed speedup. Raw samples are in ignored `w13-etl-current.json` and
    migrated PostgreSQL/PostGIS database. Run `week13-errors` and check that
    `threshold_matches_w12` is true; investigate any mismatch before proposing
    an artifact change. Never tune on test rows.
+   For `profile_week13 batch`, configure the normal trusted Houston service
+   with `RISK_PREDICTION_STORE=postgres` and `DATABASE_URL`. The profiler
+   disables persistence **after** service initialization and approval, so
+   sequential and batched samples measure inference without registry I/O.
 2. Run `profile_week13 api` for `/api/v1/risk/predict` with the trusted Houston
    configuration. After PR #47 is merged or temporarily integrated, run the
    same profiler for `/api/v1/routes/compare-diagnostics`. Cold scope includes
@@ -77,8 +84,8 @@ not a claimed speedup. Raw samples are in ignored `w13-etl-current.json` and
    and temporary #47 integration. Repeat relevant checks when #47 lands. #49
    is a methodology reference; this branch does not alter its native router.
 
-The SQL comparison deliberately uses `main:ml/inference/postgres.py` as the
-before query, so keep that reference available when running the benchmark.
+The SQL comparison reads the committed baseline query and records its hash in
+the output. It does not depend on the checkout's current `main` reference.
 
 ## Verification on 13 November 2026
 
@@ -95,3 +102,18 @@ before query, so keep that reference available when running the benchmark.
   cluster could not finish initialization; no SQL plan or DB registry test is
   claimed as passed. The profiling commands and correctness guard are ready
   for the configured integration environment.
+
+## Review fixes on 16 November 2026
+
+- Houston batch profiling now initializes the standard trusted service with a
+  configured PostgreSQL prediction store, verifies the matching held-out export
+  and calibrated artifact, then excludes registry writes from the timed
+  sequential/batched comparison. A synthetic W12 Houston regression exercises
+  this path and confirms that `RISK_PREDICTION_STORE=off` is still rejected.
+- The old SQL query is committed at
+  `docs/benchmarks/cases/week13-feature-baseline-before.sql` with the SHA-256
+  above. The profiler records both old and new query hashes. Regression tests
+  execute the SQL comparison with the original four parameters while Git
+  references are inaccessible, and reject a modified baseline file.
+- Targeted review regression set: 25 passed. Real Houston measurements and
+  PostgreSQL `EXPLAIN ANALYZE` remain separate acceptance gates.

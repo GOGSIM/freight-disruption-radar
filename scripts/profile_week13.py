@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import math
-import os
 import platform
 import socket
 import statistics
@@ -22,10 +20,19 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+BEFORE_SQL = ROOT / "docs/benchmarks/cases/week13-feature-baseline-before.sql"
+BEFORE_SQL_SHA256 = "81529ec39f6d7d8bf8fcbf062f04fbf8a5a3610572e91ca4053a913eea0d05e1"
 
 
 def sha256(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def load_before_sql() -> str:
+    query = BEFORE_SQL.read_text(encoding="utf-8").replace("\r\n", "\n")
+    if hashlib.sha256(query.encode("utf-8")).hexdigest() != BEFORE_SQL_SHA256:
+        raise ValueError("W13 baseline SQL has changed")
+    return query
 
 
 def summary(values: list[float]) -> dict[str, float]:
@@ -222,11 +229,13 @@ def profile_batch(args: argparse.Namespace) -> dict:
     from backend.app.risk import build_risk_service
     from ml.inference.service import RiskInferenceContext, RiskModelService
 
-    if os.environ.get("RISK_PREDICTION_STORE") != "off":
-        raise ValueError("batch timing requires RISK_PREDICTION_STORE=off")
     service = build_risk_service()
     if not isinstance(service, RiskModelService):
         raise ValueError(service.reason)
+    store_configured = service.prediction_store is not None
+    # Houston approval is checked by the normal service builder before timing.
+    # This workload compares model strategies; registry I/O is measured separately.
+    service.prediction_store = None
     contexts_json = json.loads(Path(args.contexts).read_text(encoding="utf-8"))
     if not isinstance(contexts_json, list) or not contexts_json:
         raise ValueError("nonempty JSON context array required")
@@ -246,7 +255,9 @@ def profile_batch(args: argparse.Namespace) -> dict:
             samples["batched_ms"].append(after)
     return {
         "workload": "batch", "contexts_sha256": sha256(args.contexts),
-        "context_count": len(contexts), "persistence": "disabled for timing",
+        "context_count": len(contexts),
+        "persistence": "disabled after trusted service initialization for timing",
+        "store_configured_at_initialization": store_configured,
         "samples_ms": samples,
         "summary": {key: summary(values) for key, values in samples.items()},
     }
@@ -263,18 +274,7 @@ def profile_sql(args: argparse.Namespace) -> dict:
         RUNS_QUERY,
     )
 
-    previous = subprocess.run(
-        ["git", "show", "main:ml/inference/postgres.py"], cwd=ROOT,
-        capture_output=True, text=True, check=True,
-    )
-    module = ast.parse(previous.stdout)
-    old_query = next(
-        ast.literal_eval(node.value)
-        for node in module.body
-        if isinstance(node, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id == "BASELINE_QUERY"
-                for target in node.targets)
-    )
+    old_query = load_before_sql()
     with psycopg.connect(args.database_url, row_factory=dict_row) as connection:
         connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         hazards = connection.execute(HAZARD_QUERY, (args.hazard_id,)).fetchall()
@@ -327,6 +327,9 @@ def profile_sql(args: argparse.Namespace) -> dict:
         "workload": "sql", "hazard_id": args.hazard_id,
         "graph_version": args.graph_version, "impact_version": args.impact_version,
         "run_id": run["id"], "impacted_edges": len(impacted),
+        "old_query_source": str(BEFORE_SQL.relative_to(ROOT)),
+        "old_query_sha256": BEFORE_SQL_SHA256,
+        "new_query_sha256": hashlib.sha256(BASELINE_QUERY.encode("utf-8")).hexdigest(),
         "result_equivalent": True, "isolation": "repeatable read, read only",
         "samples_ms": samples,
         "summary": {key: summary(values) for key, values in samples.items()},
