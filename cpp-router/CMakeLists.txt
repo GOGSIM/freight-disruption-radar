@@ -111,6 +111,8 @@ if(FREIGHT_ROUTER_BUILD_PYTHON_MODULE)
     pybind11_add_module(freight_router_py
         bindings/pybind_module.cpp
     )
+    target_compile_definitions(freight_router_py PRIVATE
+        "FREIGHT_ROUTER_BUILD_CONFIG=\"$<CONFIG>\"")
 
     target_link_libraries(freight_router_py
         PRIVATE
