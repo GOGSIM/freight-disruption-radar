@@ -247,6 +247,337 @@
         "title": "DemoStateWriteResponse",
         "type": "object"
       },
+      "DiagnosticBranch": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteComparisonResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "segments": {
+            "$ref": "#/components/schemas/Segments"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "comparison",
+          "segments"
+        ],
+        "title": "DiagnosticBranch",
+        "type": "object"
+      },
+      "DiagnosticContext": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Fingerprint"
+          },
+          "calculation_id": {
+            "format": "uuid",
+            "title": "Calculation Id",
+            "type": "string"
+          },
+          "calibration_version": {
+            "title": "Calibration Version",
+            "type": "null"
+          },
+          "data_pack": {
+            "title": "Data Pack",
+            "type": "string"
+          },
+          "explanation_status": {
+            "const": "unavailable",
+            "default": "unavailable",
+            "title": "Explanation Status",
+            "type": "string"
+          },
+          "feature_calculation_id": {
+            "title": "Feature Calculation Id",
+            "type": "null"
+          },
+          "feature_schema_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature Schema Version"
+          },
+          "graph_version": {
+            "title": "Graph Version",
+            "type": "string"
+          },
+          "hazard_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hazard Id"
+          },
+          "impact_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Version"
+          },
+          "lineage_status": {
+            "enum": [
+              "incomplete",
+              "base-only"
+            ],
+            "title": "Lineage Status",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "network_release_id": {
+            "title": "Network Release Id",
+            "type": "integer"
+          },
+          "predicted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted At"
+          },
+          "registry_entry_id": {
+            "title": "Registry Entry Id",
+            "type": "null"
+          },
+          "request": {
+            "$ref": "#/components/schemas/DiagnosticRequest"
+          },
+          "risk_lambda": {
+            "minimum": 0.0,
+            "title": "Risk Lambda",
+            "type": "number"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
+          },
+          "source_release_id": {
+            "title": "Source Release Id",
+            "type": "null"
+          }
+        },
+        "required": [
+          "calculation_id",
+          "data_pack",
+          "graph_version",
+          "network_release_id",
+          "scenario_id",
+          "model_version",
+          "risk_lambda",
+          "batch_fingerprint",
+          "predicted_at",
+          "feature_schema_version",
+          "hazard_id",
+          "impact_version",
+          "request",
+          "lineage_status"
+        ],
+        "title": "DiagnosticContext",
+        "type": "object"
+      },
+      "DiagnosticRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "data_pack": {
+            "default": "dev-mini",
+            "title": "Data Pack",
+            "type": "string"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Coordinate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination_node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Node Id"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Coordinate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin_node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Node Id"
+          },
+          "risk_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiagnosticRiskContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
+          }
+        },
+        "title": "DiagnosticRequest",
+        "type": "object"
+      },
+      "DiagnosticResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/DiagnosticBranch"
+          },
+          "context": {
+            "$ref": "#/components/schemas/DiagnosticContext"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiagnosticBranch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "const": "route-risk-diagnostics-v1",
+            "default": "route-risk-diagnostics-v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "context",
+          "baseline",
+          "scenario"
+        ],
+        "title": "DiagnosticResponse",
+        "type": "object"
+      },
+      "DiagnosticRiskContext": {
+        "additionalProperties": false,
+        "properties": {
+          "hazard_id": {
+            "minLength": 1,
+            "title": "Hazard Id",
+            "type": "string"
+          },
+          "impact_version": {
+            "minLength": 1,
+            "title": "Impact Version",
+            "type": "string"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "risk_lambda": {
+            "default": 2.0,
+            "minimum": 0.0,
+            "title": "Risk Lambda",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hazard_id",
+          "impact_version"
+        ],
+        "title": "DiagnosticRiskContext",
+        "type": "object"
+      },
       "EdgeOverride": {
         "additionalProperties": false,
         "properties": {
@@ -1905,6 +2236,129 @@
           "created_at"
         ],
         "title": "ScenarioResult",
+        "type": "object"
+      },
+      "Segment": {
+        "additionalProperties": false,
+        "properties": {
+          "base_risk": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Base Risk",
+            "type": "number"
+          },
+          "distance_m": {
+            "minimum": 0.0,
+            "title": "Distance M",
+            "type": "number"
+          },
+          "edge_id": {
+            "title": "Edge Id",
+            "type": "string"
+          },
+          "effective_risk": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Effective Risk",
+            "type": "number"
+          },
+          "from_node_id": {
+            "title": "From Node Id",
+            "type": "string"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/LineStringGeometry"
+          },
+          "manual_risk": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Risk"
+          },
+          "model_risk": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Risk"
+          },
+          "objective_cost": {
+            "minimum": 0.0,
+            "title": "Objective Cost",
+            "type": "number"
+          },
+          "ordinal": {
+            "minimum": 0.0,
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "base",
+              "model",
+              "scenario"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "to_node_id": {
+            "title": "To Node Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ordinal",
+          "edge_id",
+          "from_node_id",
+          "to_node_id",
+          "distance_m",
+          "base_risk",
+          "model_risk",
+          "manual_risk",
+          "effective_risk",
+          "source",
+          "objective_cost",
+          "geometry"
+        ],
+        "title": "Segment",
+        "type": "object"
+      },
+      "Segments": {
+        "additionalProperties": false,
+        "properties": {
+          "safest": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "title": "Safest",
+            "type": "array"
+          },
+          "shortest": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "title": "Shortest",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shortest",
+          "safest"
+        ],
+        "title": "Segments",
         "type": "object"
       }
     }
@@ -3704,6 +4158,97 @@
           }
         },
         "summary": "Compare Routes"
+      }
+    },
+    "/api/v1/routes/compare-diagnostics": {
+      "post": {
+        "operationId": "compare_diagnostics_api_v1_routes_compare_diagnostics_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosticRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Browser origin not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Version or context conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Required service unavailable"
+          }
+        },
+        "summary": "Compare Diagnostics",
+        "tags": [
+          "routing"
+        ]
       }
     },
     "/api/v1/scenarios": {

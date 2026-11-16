@@ -10,6 +10,7 @@ add_library(freight_router_core STATIC
     src/graph_loader.cpp
     src/scenario_overlay.cpp
     src/risk_field.cpp
+    src/risk_diagnostics.cpp
 )
 add_library(freight_router::core ALIAS freight_router_core)
 
@@ -65,6 +66,7 @@ if(BUILD_TESTING)
         tests/source_agnostic_test.cpp
         tests/target_set_test.cpp
         tests/scenario_test.cpp
+        tests/risk_diagnostics_test.cpp
     )
 
     target_link_libraries(freight_router_tests

@@ -126,6 +126,12 @@ jobs:
         run: |
           python -c "import freight_router_py; assert hasattr(freight_router_py.RouterGraph, 'scenario_overlay_path')"
           python -m pytest backend/tests/test_scenario_overlay_boundary.py backend/tests/test_scenario_workspace_integration.py -q
+      - name: Run W12 ML scenario diagnostics boundary and consumer
+        env:
+          PYTHONPATH: build/cpp-router-pybind
+        run: |
+          python -c "import freight_router_py; assert hasattr(freight_router_py.RouterGraph, 'compare_diagnostics')"
+          python -m pytest backend/tests/test_week12_risk_diagnostics.py backend/tests/test_week12_scenario_ml.py -q
       - name: Run FastAPI to pybind to C++ end-to-end test
         env:
           PYTHONPATH: build/cpp-router-pybind
@@ -213,6 +219,7 @@ jobs:
         run: |
           node --check src/features/scenarios/scenario-workspace.js
           node --check src/features/scenarios/scenario-workspace-page.js
+          node --check src/features/routing/risk-segments.js
           npm run typecheck
           npm test -- --run
           npm run build
@@ -357,6 +364,10 @@ jobs:
             python -m pytest backend/tests/test_week8_db_native_e2e.py -q
           docker compose -p freight-week8-ci exec -T api \
             python -m pytest backend/tests/test_scenarios_e2e.py -q
+          docker compose -p freight-week8-ci exec -T api \
+            python -c "import os, freight_router_py; assert os.environ['DATABASE_URL']; assert os.environ['RISK_ARTIFACT_DIR']; assert os.environ['SCENARIO_WRITE_ENABLED'] == '1'; assert hasattr(freight_router_py.RouterGraph, 'compare_diagnostics')"
+          docker compose -p freight-week8-ci exec -T api \
+            python -m pytest backend/tests/test_week12_scenario_ml_e2e.py -q
       - name: Repeat bootstrap and API restart on the same volume
         run: |
           docker compose -p freight-week8-ci run --rm bootstrap
@@ -364,6 +375,8 @@ jobs:
           python scripts/verify_compose_mvp.py
           docker compose -p freight-week8-ci exec -T -e WEEK8_DISPOSABLE_TEST_DB=1 api \
             python -m pytest backend/tests/test_week8_db_native_e2e.py -q
+          docker compose -p freight-week8-ci exec -T api \
+            python -m pytest backend/tests/test_week12_scenario_ml_e2e.py -q
       - name: Show Compose logs on failure
         if: failure()
         run: docker compose -p freight-week8-ci logs --no-color

@@ -1,0 +1,507 @@
+{
+  "version": "route-risk-diagnostics-v1",
+  "context": {
+    "calculation_id": "74286253-977c-465a-8cb2-4a0cc3002291",
+    "data_pack": "dev-mini",
+    "graph_version": "dev-mini-v1",
+    "network_release_id": 1,
+    "scenario_id": "d96103bf-48fb-48a5-8764-0934cff8a4d0",
+    "model_version": "workspace-test-model",
+    "risk_lambda": 2.0,
+    "batch_fingerprint": "cb0874b0b46dca1d39896bc5eb8137078d5a70e47579f27982d73e44682b6261",
+    "predicted_at": "2026-11-09T20:00:13.510654Z",
+    "feature_schema_version": "risk-features-v1",
+    "hazard_id": "test-hazard",
+    "impact_version": "test-impact",
+    "request": {
+      "data_pack": "dev-mini",
+      "origin_node_id": "1",
+      "destination_node_id": "6",
+      "origin": null,
+      "destination": null,
+      "risk_context": {
+        "hazard_id": "test-hazard",
+        "impact_version": "test-impact",
+        "model_version": null,
+        "risk_lambda": 2.0
+      },
+      "scenario_id": "d96103bf-48fb-48a5-8764-0934cff8a4d0"
+    },
+    "lineage_status": "incomplete",
+    "source_release_id": null,
+    "feature_calculation_id": null,
+    "registry_entry_id": null,
+    "calibration_version": null,
+    "explanation_status": "unavailable"
+  },
+  "baseline": {
+    "status": "ok",
+    "comparison": {
+      "shortest": {
+        "status": "ok",
+        "edge_ids": [
+          "101",
+          "103",
+          "105"
+        ],
+        "distance_m": 3000.0,
+        "weighted_risk": 0.1,
+        "max_edge_risk": 0.1,
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -95.4,
+              29.75
+            ],
+            [
+              -95.38,
+              29.75
+            ],
+            [
+              -95.36,
+              29.75
+            ],
+            [
+              -95.34,
+              29.75
+            ]
+          ]
+        },
+        "reason": null
+      },
+      "safest": {
+        "status": "ok",
+        "edge_ids": [
+          "101",
+          "103",
+          "105"
+        ],
+        "distance_m": 3000.0,
+        "weighted_risk": 0.1,
+        "max_edge_risk": 0.1,
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -95.4,
+              29.75
+            ],
+            [
+              -95.38,
+              29.75
+            ],
+            [
+              -95.36,
+              29.75
+            ],
+            [
+              -95.34,
+              29.75
+            ]
+          ]
+        },
+        "reason": null
+      },
+      "graph_version": "dev-mini-v1",
+      "risk_version": "workspace-test-model"
+    },
+    "segments": {
+      "shortest": [
+        {
+          "ordinal": 0,
+          "edge_id": "101",
+          "from_node_id": "1",
+          "to_node_id": "2",
+          "distance_m": 1000.0,
+          "base_risk": 0.10000000149011612,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1000.0,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.4,
+                29.75
+              ],
+              [
+                -95.38,
+                29.75
+              ]
+            ]
+          }
+        },
+        {
+          "ordinal": 1,
+          "edge_id": "103",
+          "from_node_id": "2",
+          "to_node_id": "3",
+          "distance_m": 1000.0,
+          "base_risk": 0.8100000023841858,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1000.0,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.38,
+                29.75
+              ],
+              [
+                -95.36,
+                29.75
+              ]
+            ]
+          }
+        },
+        {
+          "ordinal": 2,
+          "edge_id": "105",
+          "from_node_id": "3",
+          "to_node_id": "6",
+          "distance_m": 1000.0,
+          "base_risk": 0.11999999731779099,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1000.0,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.36,
+                29.75
+              ],
+              [
+                -95.34,
+                29.75
+              ]
+            ]
+          }
+        }
+      ],
+      "safest": [
+        {
+          "ordinal": 0,
+          "edge_id": "101",
+          "from_node_id": "1",
+          "to_node_id": "2",
+          "distance_m": 1000.0,
+          "base_risk": 0.10000000149011612,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1200.0000029802322,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.4,
+                29.75
+              ],
+              [
+                -95.38,
+                29.75
+              ]
+            ]
+          }
+        },
+        {
+          "ordinal": 1,
+          "edge_id": "103",
+          "from_node_id": "2",
+          "to_node_id": "3",
+          "distance_m": 1000.0,
+          "base_risk": 0.8100000023841858,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1200.0000029802322,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.38,
+                29.75
+              ],
+              [
+                -95.36,
+                29.75
+              ]
+            ]
+          }
+        },
+        {
+          "ordinal": 2,
+          "edge_id": "105",
+          "from_node_id": "3",
+          "to_node_id": "6",
+          "distance_m": 1000.0,
+          "base_risk": 0.11999999731779099,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1200.0000029802322,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.36,
+                29.75
+              ],
+              [
+                -95.34,
+                29.75
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "scenario": {
+    "status": "ok",
+    "comparison": {
+      "shortest": {
+        "status": "ok",
+        "edge_ids": [
+          "101",
+          "103",
+          "105"
+        ],
+        "distance_m": 3000.0,
+        "weighted_risk": 0.4,
+        "max_edge_risk": 1.0,
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -95.4,
+              29.75
+            ],
+            [
+              -95.38,
+              29.75
+            ],
+            [
+              -95.36,
+              29.75
+            ],
+            [
+              -95.34,
+              29.75
+            ]
+          ]
+        },
+        "reason": null
+      },
+      "safest": {
+        "status": "ok",
+        "edge_ids": [
+          "107",
+          "109",
+          "111"
+        ],
+        "distance_m": 3600.0,
+        "weighted_risk": 0.1,
+        "max_edge_risk": 0.1,
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -95.4,
+              29.75
+            ],
+            [
+              -95.38,
+              29.77
+            ],
+            [
+              -95.36,
+              29.77
+            ],
+            [
+              -95.34,
+              29.75
+            ]
+          ]
+        },
+        "reason": null
+      },
+      "graph_version": "dev-mini-v1",
+      "risk_version": "workspace-test-model"
+    },
+    "segments": {
+      "shortest": [
+        {
+          "ordinal": 0,
+          "edge_id": "101",
+          "from_node_id": "1",
+          "to_node_id": "2",
+          "distance_m": 1000.0,
+          "base_risk": 0.10000000149011612,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1000.0,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.4,
+                29.75
+              ],
+              [
+                -95.38,
+                29.75
+              ]
+            ]
+          }
+        },
+        {
+          "ordinal": 1,
+          "edge_id": "103",
+          "from_node_id": "2",
+          "to_node_id": "3",
+          "distance_m": 1000.0,
+          "base_risk": 0.8100000023841858,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": 1.0,
+          "effective_risk": 1.0,
+          "source": "scenario",
+          "objective_cost": 1000.0,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.38,
+                29.75
+              ],
+              [
+                -95.36,
+                29.75
+              ]
+            ]
+          }
+        },
+        {
+          "ordinal": 2,
+          "edge_id": "105",
+          "from_node_id": "3",
+          "to_node_id": "6",
+          "distance_m": 1000.0,
+          "base_risk": 0.11999999731779099,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1000.0,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.36,
+                29.75
+              ],
+              [
+                -95.34,
+                29.75
+              ]
+            ]
+          }
+        }
+      ],
+      "safest": [
+        {
+          "ordinal": 0,
+          "edge_id": "107",
+          "from_node_id": "1",
+          "to_node_id": "4",
+          "distance_m": 1200.0,
+          "base_risk": 0.15000000596046448,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1440.0000035762787,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.4,
+                29.75
+              ],
+              [
+                -95.38,
+                29.77
+              ]
+            ]
+          }
+        },
+        {
+          "ordinal": 1,
+          "edge_id": "109",
+          "from_node_id": "4",
+          "to_node_id": "5",
+          "distance_m": 1200.0,
+          "base_risk": 0.18000000715255737,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1440.0000035762787,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.38,
+                29.77
+              ],
+              [
+                -95.36,
+                29.77
+              ]
+            ]
+          }
+        },
+        {
+          "ordinal": 2,
+          "edge_id": "111",
+          "from_node_id": "5",
+          "to_node_id": "6",
+          "distance_m": 1200.0,
+          "base_risk": 0.20000000298023224,
+          "model_risk": 0.10000000149011612,
+          "manual_risk": null,
+          "effective_risk": 0.10000000149011612,
+          "source": "model",
+          "objective_cost": 1440.0000035762787,
+          "geometry": {
+            "type": "LineString",
+            "coordinates": [
+              [
+                -95.36,
+                29.77
+              ],
+              [
+                -95.34,
+                29.75
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
