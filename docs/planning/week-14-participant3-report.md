@@ -29,8 +29,9 @@ real-data and production SQL acceptance gates from #52 remain open.
 
 The restore job uses `freight-w14-source` and `freight-w14-target` project names
 on an ephemeral CI runner. It stops the source before starting the target, checks
-the target is empty, then restores the full custom-format dump. The target API
-starts without bootstrap or seeding. Capture creates one dev-mini prediction
+the target is empty, then replaces the PostGIS image's preloaded default DB with
+an empty `template0` database before restoring the full custom-format dump. The
+target API starts without bootstrap or seeding. Capture creates one dev-mini prediction
 batch and a blocked-edge scenario result; verification makes no prediction call.
 Only these two CI project volumes are removed by the job cleanup. A restart on
 the source volume does not count as restore. The local command pairs are:

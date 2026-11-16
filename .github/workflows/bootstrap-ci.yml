@@ -419,6 +419,12 @@ jobs:
           test "$(docker compose -p freight-w14-target exec -T db \
             psql -U freight -d freight -Atc \
             "SELECT count(*) FROM information_schema.tables WHERE table_schema='analytics'")" = 0
+          # The PostGIS image preloads tiger/topology into its default DB. Restore
+          # the complete dump into a truly empty DB made from template0 instead.
+          docker compose -p freight-w14-target exec -T db \
+            dropdb -U freight --force freight
+          docker compose -p freight-w14-target exec -T db \
+            createdb -U freight -T template0 freight
           docker cp "$RUNNER_TEMP/week14.dump" \
             "$(docker compose -p freight-w14-target ps -q db):/tmp/week14.dump"
           docker compose -p freight-w14-target exec -T db \
