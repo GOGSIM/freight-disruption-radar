@@ -172,8 +172,16 @@ def same_shape(left, right):
     )
 
 
+def orient_shape(coordinates, origin, destination, label):
+    if same_position(coordinates[0], origin) and same_position(coordinates[-1], destination):
+        return coordinates
+    if same_position(coordinates[-1], origin) and same_position(coordinates[0], destination):
+        return list(reversed(coordinates))
+    raise ValueError(f"{label} shape differs from directed graph endpoints")
+
+
 def directed_roads(roads):
-    """Anchor fetched road shapes to independently loaded directed graph endpoints."""
+    """Verify fetched roads against full immutable CSV shapes and return the CSV oracle."""
     snapshot = load_road_graph_snapshot(ROOT / "data/sample/dev-mini/manifest.yaml")
     require(roads["graph_version"] == snapshot.graph_version, "road graph identity changed")
     features = roads["features"]
@@ -185,15 +193,26 @@ def directed_roads(roads):
     positions = {node.node_id: (node.lon, node.lat) for node in snapshot.nodes}
     reference = {}
     for edge in snapshot.edges:
-        coordinates = LineStringGeometry.model_validate(shapes[str(edge.edge_id)]).coordinates
         origin, destination = positions[edge.from_node], positions[edge.to_node]
-        if same_position(coordinates[0], origin) and same_position(coordinates[-1], destination):
-            pass
-        elif same_position(coordinates[-1], origin) and same_position(coordinates[0], destination):
-            coordinates = list(reversed(coordinates))
-        else:
-            raise ValueError(f"road {edge.edge_id} shape differs from directed graph endpoints")
-        reference[str(edge.edge_id)] = (edge, coordinates)
+        require(edge.geometry is not None, f"snapshot road {edge.edge_id} is missing geometry")
+        expected = orient_shape(
+            LineStringGeometry(type="LineString", coordinates=edge.geometry).coordinates,
+            origin,
+            destination,
+            f"snapshot road {edge.edge_id}",
+        )
+        fetched = orient_shape(
+            LineStringGeometry.model_validate(shapes[str(edge.edge_id)]).coordinates,
+            origin,
+            destination,
+            f"road {edge.edge_id}",
+        )
+        require(
+            same_shape(fetched, expected),
+            f"road {edge.edge_id} geometry differs from immutable snapshot shape",
+        )
+        # Both API layers are checked against CSV directly, so tolerances cannot accumulate.
+        reference[str(edge.edge_id)] = (edge, expected)
     return snapshot, reference
 
 
@@ -211,6 +230,7 @@ def validate_pair(body, roads):
         for name in ("shortest", "safest"):
             route, segments = getattr(branch.comparison, name), getattr(branch.segments, name)
             points = []
+            reference_points = []
             for segment in segments:
                 require(segment.edge_id in reference, "segment references an unknown road")
                 edge, expected = reference[segment.edge_id]
@@ -229,10 +249,16 @@ def validate_pair(body, roads):
                     "disconnected directed trace",
                 )
                 points.extend(coordinates[1:] if points else coordinates)
+                reference_points.extend(expected[1:] if reference_points else expected)
             if route.status == "ok":
+                returned = route.geometry.coordinates if route.geometry else []
                 require(
-                    same_shape(route.geometry.coordinates if route.geometry else [], points),
+                    same_shape(returned, points),
                     "segment and full-route geometry differ",
+                )
+                require(
+                    same_shape(returned, reference_points),
+                    "full-route geometry differs from immutable snapshot shape",
                 )
     return pair
 

@@ -17,7 +17,7 @@
 | UI failure после success | `frontend/tests/week14-routing.test.mjs`: load/apply × 404/409/422/503/network/malformed. Старые geometry/diagnostics/result ID очищаются, transport failure не становится unreachable; apply сохраняет baseline |
 | UI zero / reset / race / selection | Полный existing `route-planner`, `road-map`, `scenario-workspace`, `risk-segments` suites; geometry=null, no stale late response, version mismatch, independent workspaces, selectable baseline при unreachable |
 | Routing restore consumer | `scripts/verify_week14_routing.py`, `backend/tests/test_week14_routing_checkpoint.py`, `.github/workflows/week14-routing.yml`, `frontend/scripts/verify-week14-checkpoint.mjs`: сохранённые реальные API/native pairs после clean restore принимает UI validator |
-| Независимая геометрия restore | `backend/tests/test_week14_routing_geometry.py`: вся форма каждого сегмента сверяется с roads по EdgeId, направление и node IDs — с file snapshot; согласованная подмена сегментов и общей линии отклоняется |
+| Независимая геометрия restore | `backend/tests/test_week14_routing_geometry.py`: вся форма roads и сегментов сверяется напрямую с edge.geometry из immutable CSV; направление и node IDs — с file snapshot; согласованная подмена всех API-слоёв отклоняется |
 
 Production routing, schemas, UI, DDL и migrations не изменены. Исправление
 алгоритма не потребовалось: новые независимые oracle и UI cases проходят.
@@ -37,16 +37,21 @@ scaled Haversine. Допуски: distance/objective abs=1e-6, rel=1e-9; risk ab
 Локальные абсолютные пути/tool caches в репозиторий не включены.
 
 - Полный CTest без фильтра: **61/61**; discovery непустой, оба W14 oracle найдены.
-- Полный pytest с native/ML после правки ревью: **389 passed, 91 skipped, 44 subtests passed**.
+- Полный pytest с native/ML после правки ревью: **395 passed, 91 skipped, 44 subtests passed**.
   Пропуски требуют DATABASE_URL/disposable DB; они не считаются пройденными.
 - Новый checkpoint test: capture/verify через настоящий FastAPI и новый native;
   storage/model/explanation doubles явно ограничены unit boundary. Verify
   запрещено вызывать predict; чужая identity и изменённый saved pair отвергаются.
-- Geometry oracle: **18 passed без native/PostgreSQL**; вместе с API/native
-  checkpoint — **19 passed**. Проверены все baseline/scenario × shortest/safest,
+- Geometry oracle: **24 passed без native/PostgreSQL**; вместе с API/native
+  checkpoint — **25 passed**. Проверены все baseline/scenario × shortest/safest,
   all-zero forgery, неверная середина при корректных endpoints, обратный single
   segment, неправильные from/to IDs, stored reverse orientation без мутации,
   missing/duplicate/foreign roads и допустимый coordinate noise.
+  Отдельный временный CSV содержит настоящие interior vertices; сетевые fixtures
+  согласованы с ним. Три regressions подменяют одновременно roads/segments/full
+  route при неизменном CSV. Ещё проверены reverse storage самого CSV и отсутствие
+  накопления tolerance через roads, segments и полную линию. До исправления три coordinated forgery cases воспроизводимо
+  падали с DID NOT RAISE; после исправления проходят.
 - Полный frontend suite: **160/160**, включая 12 новых случаев.
 - Production frontend build, typecheck, lint, Ruff и workflow YAML проходят.
 
@@ -71,10 +76,11 @@ scaled Haversine. Допуски: distance/objective abs=1e-6, rel=1e-9; risk ab
    shortest; explicit zero и unreachable сохраняют правильную семантику.
 3. Для каждой пары фиксируются scenario/result IDs, весь immutable saved response
    с directed segments/full geometry и объяснение **того же batch и route edge**.
-   Каждый сегмент дополнительно сравнивается со всеми координатами дороги его
-   EdgeId из полученного roads. Направление roads определяется independently
-   загруженными from/to узлами dev-mini snapshot; сам snapshot не мутируется.
-   Допуск — abs=1e-7 градуса. Проверяются также segment node IDs и graph identity.
+   Полная edge.geometry из CSV snapshot независимо ориентируется по from/to nodes.
+   Полученный roads feature, каждый segment и полная линия сравниваются напрямую
+   со всеми координатами этого эталона. Сам snapshot не мутируется; обратное stored направление
+   допускается. Допуск abs=1e-7 градуса применяется к CSV, не складывается между API
+   слоями. Проверяются также segment node IDs и graph identity.
    Проверяется model/graph/batch/edge/probability; SHAP synthetic не выдаётся за
    real Houston acceptance. Diagnostics всё ещё честно содержит incomplete lineage.
 4. Фиксируются SHA256 manifest/nodes/edges/model/metadata/native, native build
@@ -102,10 +108,12 @@ scaled Haversine. Допуски: distance/objective abs=1e-6, rel=1e-9; risk ab
 heads не получались; main и пользовательские checkout/volumes не изменяются.
 
 Исходный W14 head `7247fc5` прошёл 9/9 CI, включая фактический clean restore.
-После P2 GOGSIM исправлен пробел: совпадение segments с общей линией само по себе
-не доказывает соответствие дороге. Capture и verify теперь используют обязательный
-road reference; отдельный API/native regression подменяет одновременно checkpoint
-и серверный saved response и требует отказа именно по геометрии.
+После первого P2 GOGSIM добавлена сверка segments с roads. Второе P2 выявило, что
+roads само по себе тоже не является независимым oracle. Теперь capture и verify
+используют полную CSV edge.geometry как единственный эталон для обоих API-слоёв.
+Отдельный API/native regression подменяет одновременно checkpoint и серверный saved
+response и требует отказа по геометрии; coordinated roads forgery проверяется
+отдельными CSV regressions.
 
 Новые exact-head CI и hashes restore artifact приведены в описании #56 после
 фактического прогона исправления. Старые 379 тестов временного stack с #55 —

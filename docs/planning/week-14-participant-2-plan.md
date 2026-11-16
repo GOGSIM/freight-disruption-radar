@@ -53,9 +53,11 @@
    сценария; target читает сохранённые результаты и объяснения, проверяет hashes,
    publication counts и повторяет base-only forward/reverse/zero/invalid/EU guards.
    Подмена identity или сохранённого payload должна завершать проверку ошибкой.
-   Каждый segment также сверять со всей формой дороги своего EdgeId из roads:
-   направление задают неизменяемые from/to nodes snapshot, координаты сравниваются
-   с допуском 1e-7. Совместно подменённые segments/full route не являются oracle.
+   Эталоном служит полная edge.geometry из immutable CSV snapshot. И roads feature,
+   каждый segment и собранную полную линию сверять напрямую с этим эталоном;
+   направление задают from/to nodes. Допуск abs=1e-7 не накапливается через API. Совместная
+   подмена roads/segments/full route должна отклоняться. Valid interior fixtures
+   задавать в отдельном временном CSV, а не только в сетевых ответах.
 6. Использовать disposable Compose projects source/target. До dropdb подтвердить
    готовность и отсутствие analytics в target; создать DB из template0. Restore
    выполняется с exit-on-error, target API запускается без bootstrap/reseed.
