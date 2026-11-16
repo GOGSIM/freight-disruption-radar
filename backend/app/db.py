@@ -7,7 +7,7 @@ from typing import Any
 
 from backend.app.settings import psycopg_database_url
 
-EXPECTED_ALEMBIC_VERSION = "202611100001"
+EXPECTED_ALEMBIC_VERSION = "202611160001"
 FOUNDATION_TABLES = (
     "meta.data_sources",
     "meta.dataset_releases",

@@ -73,3 +73,9 @@ python -m pytest database/tests/week14 -q
 ```
 
 Участнику №3 передаются миграция, ограничения/триггеры и DB checkpoint для совместного review с его [PR #55](https://github.com/GOGSIM/freight-disruption-radar/pull/55). Его `verify_week14_restore.py` дополнительно проверяет API/ML artifact, сохранённые prediction/explanation и scenario result. Наш DB-checkpoint дополняет этот сценарий; полный совместный API/ML restore локально в этой ветке не выполнен. Не заявляем научную приёмку Houston или прохождение тестов, которые были пропущены.
+
+## Исправление readiness после первого CI
+
+Первый удалённый bootstrap CI обнаружил пропуск: `backend.app.db.EXPECTED_ALEMBIC_VERSION` оставался `202611100001`, хотя новая миграция уже установила `202611160001`. Таблицы были на месте, но readiness возвращал false; это блокировало DB readiness test и запуск healthy API в Compose. Ожидаемая версия синхронизирована с новой миграцией. Добавлены пять тестов: совпадение с единственным Alembic head, принятие актуальной версии и отказ при старой версии, отсутствующей таблице и отсутствии road mode.
+
+Локально повторена подготовка db-bootstrap: чистая PostGIS-БД, все миграции, demo app schema и OSM snapshot (350 nodes / 529 edges). `test_db_foundation`, `test_db_roads`, `test_impacts_db` и новые readiness tests: **13 passed**, без пропусков. Полный Compose pipeline локально повторно не запускался; его результат проверяется новым удалённым CI.
