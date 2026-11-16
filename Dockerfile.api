@@ -35,6 +35,7 @@ COPY data/packs ./data/packs
 COPY data/sample ./data/sample
 COPY data/packs ./data/packs
 COPY database ./database
+COPY docs/benchmarks/cases ./docs/benchmarks/cases
 COPY etl ./etl
 COPY migrations ./migrations
 COPY ml ./ml

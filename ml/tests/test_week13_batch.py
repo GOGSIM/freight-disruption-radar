@@ -1,6 +1,8 @@
 """W13 offline batch inference preserves W12 per-hazard identity and errors."""
 
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
@@ -96,4 +98,46 @@ def test_batch_explains_once_and_records_separate_fingerprints():
         assert call.args[5] == batch_fingerprint(batch)
         assert {row.edge_id for row in call.args[1]} == {
             item.edge_id for item in call.args[2]
+        }
+
+
+def test_two_nonempty_hazards_keep_their_lineage_when_order_changes(tmp_path):
+    export = json.loads(Path(FEATURES).read_text(encoding="utf-8"))
+    cloned = json.loads(json.dumps(export["hazards"][0]))
+    cloned["hazard_id"] = "dev-mini:noaa:W14-SECOND-FLOOD"
+    for calculation in cloned["calculations"]:
+        for row in calculation["features"]:
+            row["hazard_id"] = cloned["hazard_id"]
+    export["hazards"].append(cloned)
+    source = tmp_path / "features.json"
+    source.write_text(json.dumps(export), encoding="utf-8")
+    second = FLOOD.model_copy(update={"hazard_id": cloned["hazard_id"]})
+    store = Mock()
+    bundle = Bundle()
+    batched = RiskModelService(
+        bundle, JsonFeatureRepository(source),
+        clock=lambda: datetime(2026, 11, 13, tzinfo=UTC),
+        prediction_store=store,
+        artifact_metadata={"artifact_sha256": "a" * 64},
+        artifact_uri="/trusted/model",
+    )
+
+    def explanations(_bundle, rows):
+        return [RawExplanation(row.edge_id, "tree-shap", "raw-margin", 0.0, [])
+                for row in rows]
+
+    with patch("ml.inference.explanations.explain_rows", side_effect=explanations):
+        first = batched.predict_many([FLOOD, second])
+        reversed_batches = batched.predict_many([second, FLOOD])
+    assert bundle.calls == 2
+    assert [item.hazard_id for item in first] == [FLOOD.hazard_id, second.hazard_id]
+    assert {item.hazard_id: batch_fingerprint(item) for item in first} == {
+        item.hazard_id: batch_fingerprint(item) for item in reversed_batches
+    }
+    assert len({batch_fingerprint(item) for item in first}) == 2
+    for call in store.record.call_args_list:
+        batch, rows, explanations = call.args[:3]
+        assert rows and {row.hazard_id for row in rows} == {batch.hazard_id}
+        assert {item.edge_id for item in explanations} == {
+            item.edge_id for item in batch.edge_risks
         }

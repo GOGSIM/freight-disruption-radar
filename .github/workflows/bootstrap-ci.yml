@@ -363,3 +363,81 @@ jobs:
       - name: Remove clean-start project
         if: always()
         run: docker compose -p freight-week8-ci down -v --remove-orphans
+
+  week14-restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build an isolated source environment
+        run: docker compose -p freight-w14-source up --build -d db bootstrap api
+      - name: Check migrations on a separate empty database
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -p freight-w14-source exec -T db createdb -U freight week14_migration
+          docker compose -p freight-w14-source exec -T \
+            -e DATABASE_URL=postgresql://freight:change_me@db:5432/week14_migration \
+            -e ALEMBIC_DATABASE_URL=postgresql+psycopg://freight:change_me@db:5432/week14_migration \
+            api sh -ec 'alembic upgrade head; alembic downgrade base; alembic upgrade head; alembic current'
+      - name: Check W13 feature SQL against real PostGIS results
+        run: |
+          docker compose -p freight-w14-source exec -T api \
+            python -m scripts.verify_week14_sql /tmp/week14-sql.json
+          docker cp "$(docker compose -p freight-w14-source ps -q api):/tmp/week14-sql.json" \
+            "$RUNNER_TEMP/week14-sql.json"
+      - name: Capture persisted routing and ML checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -p freight-w14-source exec -T api \
+            python -m scripts.verify_week14_restore capture /tmp/week14-checkpoint.json
+          docker cp "$(docker compose -p freight-w14-source ps -q api):/tmp/week14-checkpoint.json" \
+            "$RUNNER_TEMP/week14-checkpoint.json"
+          docker compose -p freight-w14-source exec -T db \
+            pg_dump -U freight -d freight -Fc -f /tmp/week14.dump
+          docker cp "$(docker compose -p freight-w14-source ps -q db):/tmp/week14.dump" \
+            "$RUNNER_TEMP/week14.dump"
+          sha256sum "$RUNNER_TEMP/week14.dump" "$RUNNER_TEMP/week14-checkpoint.json"
+      - name: Restore into a fresh isolated project
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -p freight-w14-source stop
+          docker compose -p freight-w14-target up -d db
+          for i in {1..30}; do
+            if docker compose -p freight-w14-target exec -T db pg_isready -U freight -d freight; then
+              break
+            fi
+            sleep 2
+          done
+          test "$(docker compose -p freight-w14-target exec -T db \
+            psql -U freight -d freight -Atc \
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema='analytics'")" = 0
+          docker cp "$RUNNER_TEMP/week14.dump" \
+            "$(docker compose -p freight-w14-target ps -q db):/tmp/week14.dump"
+          docker compose -p freight-w14-target exec -T db \
+            pg_restore -U freight -d freight --exit-on-error --no-owner --no-acl /tmp/week14.dump
+          docker compose -p freight-w14-target up -d --no-deps api
+          docker cp "$RUNNER_TEMP/week14-checkpoint.json" \
+            "$(docker compose -p freight-w14-target ps -q api):/tmp/week14-checkpoint.json"
+          docker compose -p freight-w14-target exec -T api \
+            python -m scripts.verify_week14_restore verify /tmp/week14-checkpoint.json
+      - name: Keep SQL and restore evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week14-regression-evidence
+          path: |
+            ${{ runner.temp }}/week14-sql.json
+            ${{ runner.temp }}/week14-checkpoint.json
+          if-no-files-found: ignore
+      - name: Show source and target logs on failure
+        if: failure()
+        run: |
+          docker compose -p freight-w14-source logs --no-color
+          docker compose -p freight-w14-target logs --no-color
+      - name: Remove only the two W14 CI projects
+        if: always()
+        run: |
+          docker compose -p freight-w14-source down -v --remove-orphans
+          docker compose -p freight-w14-target down -v --remove-orphans
