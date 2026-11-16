@@ -404,12 +404,18 @@ jobs:
           set -euo pipefail
           docker compose -p freight-w14-source stop
           docker compose -p freight-w14-target up -d db
+          ready=0
           for i in {1..30}; do
-            if docker compose -p freight-w14-target exec -T db pg_isready -U freight -d freight; then
+            if docker compose -p freight-w14-target logs --no-color db 2>&1 \
+              | grep -q 'PostgreSQL init process complete' \
+              && docker compose -p freight-w14-target exec -T db \
+                pg_isready -U freight -d freight; then
+              ready=1
               break
             fi
             sleep 2
           done
+          test "$ready" -eq 1
           test "$(docker compose -p freight-w14-target exec -T db \
             psql -U freight -d freight -Atc \
             "SELECT count(*) FROM information_schema.tables WHERE table_schema='analytics'")" = 0
