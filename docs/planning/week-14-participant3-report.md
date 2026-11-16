@@ -22,17 +22,19 @@ real-data and production SQL acceptance gates from #52 remain open.
 | ETL external failure | `etl/tests/test_week14_source_failures.py` | Timeout, HTTP error, truncated/changed bytes and invalid existing file never publish an unverified release |
 | ML reproducibility | `ml/tests/test_week14_reproducibility.py` | Two W12 runs agree on split, winner, threshold, artifact/held-out checksums, probabilities and validation error report; analysis does not rewrite artifact |
 | W13 batch identity | `ml/tests/test_week13_batch.py` | Two nonempty hazards keep distinct fingerprints and explanation/feature lineage when input order changes |
-| Restore consumer | `backend/tests/test_week14_restore_checkpoint.py` | Verification reads saved route and explanation without invoking prediction |
+| Restore consumer | `backend/tests/test_week14_restore_checkpoint.py` | Verification reads saved route and explanation without invoking prediction and rejects a registry/artifact checksum mismatch |
 | W13 feature SQL | `scripts/verify_week14_sql.py` in `week14-restore` CI job | Old and optimized SQL return identical impacted-edge values in one repeatable-read, read-only PostGIS transaction; EXPLAIN plans are saved |
 | Clean migration | `week14-restore` CI job | New separate PostGIS DB completes upgrade, downgrade to base and repeat upgrade |
-| Clean restore | `scripts/verify_week14_restore.py` and `week14-restore` CI job | Source `pg_dump -Fc`, new isolated target project with empty analytics schema, `pg_restore`, identical artifact/source checksums, Alembic revision, saved prediction/explanation and scenario result |
+| Clean restore | `scripts/verify_week14_restore.py` and `week14-restore` CI job | Source `pg_dump -Fc`, new isolated target project with empty analytics schema, `pg_restore`, identical artifact/source checksums, Alembic revision, and one saved ML-aware blocked scenario with its prediction/explanation |
 
 The restore job uses `freight-w14-source` and `freight-w14-target` project names
 on an ephemeral CI runner. It stops the source before starting the target, checks
 the target is empty, then replaces the PostGIS image's preloaded default DB with
 an empty `template0` database before restoring the full custom-format dump. The
-target API starts without bootstrap or seeding. Capture creates one dev-mini prediction
-batch and a blocked-edge scenario result; verification makes no prediction call.
+target API starts without bootstrap or seeding. Capture creates a dev-mini
+ML-aware blocked-edge scenario, verifies its `safest` route, and captures that
+route's prediction batch and explanation. Verification checks the saved result,
+model registry checksum and explanation without a prediction call.
 Only these two CI project volumes are removed by the job cleanup. A restart on
 the source volume does not count as restore. The local command pairs are:
 
@@ -63,6 +65,8 @@ code head `df99dc81be75d6a3acbfad6ee881f8bcfe0a8030`:
 Its `week14-restore` job passed the empty-DB migration cycle, old/new SQL
 equivalence with `EXPLAIN`, full dump/restore and persisted API/ML checkpoint.
 The job uploaded `week14-regression-evidence` with SQL plans and the checkpoint.
+That run used a base-only blocked scenario; the ML-aware checkpoint requires
+the subsequent exact-head CI listed on PR #55.
 
 Before merging W14, repeat the affected checks if #52 or main changes, and
 review the restore job's dump/checkpoint hashes and route/ML assertions.

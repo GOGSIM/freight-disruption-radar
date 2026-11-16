@@ -18,9 +18,9 @@ from ml.training.pipeline import METADATA_FILENAME, MODEL_FILENAME, sha256_file
 
 API = "http://127.0.0.1:8000"
 HAZARD = "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD"
+IMPACT_VERSION = "intersects-v1"
 ROUTE = {"data_pack": "dev-mini", "origin_node_id": "1", "destination_node_id": "6"}
-PREDICTION = {"data_pack": "dev-mini", "hazard_id": HAZARD,
-              "impact_version": "intersects-v1"}
+RISK_CONTEXT = {"hazard_id": HAZARD, "impact_version": IMPACT_VERSION, "risk_lambda": 2}
 
 
 def request(path: str, payload: dict | None = None) -> tuple[dict, dict]:
@@ -92,23 +92,21 @@ def database_state(fingerprint: str, scenario_id: str, result_id: str) -> dict:
     }
 
 
+def require_model_lineage(state: dict, files: dict, route: dict) -> None:
+    assert state["model"][0] == files["artifact_sha256"], (
+        "registered model checksum does not match the loaded artifact"
+    )
+    assert state["batch"][0] == route["risk_version"], (
+        "saved route and prediction use different models"
+    )
+    assert state["batch"][2:] == [route["graph_version"], HAZARD, IMPACT_VERSION], (
+        "saved route and prediction use different graph or hazard context"
+    )
+
+
 def capture(path: Path) -> None:
     wait_ready()
     baseline, _ = request("/api/v1/routes/compare", ROUTE)
-    prediction, _ = request("/api/v1/risk/predict", PREDICTION)
-    assert prediction["edge_risks"]
-    import psycopg
-
-    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
-        row = connection.execute(
-            """SELECT batch_fingerprint FROM ml.prediction_batches
-               WHERE hazard_id=%s AND model_version=%s AND predicted_at=%s""",
-            (HAZARD, prediction["model_version"], prediction["predicted_at"]),
-        ).fetchone()
-    assert row is not None
-    fingerprint = row[0]
-    edge_id = prediction["edge_risks"][0]["edge_id"]
-    explanation, _ = request(f"/api/v1/risk/explanations/{fingerprint}/{edge_id}")
     resolved, _ = request("/api/v1/scenarios/resolve-edges", {
         "data_pack": "dev-mini", "graph_version": baseline["graph_version"],
         "edge_ids": ["101"],
@@ -121,17 +119,41 @@ def capture(path: Path) -> None:
     })
     scenario_id = created["id"]
     scenario, headers = request("/api/v1/routes/compare", {
-        **ROUTE, "scenario_id": scenario_id,
+        **ROUTE, "scenario_id": scenario_id, "risk_context": RISK_CONTEXT,
     })
+    assert scenario["safest"]["status"] == "ok"
+    assert "101" not in scenario["shortest"]["edge_ids"]
+    assert "101" not in scenario["safest"]["edge_ids"]
     result_id = headers["x-scenario-result-id"]
     stored, _ = request(f"/api/v1/scenarios/{scenario_id}/results/{result_id}")
     assert stored["response"] == scenario
+    import psycopg
+
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        row = connection.execute(
+            """SELECT batch_fingerprint FROM ml.prediction_batches
+               WHERE hazard_id=%s AND model_version=%s AND graph_version=%s
+                 AND impact_version=%s ORDER BY predicted_at DESC LIMIT 1""",
+            (HAZARD, scenario["risk_version"], scenario["graph_version"], IMPACT_VERSION),
+        ).fetchone()
+        assert row is not None
+        fingerprint = row[0]
+        predicted_edge = connection.execute(
+            """SELECT edge_id FROM ml.risk_predictions WHERE batch_fingerprint=%s
+               ORDER BY edge_id LIMIT 1""", (fingerprint,),
+        ).fetchone()
+    assert predicted_edge is not None
+    edge_id = str(predicted_edge[0])
+    explanation, _ = request(f"/api/v1/risk/explanations/{fingerprint}/{edge_id}")
+    files = identity()
+    state = database_state(fingerprint, scenario_id, result_id)
+    require_model_lineage(state, files, scenario)
     snapshot = {
-        "format": "week14-restore-v1", "identity": identity(),
+        "format": "week14-restore-v1", "identity": files,
         "fingerprint": fingerprint, "edge_id": edge_id,
         "scenario_id": scenario_id, "result_id": result_id,
         "baseline": baseline, "stored": stored, "explanation": explanation,
-        "database": database_state(fingerprint, scenario_id, result_id),
+        "database": state,
     }
     path.write_text(json.dumps(snapshot, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     print(f"captured W14 checkpoint: {fingerprint}")
@@ -141,10 +163,13 @@ def verify(path: Path) -> None:
     wait_ready()
     snapshot = json.loads(path.read_text(encoding="utf-8"))
     assert snapshot["format"] == "week14-restore-v1"
-    assert identity() == snapshot["identity"], "source files or model artifact changed"
-    assert database_state(
+    files = identity()
+    assert files == snapshot["identity"], "source files or model artifact changed"
+    state = database_state(
         snapshot["fingerprint"], snapshot["scenario_id"], snapshot["result_id"],
-    ) == snapshot["database"], "persisted database state changed after restore"
+    )
+    assert state == snapshot["database"], "persisted database state changed after restore"
+    require_model_lineage(state, files, snapshot["stored"]["response"])
     baseline, _ = request("/api/v1/routes/compare", ROUTE)
     assert baseline == snapshot["baseline"], "baseline route changed after restore"
     stored, _ = request(

@@ -14,10 +14,18 @@ def test_restore_verification_reads_saved_results_without_inference(tmp_path, mo
         "format": "week14-restore-v1", "identity": {"artifact_sha256": "known"},
         "fingerprint": "a" * 64, "edge_id": "101",
         "scenario_id": "scenario", "result_id": "result",
-        "baseline": {"shortest": {"edge_ids": ["101"]}},
-        "stored": {"response": {"shortest": {"edge_ids": ["107"]}}},
+        "baseline": {"graph_version": "dev-mini-v1", "shortest": {"edge_ids": ["101"]}},
+        "stored": {"response": {
+            "graph_version": "dev-mini-v1", "risk_version": "model-v1",
+            "shortest": {"edge_ids": ["107"]}, "safest": {"status": "ok"},
+        }},
         "explanation": {"edge_id": "101", "probability": 0.5},
-        "database": {"alembic_revision": "head", "saved_scenario_results": 1},
+        "database": {
+            "alembic_revision": "head", "saved_scenario_results": 1,
+            "batch": ["model-v1", "dev-mini", "dev-mini-v1",
+                      verify_week14_restore.HAZARD, verify_week14_restore.IMPACT_VERSION],
+            "model": ["known", None],
+        },
     }
     path = tmp_path / "checkpoint.json"
     path.write_text(json.dumps(checkpoint), encoding="utf-8")
@@ -48,4 +56,10 @@ def test_restore_verification_reads_saved_results_without_inference(tmp_path, mo
     checkpoint["identity"] = {"artifact_sha256": "changed"}
     path.write_text(json.dumps(checkpoint), encoding="utf-8")
     with pytest.raises(AssertionError, match="source files or model artifact changed"):
+        verify_week14_restore.verify(path)
+
+    checkpoint["identity"] = {"artifact_sha256": "known"}
+    checkpoint["database"]["model"][0] = "different"
+    path.write_text(json.dumps(checkpoint), encoding="utf-8")
+    with pytest.raises(AssertionError, match="registered model checksum"):
         verify_week14_restore.verify(path)
