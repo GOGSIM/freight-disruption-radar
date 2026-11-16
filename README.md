@@ -1038,3 +1038,9 @@ full rehearsal
 
 <a id="checkpoints"></a>
 
+
+### week-13 — DB performance, участник №1
+
+[Замеры, проверка индексов и refresh strategy](database/docs/week-13-performance.md). Воспроизводимый PostGIS benchmark: `scripts/benchmark_week13_db.py`; SQL-кандидат и полные EXPLAIN ANALYZE — `database/benchmarks/week-13/`.
+
+Проверка фактического `RETURN QUERY` функции `analytics.affected_roads`, включая `CASE`/`EXISTS`, несколько геометрий и custom/generic plans: `scripts/benchmark_week13_affected_roads.py`. Результаты и ограничения — в том же отчёте week-13.
