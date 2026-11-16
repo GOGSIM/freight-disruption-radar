@@ -1,0 +1,66 @@
+name: week14-participant1-db
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  integrity-and-restore:
+    runs-on: ubuntu-latest
+    services:
+      postgis:
+        image: postgis/postgis:18-3.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: week14-ci
+          POSTGRES_DB: week14_source
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d week14_source"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      WEEK14_DISPOSABLE_DB: "1"
+      WEEK14_DATABASE_URL: postgresql://postgres:week14-ci@127.0.0.1:5432/week14_source
+      ALEMBIC_DATABASE_URL: postgresql+psycopg://postgres:week14-ci@127.0.0.1:5432/week14_source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install DB test tools
+        run: python -m pip install 'psycopg[binary]>=3.2' sqlalchemy alembic 'pydantic>=2.13' PyYAML pytest
+      - name: Migrate and check actual constraints
+        run: |
+          alembic upgrade head
+          alembic downgrade 202611100001
+          alembic upgrade head
+          python -m pytest database/tests/week14 -q --junitxml=/tmp/week14-source-tests.xml
+      - name: Seed and capture source
+        run: |
+          python scripts/week14_db_checkpoint.py seed
+          python scripts/week14_db_checkpoint.py capture --checkpoint /tmp/week14-checkpoint.json
+      - name: Restore into new template0 database
+        env:
+          DB_CONTAINER: ${{ job.services.postgis.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$DB_CONTAINER" pg_dump -U postgres -d week14_source -Fc > /tmp/week14.dump
+          sha256sum /tmp/week14.dump > /tmp/week14-dump.sha256
+          docker exec "$DB_CONTAINER" createdb -U postgres -T template0 week14_target
+          test "$(docker exec "$DB_CONTAINER" psql -U postgres -d week14_target -Atc "SELECT count(*) FROM pg_namespace WHERE nspname IN ('meta','core','analytics','ml')")" = 0
+          docker exec -i "$DB_CONTAINER" pg_restore -U postgres -d week14_target --exit-on-error --no-owner --no-privileges < /tmp/week14.dump
+      - name: Verify restored checkpoint and constraints
+        env:
+          WEEK14_DATABASE_URL: postgresql://postgres:week14-ci@127.0.0.1:5432/week14_target
+        run: |
+          python scripts/week14_db_checkpoint.py verify --checkpoint /tmp/week14-checkpoint.json
+          python -m pytest database/tests/week14 -q --junitxml=/tmp/week14-target-tests.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: week14-participant1-db-evidence
+          path: |
+            /tmp/week14-checkpoint.json
+            /tmp/week14-dump.sha256
+            /tmp/week14-source-tests.xml
+            /tmp/week14-target-tests.xml

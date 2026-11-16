@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-16",
+  "base_revision": "c96ed7eeb0a85027b77221386327748063360a42",
+  "migration": "202611160001",
+  "source_db_tests_passed": 21,
+  "restored_db_tests_passed": 21,
+  "frontend_tests_passed": 153,
+  "frontend_build": "passed",
+  "target_app_schemas_before_restore": 0,
+  "checkpoint_verification": "passed before target regression writes",
+  "migration_downgrade_upgrade": "passed",
+  "checkpoint_sha256": "aa89a858c26105448426e451750b3147b57da4fc399036f516aa0f7772da8362",
+  "dump_sha256": "151e97701d2ff649deab0ed50338f94cfc1d4c19ee48f9179921614896447243",
+  "relations_checked": 45,
+  "schema_definitions_checked": 449,
+  "scope": "synthetic database restore; same isolated PostgreSQL server; no API/ML artifact restore claim"
+}

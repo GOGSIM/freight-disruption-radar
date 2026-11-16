@@ -1038,3 +1038,7 @@ full rehearsal
 
 <a id="checkpoints"></a>
 
+
+### week-14 — DB regression и restore, участник №1
+
+[Проверки БД, карты, исправление триггера и репетиция восстановления](database/docs/week-14-regression-restore.md).
