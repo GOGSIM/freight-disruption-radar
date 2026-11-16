@@ -1,7 +1,9 @@
 """Regression checks for the W13 benchmark setup and fixed SQL baseline."""
 
 import json
+import sys
 from argparse import Namespace
+from types import ModuleType
 from unittest.mock import patch
 
 import pytest
@@ -70,8 +72,6 @@ def test_sql_baseline_is_immutable_and_independent_of_main(tmp_path, monkeypatch
 
 
 def test_sql_profile_runs_without_a_main_ref(monkeypatch):
-    import psycopg
-
     baseline = {
         "edge_id": 103, "baseline_tonnage": 5.0, "commodity_count": 1,
         "freight_release_id": 2, "period_end": "2026-01-01",
@@ -116,7 +116,12 @@ def test_sql_profile_runs_without_a_main_ref(monkeypatch):
                 return Cursor([baseline])
             raise AssertionError("unexpected query")
 
-    monkeypatch.setattr(psycopg, "connect", lambda *_args, **_kw: Connection())
+    fake_psycopg = ModuleType("psycopg")
+    fake_psycopg.connect = lambda *_args, **_kw: Connection()
+    fake_rows = ModuleType("psycopg.rows")
+    fake_rows.dict_row = object()
+    monkeypatch.setitem(sys.modules, "psycopg", fake_psycopg)
+    monkeypatch.setitem(sys.modules, "psycopg.rows", fake_rows)
     args = Namespace(
         database_url="postgresql://unused", hazard_id="dev-mini:noaa:test",
         graph_version="dev-mini-v1", impact_version="intersects-v1",
