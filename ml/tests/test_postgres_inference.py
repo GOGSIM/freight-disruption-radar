@@ -6,14 +6,14 @@ from types import ModuleType
 
 import pytest
 
-from ml.inference.postgres import PostgresFeatureRepository
+from ml.inference.postgres import BASELINE_QUERY, PostgresFeatureRepository
 from ml.inference.service import RiskContextMismatch, RiskEntityNotFound, RiskFeaturesUnavailable
 
 HAZARD_ID = "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD"
 NOW = datetime(2026, 9, 15, 12, tzinfo=UTC)
 
 
-def repository(*, hazards=None, runs=None, features=None, baseline=None):
+def repository(*, hazards=None, runs=None, features=None, baseline=None, metadata=None):
     responses = {
         "risk-feature-hazard": hazards
         if hazards is not None
@@ -63,10 +63,13 @@ def repository(*, hazards=None, runs=None, features=None, baseline=None):
                 "period_end": date(2026, 1, 1),
             }
         ],
+        "risk-feature-baseline-metadata": metadata
+        if metadata is not None
+        else [{"freight_release_id": 2, "period_end": date(2026, 1, 1)}],
     }
 
     def query(sql, _params):
-        return next(value for key, value in responses.items() if key in sql)
+        return next(value for key, value in responses.items() if f"/* {key} */" in sql)
 
     return PostgresFeatureRepository("postgresql://unused", query_runner=query)
 
@@ -171,6 +174,17 @@ def test_edge_without_assigned_freight_has_zero_baseline():
     assert row.commodity_count == 0
 
 
+def test_no_impacted_freight_still_uses_valid_release_metadata():
+    row = fetch(repository(baseline=[]))[0]
+    assert row.baseline_tonnage == 0.0
+    assert row.source_release_ids == [1, 2]
+
+
+def test_missing_freight_release_is_unavailable():
+    with pytest.raises(RiskFeaturesUnavailable, match="freight baseline"):
+        fetch(repository(metadata=[]))
+
+
 def test_duplicate_freight_edge_is_rejected():
     baseline = {
         "edge_id": 103, "baseline_tonnage": 10.0, "baseline_value_usd": 20.0,
@@ -200,6 +214,23 @@ def test_freight_features_are_edge_specific_not_pack_totals():
     ))
     assert [row.baseline_tonnage for row in rows] == [90000.0, 150000.0]
     assert [row.commodity_count for row in rows] == [1, 2]
+
+
+def test_baseline_query_is_scoped_to_impact_run_and_aggregates_route_values_once():
+    seen = []
+    fixture_query = repository()._query_runner
+
+    def capture(query, params):
+        seen.append((query, params))
+        return fixture_query(query, params)
+
+    fetch(PostgresFeatureRepository("postgresql://unused", query_runner=capture))
+    query, params = seen[-1]
+    assert query == BASELINE_QUERY
+    assert params == (9, 1, "dev-mini-v1", 1, "dev-mini-v1")
+    assert "where run_id=%s" in query
+    assert "select distinct re.assignment_id, re.edge_id" in query
+    assert "group by re.edge_id, f.source_release_id" in query
 
 
 def test_all_feature_reads_share_one_repeatable_read_only_transaction(monkeypatch):
@@ -247,6 +278,7 @@ def test_all_feature_reads_share_one_repeatable_read_only_transaction(monkeypatc
         "/* risk-feature-hazard ",
         "/* risk-feature-runs ",
         "/* risk-feature-rows ",
+        "/* risk-feature-baseline-metadata ",
         "/* risk-feature-baseline ",
     ]
     assert events[-1] == "exit"
