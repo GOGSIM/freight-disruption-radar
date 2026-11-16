@@ -17,6 +17,7 @@
 | UI failure после success | `frontend/tests/week14-routing.test.mjs`: load/apply × 404/409/422/503/network/malformed. Старые geometry/diagnostics/result ID очищаются, transport failure не становится unreachable; apply сохраняет baseline |
 | UI zero / reset / race / selection | Полный existing `route-planner`, `road-map`, `scenario-workspace`, `risk-segments` suites; geometry=null, no stale late response, version mismatch, independent workspaces, selectable baseline при unreachable |
 | Routing restore consumer | `scripts/verify_week14_routing.py`, `backend/tests/test_week14_routing_checkpoint.py`, `.github/workflows/week14-routing.yml`, `frontend/scripts/verify-week14-checkpoint.mjs`: сохранённые реальные API/native pairs после clean restore принимает UI validator |
+| Независимая геометрия restore | `backend/tests/test_week14_routing_geometry.py`: вся форма каждого сегмента сверяется с roads по EdgeId, направление и node IDs — с file snapshot; согласованная подмена сегментов и общей линии отклоняется |
 
 Production routing, schemas, UI, DDL и migrations не изменены. Исправление
 алгоритма не потребовалось: новые независимые oracle и UI cases проходят.
@@ -36,16 +37,23 @@ scaled Haversine. Допуски: distance/objective abs=1e-6, rel=1e-9; risk ab
 Локальные абсолютные пути/tool caches в репозиторий не включены.
 
 - Полный CTest без фильтра: **61/61**; discovery непустой, оба W14 oracle найдены.
-- Полный pytest с native/ML: **371 passed, 91 skipped, 44 subtests passed**.
+- Полный pytest с native/ML после правки ревью: **389 passed, 91 skipped, 44 subtests passed**.
   Пропуски требуют DATABASE_URL/disposable DB; они не считаются пройденными.
 - Новый checkpoint test: capture/verify через настоящий FastAPI и новый native;
   storage/model/explanation doubles явно ограничены unit boundary. Verify
   запрещено вызывать predict; чужая identity и изменённый saved pair отвергаются.
+- Geometry oracle: **18 passed без native/PostgreSQL**; вместе с API/native
+  checkpoint — **19 passed**. Проверены все baseline/scenario × shortest/safest,
+  all-zero forgery, неверная середина при корректных endpoints, обратный single
+  segment, неправильные from/to IDs, stored reverse orientation без мутации,
+  missing/duplicate/foreign roads и допустимый coordinate noise.
 - Полный frontend suite: **160/160**, включая 12 новых случаев.
 - Production frontend build, typecheck, lint, Ruff и workflow YAML проходят.
 
-После последнего расширения checkpoint отдельно повторён затронутый consumer
-test; после уточнения порядка random draws повторён полный CTest.
+После замечания GOGSIM повторён полный pytest. C++ и frontend subtrees побайтно
+совпадают с первым проверенным W14 head; неизменные suites повторно не выдаются
+за новый прогон. Ранее скачанный реальный CI checkpoint также проходит усиленную
+проверку дороги; свежий clean restore обязателен в CI исправленного head.
 
 ## Протокол clean restore
 
@@ -63,6 +71,10 @@ test; после уточнения порядка random draws повторён
    shortest; explicit zero и unreachable сохраняют правильную семантику.
 3. Для каждой пары фиксируются scenario/result IDs, весь immutable saved response
    с directed segments/full geometry и объяснение **того же batch и route edge**.
+   Каждый сегмент дополнительно сравнивается со всеми координатами дороги его
+   EdgeId из полученного roads. Направление roads определяется independently
+   загруженными from/to узлами dev-mini snapshot; сам snapshot не мутируется.
+   Допуск — abs=1e-7 градуса. Проверяются также segment node IDs и graph identity.
    Проверяется model/graph/batch/edge/probability; SHAP synthetic не выдаётся за
    real Houston acceptance. Diagnostics всё ещё честно содержит incomplete lineage.
 4. Фиксируются SHA256 manifest/nodes/edges/model/metadata/native, native build
@@ -77,34 +89,27 @@ test; после уточнения порядка random draws повторён
 7. Production UI validator принимает эти же checkpoint payloads/overrides/roads.
    Проверка обязательна и не зависит от установленного local browser.
 
-Это additive routing consumer к протоколу №3 #55; общий migrations/ETL/ML restore
-gate #55 сохраняется. Восемь jobs bootstrap-ci не удаляются и не ослабляются.
+Это additive routing consumer по протоколу №3 #55. Его отдельный job не находится
+в текущем main; данный gate не зависит от него. Восемь jobs bootstrap-ci сохранены.
 Новый standalone workflow не добавляет competing backup service или DDL.
 
 ## Совместимость и статус
 
-Перед публикацией проверены main, открытые #53
-`8e6233ab39ebc080150b4b1c064a1da40d9f7400` и #55
-`95a59130e473090ac4863f529d267b853f02d531`. Обычный merge-tree W14↔main и
-W14↔#53 чистый. W14↔#55 выявляет **уже существующий main↔#55 add/add conflict**
-в `ml/tests/test_week13_batch.py`: #52 объединён squash, а #55 всё ещё stacked
-на его старой ветке. Этот файл W14 №2 не меняет. Требуется обновить/retarget #55
-от main; утверждать, что все raw heads сейчас объединяются без конфликтов, нельзя.
+При повторной проверке 16 ноября main — `bf2378c602c6ec1fea4827a89ec1e8815440aa93`.
+#53 объединён туда после нашего ревью `c530aac`. #55 закрыт merge в прежнюю
+базовую ветку #52, а не в main. Других открытых PR для проверки нет; только #56.
+Наша ветка синхронизирована с main обычным merge без конфликтов. Закрытые remote
+heads не получались; main и пользовательские checkout/volumes не изменяются.
 
-Во временном общем дереве разрешён только этот унаследованный конфликт:
-подтверждено полное совпадение main-файла с base #55 `d977cec`, сохранены все
-прежние AST statements и новый test #55. Иные конфликтные файлы отсутствуют.
-После разрешения объединение имеет настоящие parents; выполнены **379 pytest
-passed, 91 skipped, 44 subtests**, **160 frontend passed**. C++/frontend/
-backend-app/contracts subtrees совпадают с нашей проверенной веткой; девять jobs
-общего bootstrap-ci, включая restore #55, и отдельный routing job сохранены.
-Peer commits и разрешение его конфликта в нашу ветку не переносятся;
-main и пользовательские checkout/volumes не изменяются.
+Исходный W14 head `7247fc5` прошёл 9/9 CI, включая фактический clean restore.
+После P2 GOGSIM исправлен пробел: совпадение segments с общей линией само по себе
+не доказывает соответствие дороге. Capture и verify теперь используют обязательный
+road reference; отдельный API/native regression подменяет одновременно checkpoint
+и серверный saved response и требует отказа именно по геометрии.
 
-Exact-head CI, итоговые проверенные SHA и hashes restore artifact будут
-приведены в описании W14 PR после фактического прогона. До зелёного restore job
-общий DoD не объявляется завершённым. Историческая исходная база плана обновлена:
-наши #47/#49 и №3 #52 уже в main; открыты только #53/#55.
+Новые exact-head CI и hashes restore artifact приведены в описании #56 после
+фактического прогона исправления. Старые 379 тестов временного stack с #55 —
+историческое доказательство в `7247fc5`, а не результат текущего main.
 
 Реальные Houston held-out features/export и соответствующий trusted artifact
 по-прежнему отдельный незакрытый gate W12. Эти regression/restore proofs относятся

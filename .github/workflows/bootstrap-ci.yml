@@ -149,7 +149,7 @@ jobs:
           PYTHONPATH: build/cpp-router-pybind
         run: |
           python -c "import freight_router_py; assert hasattr(freight_router_py.RouterGraph, 'compare_diagnostics')"
-          python -m pytest backend/tests/test_week14_routing_checkpoint.py -q
+          python -m pytest backend/tests/test_week14_routing_checkpoint.py backend/tests/test_week14_routing_geometry.py -q
 
   docker-api-native:
     runs-on: ubuntu-latest

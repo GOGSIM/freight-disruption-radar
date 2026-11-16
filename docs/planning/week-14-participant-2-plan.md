@@ -3,6 +3,8 @@
 Задача: [#54](https://github.com/GOGSIM/freight-disruption-radar/issues/54).
 Ветка: `konash/week-14-participant-2-routing-regression`, создана отдельно от
 `main` `c96ed7eeb0a85027b77221386327748063360a42` 16 ноября 2026.
+После ревью синхронизирована обычным merge с main
+`bf2378c602c6ec1fea4827a89ec1e8815440aa93`, без переписывания истории.
 Подробный исходный план сохранён в
 [08599c0](https://github.com/GOGSIM/freight-disruption-radar/blob/08599c0b66ec34e16eece73a346f00e6fcc69167/docs/planning/week-14-participant-2-plan.md).
 Этот документ фиксирует его актуализацию при исполнении; результаты — в
@@ -25,11 +27,12 @@
 - Наши W12 #47 и W13 #49 уже в main. Повторно переносить их коммиты не требуется.
 - W13 №3 #52 с profiling-исправлениями тоже в main. Production routing kernel,
   REST schemas и UI этой неделей не меняются.
-- Открыты #53 `8e6233ab39ebc080150b4b1c064a1da40d9f7400` и #55
-  `95a59130e473090ac4863f529d267b853f02d531`.
-- #55 предоставляет общий restore/migration gate №3. Его base-only routing
-  checkpoint дополняется нашим ML-aware routing consumer gate: это проверка
-  потребителя, а не новый production backup service или дублирующая миграция.
+- #53 `c530aac` объединён в main как `bf2378c`. Других открытых PR участников
+  при повторной проверке 16 ноября нет; единственный открытый — наш #56.
+- #55 закрыт объединением в прежнюю базовую ветку #52, а не в main.
+  Наличие его отдельного migration/restore job в main не предполагается.
+  Наш ML-aware routing consumer gate работает самостоятельно по тому же
+  изолированному протоколу; production backup service/миграции не добавляются.
 - Реальные Houston export/features и matching artifact остаются отдельным
   научным integration gate W12. Синтетическая W14-проверка их не заменяет.
 
@@ -50,6 +53,9 @@
    сценария; target читает сохранённые результаты и объяснения, проверяет hashes,
    publication counts и повторяет base-only forward/reverse/zero/invalid/EU guards.
    Подмена identity или сохранённого payload должна завершать проверку ошибкой.
+   Каждый segment также сверять со всей формой дороги своего EdgeId из roads:
+   направление задают неизменяемые from/to nodes snapshot, координаты сравниваются
+   с допуском 1e-7. Совместно подменённые segments/full route не являются oracle.
 6. Использовать disposable Compose projects source/target. До dropdb подтвердить
    готовность и отсутствие analytics в target; создать DB из template0. Restore
    выполняется с exit-on-error, target API запускается без bootstrap/reseed.

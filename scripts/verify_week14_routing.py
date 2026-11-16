@@ -16,7 +16,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from backend.app.route_diagnostics import DiagnosticResponse
-from backend.app.schemas import RiskExplanationResponse, RouteComparisonResponse
+from backend.app.schemas import LineStringGeometry, RiskExplanationResponse, RouteComparisonResponse
+from etl.providers.road_graph import load_road_graph_snapshot
 from ml.training.pipeline import METADATA_FILENAME, MODEL_FILENAME
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,8 +162,49 @@ def publish(overrides):
     return record["id"]
 
 
-def validate_pair(body):
+def same_position(left, right):
+    return all(abs(a - b) <= 1e-7 for a, b in zip(left, right, strict=True))
+
+
+def same_shape(left, right):
+    return len(left) == len(right) and all(
+        same_position(a, b) for a, b in zip(left, right, strict=True)
+    )
+
+
+def directed_roads(roads):
+    """Anchor fetched road shapes to independently loaded directed graph endpoints."""
+    snapshot = load_road_graph_snapshot(ROOT / "data/sample/dev-mini/manifest.yaml")
+    require(roads["graph_version"] == snapshot.graph_version, "road graph identity changed")
+    features = roads["features"]
+    shapes = {f["properties"]["edge_id"]: f["geometry"] for f in features}
+    require(
+        len(shapes) == len(features) and set(shapes) == {str(e.edge_id) for e in snapshot.edges},
+        "road layer IDs are missing, duplicated or foreign",
+    )
+    positions = {node.node_id: (node.lon, node.lat) for node in snapshot.nodes}
+    reference = {}
+    for edge in snapshot.edges:
+        coordinates = LineStringGeometry.model_validate(shapes[str(edge.edge_id)]).coordinates
+        origin, destination = positions[edge.from_node], positions[edge.to_node]
+        if same_position(coordinates[0], origin) and same_position(coordinates[-1], destination):
+            pass
+        elif same_position(coordinates[-1], origin) and same_position(coordinates[0], destination):
+            coordinates = list(reversed(coordinates))
+        else:
+            raise ValueError(f"road {edge.edge_id} shape differs from directed graph endpoints")
+        reference[str(edge.edge_id)] = (edge, coordinates)
+    return snapshot, reference
+
+
+def validate_pair(body, roads):
     pair = DiagnosticResponse.model_validate(body)
+    snapshot, reference = directed_roads(roads)
+    require(
+        pair.context.graph_version == snapshot.graph_version
+        and pair.context.data_pack == snapshot.data_pack_id,
+        "diagnostic and road graph identity differ",
+    )
     for branch in (pair.baseline, pair.scenario):
         if branch is None or branch.status != "ok":
             continue
@@ -170,12 +212,26 @@ def validate_pair(body):
             route, segments = getattr(branch.comparison, name), getattr(branch.segments, name)
             points = []
             for segment in segments:
+                require(segment.edge_id in reference, "segment references an unknown road")
+                edge, expected = reference[segment.edge_id]
+                require(
+                    segment.from_node_id == str(edge.from_node)
+                    and segment.to_node_id == str(edge.to_node),
+                    f"segment {segment.edge_id} directed node IDs differ from road",
+                )
                 coordinates = segment.geometry.coordinates
-                require(not points or points[-1] == coordinates[0], "disconnected directed trace")
+                require(
+                    same_shape(coordinates, expected),
+                    f"segment {segment.edge_id} geometry differs from directed road shape",
+                )
+                require(
+                    not points or same_position(points[-1], coordinates[0]),
+                    "disconnected directed trace",
+                )
                 points.extend(coordinates[1:] if points else coordinates)
             if route.status == "ok":
                 require(
-                    (route.geometry.coordinates if route.geometry else []) == points,
+                    same_shape(route.geometry.coordinates if route.geometry else [], points),
                     "segment and full-route geometry differ",
                 )
     return pair
@@ -199,7 +255,7 @@ def capture(path):
             "/api/v1/routes/compare-diagnostics",
             {**ROUTE, "risk_context": risk, "scenario_id": sid},
         )
-        pair = validate_pair(body)
+        pair = validate_pair(body, roads)
         require(
             pair.context.risk_lambda == (0 if name == "lambda-zero" else 2),
             "server default/explicit lambda changed",
@@ -277,7 +333,7 @@ def verify(path):
     for item in checkpoint["records"]:
         stored, _ = ok(f"/api/v1/scenarios/{item['scenario_id']}/results/{item['result_id']}")
         require(stored == item["stored"], "saved diagnostic pair changed after restore")
-        validate_pair(stored["response"])
+        validate_pair(stored["response"], roads)
         explanation = item["explanation"]
         actual, _ = ok(
             f"/api/v1/risk/explanations/{explanation['batch_fingerprint']}/{explanation['edge_id']}"

@@ -3,6 +3,8 @@
 The separate CI restore job executes this protocol with real PostGIS and artifact.
 """
 
+import json
+
 import pytest
 
 from backend.tests.test_scenario_workspace_integration import scenario_client as scenario_client
@@ -80,9 +82,29 @@ def test_checkpoint_reads_captured_ml_pairs_without_reinference(
     monkeypatch.setattr(service, "predict", no_prediction)
     verifier.verify(path)
     assert path.read_text() == checkpoint
-    # A foreign model/native/graph checkpoint must fail before accepting saved geometry.
-    import json
+    # A corrupted backup and server can agree with each other; the road reference must win.
+    forged = json.loads(checkpoint)
+    item = forged["records"][0]
+    branch = item["stored"]["response"]["baseline"]
+    for segment in branch["segments"]["shortest"]:
+        segment["geometry"]["coordinates"] = [[0, 0], [0, 0]]
+    branch["comparison"]["shortest"]["geometry"]["coordinates"] = [[0, 0]] * (
+        len(branch["segments"]["shortest"]) + 1
+    )
+    result_url = f"/api/v1/scenarios/{item['scenario_id']}/results/{item['result_id']}"
 
+    def forged_response(url, payload=None):
+        if url == result_url:
+            return 200, item["stored"], {}
+        return call(url, payload)
+
+    path.write_text(json.dumps(forged))
+    with monkeypatch.context() as altered:
+        altered.setattr(verifier, "call", forged_response)
+        with pytest.raises(ValueError, match="geometry differs from directed road shape"):
+            verifier.verify(path)
+
+    # A foreign model/native/graph checkpoint must fail before accepting saved geometry.
     changed = json.loads(checkpoint)
     changed["identity"] = {"sha256": "foreign"}
     path.write_text(json.dumps(changed))
