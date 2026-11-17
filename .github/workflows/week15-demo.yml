@@ -1,0 +1,33 @@
+name: week15-demo
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-clone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install bootstrap manifest dependencies
+        run: python -m pip install "pydantic>=2.13" "PyYAML>=6.0"
+      - name: Start and verify both demo modes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m scripts.bootstrap_demo
+      - name: Save rehearsal report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week15-rehearsal
+          path: data/processed/w15-rehearsal.json
+          if-no-files-found: ignore
+      - name: Remove isolated CI demo project
+        if: always()
+        run: docker compose -p freight-w15-demo down -v --remove-orphans

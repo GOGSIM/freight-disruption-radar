@@ -1,6 +1,6 @@
 # Freight Disruption Radar
 
-Мониторинг грузопотоков, дорожной сети и природных угроз с картой, аналитикой и маршрутизацией через C++20. **Работы Week 14 завершены и объединены в `main`**: проект включает Scenario Simulator, реестр моделей, калиброванную оценку риска и регрессионные проверки с репетицией восстановления. Синтетический `dev-mini` остаётся воспроизводимым MVP; отдельно доступны реальный граф Хьюстона и европейский дорожный коридор.
+Мониторинг грузопотоков, дорожной сети и природных угроз с картой, аналитикой и маршрутизацией через C++20. **Работы Week 14 завершены и объединены в `main`**: проект включает Scenario Simulator, реестр моделей, калиброванную оценку риска и регрессионные проверки с репетицией восстановления. Синтетический `dev-mini` остаётся воспроизводимым MVP; отдельно доступны реальный граф Хьюстона и европейский дорожный коридор. Для W15 подготовлен единый запуск demo и проверка двух режимов.
 
 `Python >=3.11,<3.14` · `C++20` · `FastAPI` · `PostgreSQL/PostGIS` · `MapLibre GL` · `Node.js 24`
 
@@ -23,7 +23,7 @@
 
 ## Состояние проекта
 
-Код W0–W14 объединяет US synthetic MVP, source-neutral ETL, EU OSM routing POC, EU аналитику, Scenario Simulator и ML-aware маршрутизацию. У наборов данных разные уровни готовности:
+Код W11 объединяет прежний US synthetic MVP, source-neutral ETL, реальный EU OSM routing POC, EU аналитику и локальный Scenario Simulator. Это разные уровни готовности данных:
 
 | Область | Реализовано |
 |---|---|
@@ -32,17 +32,30 @@
 | Routing | Общий нативный Dijkstra/A*, pybind11, shortest и risk-aware пути для поддерживаемого US `dev-mini`; для EU опубликован статический направленный OSM-граф. W11 добавляет изолированный overlay блокировок и риска без изменения базового графа. |
 | API | FastAPI `/api/v1`, OpenAPI `1.0.0`, readiness, единый формат ошибок, грузовая и hazard-аналитика, exposure, route comparison, EU read-only snapshot и Scenario API с сохранением результатов. |
 | Интерфейс | Статическая сборка ES modules: MVP, карты, data packs, freight/exposure/impacts, EU-страница и локальный Scenario Simulator с baseline и сценарным маршрутом. |
-| ML | Для `dev-mini` — доверенный synthetic artifact, DB-backed edge features, реестр моделей, калиброванные вероятности и объяснения факторов риска. Для EU API явно отклоняет risk inference: совместимого pre-event датасета и проверенной модели нет. |
+| ML | Для `dev-mini` — доверенный synthetic artifact, DB-backed edge features, реестр моделей, калиброванные вероятности и объяснения факторов риска. Отдельный реальный Houston artifact пока не принят. Для EU API явно отклоняет risk inference: совместимого pre-event датасета и проверенной модели нет. |
 
 **W10 завершена как proof of concept**, а не как готовая система оценки риска европейских перевозок. Подробности реализации: [EU API и карта](docs/planning/week-10-delivery.md), [ETL и источники](docs/planning/week-10-participant3.md), [маршрутизатор](docs/planning/week-10-participant-2.md), [совместимость ML](docs/ml/week-10-eu-compatibility.md).
 
 **Код W11 принят в `main`** через PR #40, #41 и #43. Сценарии доступны для трёх готовых графов в локальном Compose; проверенный risk override доступен только для `dev-mini`. Совместный persisted PostGIS/Compose прогон всех участников остаётся отдельной приёмочной проверкой. Подробности: [контракт API](contracts/scenario-v1.md), [часть №1](docs/planning/week-11-delivery.md), [часть №2](docs/planning/week-11-participant-2-report.md), [часть №3](docs/planning/week-11-participant3-handoff.md).
 
-**W12–W14 завершены в `main`.** W12 добавила реестр и объяснения модели, W13 — измерения и оптимизацию, W14 — регрессионные проверки и репетицию восстановления. Подробнее: [W12 ML](docs/planning/week-12-participant3-implementation.md), [W13 performance](docs/planning/week-13-participant3-report.md), [W14 БД и карта](database/docs/week-14-regression-restore.md). Проверка качества модели на реальных исторических данных Хьюстона и решение о production-индексах остаются отдельными задачами.
-
 ## Быстрый запуск
 
-Нужен Docker с Compose v2. Из корня репозитория:
+Нужны Docker с Compose v2, Python 3.11–3.13 и `uv`. Из чистого клона, из корня репозитория:
+
+```powershell
+uv run python -m scripts.bootstrap_demo
+```
+
+Команда получает закреплённый W15 архив GISCO/Eurostat/GDACS, проверяет SHA-256,
+собирает Compose, загружает EU аналитику и выполняет контрольные запросы для
+`dev-mini` и EU. Результат — `data/processed/w15-rehearsal.json`. Для закрытого
+репозитория при первой загрузке нужен `GITHUB_TOKEN` с правом чтения release
+asset. Если архив уже получен отдельно, используйте `--archive ПУТЬ`; для
+повторной проверки без пересборки — `--skip-build`. Данные и отчёт сохраняются
+только в игнорируемых Git каталогах. [Источник и ETL](docs/etl/demo-sources.md),
+[OpenAPI](docs/api/openapi.md), [model card](docs/ml/model-card-dev-mini.md).
+
+Ручной запуск Compose без загрузки EU источников:
 
 ```powershell
 docker compose up -d --build
@@ -62,7 +75,7 @@ Compose запускает PostGIS, миграции и synthetic bootstrap, м�
 | <http://localhost:8000/docs> | Swagger UI |
 | <http://localhost:8000/health/ready> | готовность API и БД |
 
-Compose **не загружает реальные GISCO, Eurostat и GDACS автоматически**. До их импорта EU аналитика сообщает о недоступности данных; дорожный маршрут работает независимо. Пустая EU аналитика не должна заполняться `dev-mini` или US данными. На страницах указано время сборки frontend; после изменения кода пересоберите образы и обновите браузер через `Ctrl+F5`.
+При ручном `docker compose up` реальные GISCO, Eurostat и GDACS не загружаются; это делает W15 bootstrap выше. Дорожный EU маршрут работает независимо от аналитики. Пустая EU аналитика не заполняется `dev-mini` или US данными. На страницах указано время сборки frontend; после изменения кода пересоберите образы и обновите браузер через `Ctrl+F5`.
 
 Для проверки API маршрута Хьюстона:
 
@@ -110,7 +123,7 @@ $savedResult.status
 
 ## Европейские данные W10
 
-Набор `eu-nl-de-be-2024` разделяет четыре выпуска: дорожный OSM-граф, GISCO границы, Eurostat грузопотоки и GDACS события имеют собственный provenance. Для заполнения EU-страницы нужна работающая PostGIS БД с миграциями и оригинальные байты закреплённых источников. Команды ниже выполняются из корня репозитория в PowerShell с установленными Python-зависимостями:
+Набор `eu-nl-de-be-2024` разделяет четыре выпуска: дорожный OSM-граф, GISCO границы, Eurostat грузопотоки и GDACS события имеют собственный provenance. W15 bootstrap загружает три реальных источника автоматически после проверки архива. Ниже сохранены команды для ручной проверки ETL из корня репозитория в PowerShell с установленными Python-зависимостями:
 
 ```powershell
 uv sync --all-extras
@@ -286,7 +299,7 @@ npm run build
 Set-Location ..
 ```
 
-DB integration tests требуют PostGIS и применённых миграций. GitHub Actions отдельно проверяет Python/ETL/ML, C++/pybind11, frontend, OpenAPI, миграции, DB bootstrap и Compose. W11 тесты проверяют дубли, версии графа, сохранённые результаты, блокировки, недостижимость и изоляцию параллельных запросов; команды и оговорки приведены в [отчёте №2](docs/planning/week-11-participant-2-report.md) и [handoff №3](docs/planning/week-11-participant3-handoff.md). W14 добавляет регрессии фактической схемы Alembic и состояний карты; репетиция восстановления описана в [отчёте W14](database/docs/week-14-regression-restore.md). EU контрольные маршруты и методика performance smoke описаны в `docs/benchmarks/week-10-eu-router.md`; время из локального benchmark не является SLA.
+DB integration tests требуют PostGIS и применённых миграций. GitHub Actions отдельно проверяет Python/ETL/ML, C++/pybind11, frontend, OpenAPI, миграции, DB bootstrap и Compose. W11 тесты проверяют дубли, версии графа, сохранённые результаты, блокировки, недостижимость и изоляцию параллельных запросов; команды и оговорки приведены в [отчёте №2](docs/planning/week-11-participant-2-report.md) и [handoff №3](docs/planning/week-11-participant3-handoff.md). EU контрольные маршруты и методика performance smoke описаны в `docs/benchmarks/week-10-eu-router.md`; время из локального benchmark не является SLA.
 
 ## Структура репозитория
 
@@ -328,10 +341,10 @@ scripts/       bootstrap, источники, проверки и утилиты
 - Country-level Eurostat OD cells не дают привязки 44 000 тонн к дорожным рёбрам. EU connector/OD assignment и расчёт воздействия на дороги не заявлены как готовые.
 - GDACS search geometry — центроид события, не footprint наводнения. Пересечение с дорогами и EU impact не вычисляются автоматически.
 - Существующая US synthetic ML-модель не валидирована для EU. `risk_context` и `/risk/predict` для EU недоступны; годовые данные 2024 года не являются доказуемо известными до события июля 2024 года.
-- Реальные EU источники загружаются отдельно; чистый Compose обеспечивает рабочий synthetic MVP и EU road route, но не заполненную EU аналитику.
+- Ручной Compose обеспечивает synthetic MVP и EU road route; W15 bootstrap дополнительно загружает закреплённые реальные EU источники. Первый запуск требует доступного release asset или локальной копии архива.
 - Сценарии доступны для локального demo без пользователей и авторизации; публичная запись выключена. Страница `scenarios.html` — черновик/preview, рабочий W11 маршрутный интерфейс — `scenario-workspace.html`.
 - Сценарная блокировка EU действует на точный направленный router transition. Выбор одного перехода не моделирует физическое закрытие всей дороги; manual risk и EU ML недоступны.
-- React/Vite shell остаётся возможным следующим этапом. W14 включает репетицию восстановления в изолированной среде; восстановление production-инфраструктуры этим не подтверждается.
+- React/Vite shell остаётся возможным следующим этапом. W12 workflow для реального Houston требует внешнего проверенного набора и artifact. W14 включает репетицию восстановления в изолированной среде; восстановление production-инфраструктуры этим не подтверждается.
 
 ## Разработка и ревью
 
@@ -341,7 +354,7 @@ scripts/       bootstrap, источники, проверки и утилиты
 | №2 — C++ Routing & Frontend | граф, Dijkstra/A*, pybind11, routing UI | №3 для C++; №1 для frontend |
 | №3 — Python Backend & ML | FastAPI, ETL, ML и Python↔C++ | №1 для DB/ETL, №2 для routing boundary |
 
-Работа идёт через отдельные ветки и PR в `main`, с минимум одним approval другого участника, зелёным CI и закрытыми замечаниями. Основной способ merge — squash. Схема меняется новой Alembic migration; коммиты следуют Conventional Commits. Детали: [CONTRIBUTING.md](CONTRIBUTING.md). Понедельный план ниже сохранён как **исторический план**, а не описание текущей реализации. Работы W0–W14 объединены в `main`; W15–W16 остаются планом. Совместную приёмку persisted W11 следует сверять отдельно с [отчётом интеграции](docs/planning/week-11-participant-2-report.md).
+Работа идёт через отдельные ветки и PR в `main`, с минимум одним approval другого участника, зелёным CI и закрытыми замечаниями. Основной способ merge — squash. Схема меняется новой Alembic migration; коммиты следуют Conventional Commits. Детали: [CONTRIBUTING.md](CONTRIBUTING.md). Понедельный план ниже сохранён как **исторический план**, а не описание текущей реализации. Работы W0–W14 объединены в `main`; W15 bootstrap находится в работе до публикации архива и чистого Docker-прогона. Совместную приёмку persisted W11 следует сверять отдельно с [отчётом интеграции](docs/planning/week-11-participant-2-report.md).
 
 ---
 
@@ -934,8 +947,6 @@ hazard
 
 **Ориентир:** 12ч / 12ч / 12ч.
 
-**Статус: выполнено.** Регрессии базы, интерфейса, маршрутизатора и Python-компонентов, воспроизводимость ML и репетиция восстановления завершены. [Отчёт по БД и карте](database/docs/week-14-regression-restore.md).
-
 ### №1
 
 - DB tests.
@@ -1042,12 +1053,3 @@ full rehearsal
 
 <a id="checkpoints"></a>
 
-
-### week-14 — DB regression и restore, участник №1
-
-[Проверки БД, карты, исправление триггера и репетиция восстановления](database/docs/week-14-regression-restore.md).
-### week-13 — DB performance, участник №1
-
-[Замеры, проверка индексов и refresh strategy](database/docs/week-13-performance.md). Воспроизводимый PostGIS benchmark: `scripts/benchmark_week13_db.py`; SQL-кандидат и полные EXPLAIN ANALYZE — `database/benchmarks/week-13/`.
-
-Проверка фактического `RETURN QUERY` функции `analytics.affected_roads`, включая `CASE`/`EXISTS`, несколько геометрий и custom/generic plans: `scripts/benchmark_week13_affected_roads.py`. Результаты и ограничения — в том же отчёте week-13.
