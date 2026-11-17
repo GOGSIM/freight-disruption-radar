@@ -23,7 +23,7 @@
 
 ## Состояние проекта
 
-Код W11 объединяет прежний US synthetic MVP, source-neutral ETL, реальный EU OSM routing POC, EU аналитику и локальный Scenario Simulator. Это разные уровни готовности данных:
+Код W0–W14 объединяет US synthetic MVP, source-neutral ETL, EU OSM routing POC, EU аналитику, Scenario Simulator и ML-aware маршрутизацию. У наборов данных разные уровни готовности:
 
 | Область | Реализовано |
 |---|---|
@@ -37,6 +37,8 @@
 **W10 завершена как proof of concept**, а не как готовая система оценки риска европейских перевозок. Подробности реализации: [EU API и карта](docs/planning/week-10-delivery.md), [ETL и источники](docs/planning/week-10-participant3.md), [маршрутизатор](docs/planning/week-10-participant-2.md), [совместимость ML](docs/ml/week-10-eu-compatibility.md).
 
 **Код W11 принят в `main`** через PR #40, #41 и #43. Сценарии доступны для трёх готовых графов в локальном Compose; проверенный risk override доступен только для `dev-mini`. Совместный persisted PostGIS/Compose прогон всех участников остаётся отдельной приёмочной проверкой. Подробности: [контракт API](contracts/scenario-v1.md), [часть №1](docs/planning/week-11-delivery.md), [часть №2](docs/planning/week-11-participant-2-report.md), [часть №3](docs/planning/week-11-participant3-handoff.md).
+
+**W12–W14 завершены в `main`.** W12 добавила реестр и объяснения модели, W13 — измерения и оптимизацию, W14 — регрессионные проверки и репетицию восстановления. Подробнее: [W12 ML](docs/planning/week-12-participant3-implementation.md), [W13 performance](docs/planning/week-13-participant3-report.md), [W14 БД и карта](database/docs/week-14-regression-restore.md). Проверка качества модели на реальных исторических данных Хьюстона и решение о production-индексах остаются отдельными задачами.
 
 ## Быстрый запуск
 
@@ -299,7 +301,7 @@ npm run build
 Set-Location ..
 ```
 
-DB integration tests требуют PostGIS и применённых миграций. GitHub Actions отдельно проверяет Python/ETL/ML, C++/pybind11, frontend, OpenAPI, миграции, DB bootstrap и Compose. W11 тесты проверяют дубли, версии графа, сохранённые результаты, блокировки, недостижимость и изоляцию параллельных запросов; команды и оговорки приведены в [отчёте №2](docs/planning/week-11-participant-2-report.md) и [handoff №3](docs/planning/week-11-participant3-handoff.md). EU контрольные маршруты и методика performance smoke описаны в `docs/benchmarks/week-10-eu-router.md`; время из локального benchmark не является SLA.
+DB integration tests требуют PostGIS и применённых миграций. GitHub Actions отдельно проверяет Python/ETL/ML, C++/pybind11, frontend, OpenAPI, миграции, DB bootstrap и Compose. W11 тесты проверяют дубли, версии графа, сохранённые результаты, блокировки, недостижимость и изоляцию параллельных запросов; команды и оговорки приведены в [отчёте №2](docs/planning/week-11-participant-2-report.md) и [handoff №3](docs/planning/week-11-participant3-handoff.md). W14 добавляет регрессии фактической схемы Alembic и состояний карты; репетиция восстановления описана в [отчёте W14](database/docs/week-14-regression-restore.md). EU контрольные маршруты и методика performance smoke описаны в `docs/benchmarks/week-10-eu-router.md`; время из локального benchmark не является SLA.
 
 ## Структура репозитория
 
@@ -947,6 +949,8 @@ hazard
 
 **Ориентир:** 12ч / 12ч / 12ч.
 
+**Статус: выполнено.** Регрессии базы, интерфейса, маршрутизатора и Python-компонентов, воспроизводимость ML и репетиция восстановления завершены. [Отчёт по БД и карте](database/docs/week-14-regression-restore.md).
+
 ### №1
 
 - DB tests.
@@ -1052,4 +1056,14 @@ full rehearsal
 ---
 
 <a id="checkpoints"></a>
+
+
+### week-14 — DB regression и restore, участник №1
+
+[Проверки БД, карты, исправление триггера и репетиция восстановления](database/docs/week-14-regression-restore.md).
+### week-13 — DB performance, участник №1
+
+[Замеры, проверка индексов и refresh strategy](database/docs/week-13-performance.md). Воспроизводимый PostGIS benchmark: `scripts/benchmark_week13_db.py`; SQL-кандидат и полные EXPLAIN ANALYZE — `database/benchmarks/week-13/`.
+
+Проверка фактического `RETURN QUERY` функции `analytics.affected_roads`, включая `CASE`/`EXISTS`, несколько геометрий и custom/generic plans: `scripts/benchmark_week13_affected_roads.py`. Результаты и ограничения — в том же отчёте week-13.
 
