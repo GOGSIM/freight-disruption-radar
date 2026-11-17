@@ -1,5 +1,9 @@
 # ER v0 — модель данных W1
 
+Актуальная мигрированная модель: [ER Week 15](week-15.md),
+[словарь SQL types, constraints, indexes и triggers](../../database/docs/week-15-data-dictionary.md).
+Ниже сохранён исторический проект W1; он не описывает текущую установленную схему.
+
 Статус: proposed; review участника №3 и routing-связей участника №2.
 [Словарь данных](../../database/docs/domain-model.md) — описание правил;
 [Mermaid-исходник](er-v0.mmd) — синхронная копия блока ниже.
