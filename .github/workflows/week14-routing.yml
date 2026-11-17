@@ -1,0 +1,73 @@
+name: week14-routing
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  routing-clean-restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # Consumer-owned verification; same isolated template0 protocol reviewed in #55.
+      # No production migration/index/backup service is introduced.
+      - name: Start isolated routing source
+        run: docker compose -p freight-w14-routing-source up --build -d db bootstrap api
+      - name: Capture ML-aware routing checkpoint and dump
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -p freight-w14-routing-source exec -T api \
+            python -m scripts.verify_week14_routing capture /tmp/routing.json
+          docker cp "$(docker compose -p freight-w14-routing-source ps -q api):/tmp/routing.json" "$RUNNER_TEMP/routing.json"
+          docker compose -p freight-w14-routing-source exec -T db pg_dump -U freight -d freight -Fc -f /tmp/routing.dump
+          docker cp "$(docker compose -p freight-w14-routing-source ps -q db):/tmp/routing.dump" "$RUNNER_TEMP/routing.dump"
+          sha256sum "$RUNNER_TEMP/routing.json" "$RUNNER_TEMP/routing.dump"
+      - name: Restore only into empty routing target
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -p freight-w14-routing-source stop
+          docker compose -p freight-w14-routing-target up -d db
+          ready=0
+          for i in {1..30}; do
+            if docker compose -p freight-w14-routing-target logs --no-color db 2>&1 | grep -q 'PostgreSQL init process complete' \
+              && docker compose -p freight-w14-routing-target exec -T db pg_isready -U freight -d freight; then
+              ready=1; break
+            fi
+            sleep 2
+          done
+          test "$ready" -eq 1
+          test "$(docker compose -p freight-w14-routing-target exec -T db psql -U freight -d freight -Atc \
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema='analytics'")" = 0
+          docker compose -p freight-w14-routing-target exec -T db dropdb -U freight --force freight
+          docker compose -p freight-w14-routing-target exec -T db createdb -U freight -T template0 freight
+          docker cp "$RUNNER_TEMP/routing.dump" "$(docker compose -p freight-w14-routing-target ps -q db):/tmp/routing.dump"
+          docker compose -p freight-w14-routing-target exec -T db \
+            pg_restore -U freight -d freight --exit-on-error --no-owner --no-acl /tmp/routing.dump
+          docker compose -p freight-w14-routing-target up -d --no-deps api
+          docker cp "$RUNNER_TEMP/routing.json" "$(docker compose -p freight-w14-routing-target ps -q api):/tmp/routing.json"
+          docker compose -p freight-w14-routing-target exec -T api \
+            python -m scripts.verify_week14_routing verify /tmp/routing.json
+      - name: Validate restored API pairs with the routing UI consumer
+        run: node frontend/scripts/verify-week14-checkpoint.mjs "$RUNNER_TEMP/routing.json"
+      - name: Save routing checkpoint evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week14-routing-evidence
+          path: ${{ runner.temp }}/routing.json
+          if-no-files-found: ignore
+      - name: Show routing logs on failure
+        if: failure()
+        run: |
+          docker compose -p freight-w14-routing-source logs --no-color
+          docker compose -p freight-w14-routing-target logs --no-color
+      - name: Remove only disposable routing CI projects
+        if: always()
+        run: |
+          docker compose -p freight-w14-routing-source down -v --remove-orphans
+          docker compose -p freight-w14-routing-target down -v --remove-orphans

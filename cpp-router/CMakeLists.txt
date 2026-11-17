@@ -66,6 +66,7 @@ if(BUILD_TESTING)
         tests/source_agnostic_test.cpp
         tests/target_set_test.cpp
         tests/scenario_test.cpp
+        tests/week14_oracle_test.cpp
         tests/risk_diagnostics_test.cpp
     )
 
