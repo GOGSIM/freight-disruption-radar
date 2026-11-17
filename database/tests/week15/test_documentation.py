@@ -2,16 +2,19 @@ import json
 import os
 from pathlib import Path
 
-import psycopg
 import pytest
+
+URL = os.environ.get('WEEK15_DATABASE_URL')
+if not URL:
+    pytest.skip('WEEK15_DATABASE_URL is required', allow_module_level=True)
+
+import psycopg
 from psycopg.rows import dict_row
 
 from scripts.export_db_docs import catalog, render
 
 
 ROOT = Path(__file__).resolve().parents[3]
-URL = os.environ.get('WEEK15_DATABASE_URL')
-pytestmark = pytest.mark.skipif(not URL, reason='WEEK15_DATABASE_URL is required')
 
 
 def test_documentation_matches_installed_schema():
