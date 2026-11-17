@@ -1,9 +1,10 @@
 # W15 participant 3 — demo bootstrap handoff
 
-Branch: `codex/week15-participant3-demo`, based on W14 implementation head
-`8357d21`. W14 PR #55 is merged remotely, but this checkout could not fetch
-the updated `main` through its SSH remote. Rebase this branch onto current
-`main` before review; do not treat local `main` as the latest base.
+Development started from W14 implementation head `8357d21` in the local
+`codex/week15-participant3-demo` checkout. Draft PR #59 was published as a
+single W15 change on remote `main` `124cc744`, which already includes W14.
+The local SSH remote cannot be fetched in this environment, so the local and
+remote commit SHAs differ; use the PR head for integrated CI evidence.
 
 ## Deliverables
 
@@ -35,11 +36,22 @@ The GitHub release asset is **not published** yet: this environment has no
 authenticated GitHub browser session, GitHub release upload tool or CLI
 credential. The exact ZIP is available locally at
 `data/processed/w15-eu-sources.zip` and must be uploaded unchanged to the
-URL recorded in `demo-archive.json`. The local Docker CLI is installed, but
-its daemon is unavailable, so the full Compose/HTTP clean-clone rehearsal
-and rerun are not claimed. After upload and Docker availability, run the
-command below from a fresh checkout (or trigger the manual workflow), inspect
-the report and repeat the command to confirm release idempotency:
+URL recorded in `demo-archive.json`.
+
+After Docker was enabled, the first local Compose run found an existing
+bootstrap bug: dev-mini inserts explicit release IDs 2 and 3 while the
+`meta.dataset_releases_id_seq` sequence remained at 1. W15 fixes the bootstrap
+to synchronize it. A full run on the same database then passed, followed by a
+second run with `--skip-build`. The repeat preserved EU release IDs 4, 5 and 6;
+Eurostat skipped both existing records and GDACS skipped all three. The ignored
+`data/processed/w15-rehearsal.json` has `status: ok`, dev-mini prediction,
+route and scenario results, EU 44,000 tonnes, 2 zones, 3 hazards, a 1,365-edge
+EU route and HTTP 503 for unavailable EU risk inference.
+
+The local runs explicitly supplied the verified archive. A clean-clone run
+that downloads the release asset remains pending publication. After upload,
+run the command below from a fresh checkout (or trigger the manual workflow),
+inspect the report and repeat the command to confirm release idempotency:
 
 ```text
 uv run python -m scripts.bootstrap_demo
