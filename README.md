@@ -1039,6 +1039,9 @@ full rehearsal
 <a id="checkpoints"></a>
 
 
+### week-14 — DB regression и restore, участник №1
+
+[Проверки БД, карты, исправление триггера и репетиция восстановления](database/docs/week-14-regression-restore.md).
 ### week-13 — DB performance, участник №1
 
 [Замеры, проверка индексов и refresh strategy](database/docs/week-13-performance.md). Воспроизводимый PostGIS benchmark: `scripts/benchmark_week13_db.py`; SQL-кандидат и полные EXPLAIN ANALYZE — `database/benchmarks/week-13/`.

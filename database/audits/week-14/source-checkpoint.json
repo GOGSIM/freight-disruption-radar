@@ -1,0 +1,3389 @@
+{
+  "format": "week14-participant1-db-v1",
+  "relations": {
+    "analytics.hazard_road_impacts": {
+      "kind": "r",
+      "rows": 2,
+      "sha256": "dcfb44e6df06ae3133173c695962ff224b8a484155749765b48a213b2f0e16b7"
+    },
+    "analytics.impact_runs": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "0b6661efb692c221b5029b9977fd4b70d4010cf7f2b71703bca37d7d6cd6e73d"
+    },
+    "analytics.impact_runs_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "7691323365424631bd3caeebdd7f4ea9535e887a3f5ea73208f13f1a1faca775"
+    },
+    "analytics.mv_edge_freight_load": {
+      "kind": "m",
+      "rows": 2,
+      "sha256": "b46a2ecb343f8f7064b8d4be2a67afae3cac78138af9f9ac93cfcd35a304ee6c"
+    },
+    "analytics.od_route_assignments": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "d242e9b8b58bd3b67ef78df95fe87a84ef0e9647dd5015abfd90445e08023576"
+    },
+    "analytics.od_route_assignments_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "70abe7b0e8395f86726980018907e103dbcbdc15f641046062215e317eaa2476"
+    },
+    "analytics.od_route_edges": {
+      "kind": "r",
+      "rows": 2,
+      "sha256": "16a623fa1ab91b1da375c8d406f173a528bb4f6c4f4c57d84c5cfe6db686d200"
+    },
+    "analytics.route_graph_snapshots": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "7078402f45303d55366c284834b92ec788b10ac1d3d9424876eac69eb40c39a5"
+    },
+    "analytics.scenario_edge_overrides": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "190e265ed2daaee324ce1648b5d71aa271573dc967f845bdbd9d92e0a2110699"
+    },
+    "analytics.scenario_results": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "51365a32a6e16cce1a3d8861aff00c387811d8a3c1f2adb9076c751d01405b6e"
+    },
+    "analytics.scenarios": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "18da9aceb8e953e4aeb261ecec7fbad5cbfbaebf8618e65889dce8da79b46d2b"
+    },
+    "core.commodities": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "19d365dbde6afda2ebcc0cfee11d50cc9bb3b928e15d3298d2d1ada613f9ebb0"
+    },
+    "core.commodities_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "4f5fbf3eacd682ece013c693d1deef2ed94f4ed77dc8f48d505240cd1bfcbf8f"
+    },
+    "core.commodity_mappings": {
+      "kind": "r",
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "core.commodity_mappings_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "32be97aea874c4a0fc58860224f536c6b7173b0a687550cf60fd0776ee534215"
+    },
+    "core.countries": {
+      "kind": "r",
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "core.countries_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "32be97aea874c4a0fc58860224f536c6b7173b0a687550cf60fd0776ee534215"
+    },
+    "core.freight_flows": {
+      "kind": "r",
+      "rows": 2,
+      "sha256": "a55a69e55fbd543ef5b3729191521d6f7e8aee297b0a0b33837e068ae71e169f"
+    },
+    "core.freight_flows_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "674a1d736c7fd796a6dffc6a6d270c989fb96e67d98507f206b9f13183de91d5"
+    },
+    "core.freight_zones": {
+      "kind": "r",
+      "rows": 2,
+      "sha256": "977db3eede7b0fc1a25e7fa7cfed6920de03a01a80d4eec43045d770ee787db1"
+    },
+    "core.freight_zones_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "7d0925d52269d6424748895ecb4efa8f660a76aea798d542eebf1160c98cdad2"
+    },
+    "core.hazard_events": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "bd0e8b6f4040f1144f54fe4829474cde88c27004ac6fecf1f4acdcff87ec17c5"
+    },
+    "core.hazard_events_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "7691323365424631bd3caeebdd7f4ea9535e887a3f5ea73208f13f1a1faca775"
+    },
+    "core.hazard_geometries": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "f6d7fa29f651b4361f2dd0800e6b41e5020fb17dc281ed8662d4ce4e3979585d"
+    },
+    "core.hazard_geometries_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "348cfc8c5abfc5e8fa95283c09fa81dbbd49fcf721d588c0b36cb1f47db9ea04"
+    },
+    "core.hazard_types": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "f1f0b9e4612f38a45bd60b57a6a8f83688b31489cf145849ccc3f952b030d392"
+    },
+    "core.hazard_types_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "4f5fbf3eacd682ece013c693d1deef2ed94f4ed77dc8f48d505240cd1bfcbf8f"
+    },
+    "core.regions": {
+      "kind": "r",
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "core.regions_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "32be97aea874c4a0fc58860224f536c6b7173b0a687550cf60fd0776ee534215"
+    },
+    "core.road_edges": {
+      "kind": "r",
+      "rows": 2,
+      "sha256": "32fa2e9728ae862f4472b4cf22a297931f0ab2c0239413d659f18055c1edc58f"
+    },
+    "core.road_nodes": {
+      "kind": "r",
+      "rows": 3,
+      "sha256": "7bfdb56f8b751a91854fd4277121ce2a02358bb04626c1ff6024f96f5487bb12"
+    },
+    "core.transport_modes": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "6698ce38fe3620c8402efd78fe9b1ff9e4ffb8e10b5b0df25512d45309b92998"
+    },
+    "core.transport_modes_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "32be97aea874c4a0fc58860224f536c6b7173b0a687550cf60fd0776ee534215"
+    },
+    "core.zone_connectors": {
+      "kind": "r",
+      "rows": 2,
+      "sha256": "a4a070a041890f9d965d6a5acd54332586aa54ccb6d1d54930dfb73d4ba5bd71"
+    },
+    "core.zone_connectors_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "7d0925d52269d6424748895ecb4efa8f660a76aea798d542eebf1160c98cdad2"
+    },
+    "meta.data_sources": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "436536f9e5887061dd570cc2627c3374999fa41776616ff47a29201f4ef753e5"
+    },
+    "meta.data_sources_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "4f5fbf3eacd682ece013c693d1deef2ed94f4ed77dc8f48d505240cd1bfcbf8f"
+    },
+    "meta.dataset_releases": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "f351384c18536f8dc3f8745ecc2af5978b6ca952fa5499046fdae98dc1d4e556"
+    },
+    "meta.dataset_releases_id_seq": {
+      "kind": "S",
+      "rows": 1,
+      "sha256": "4f5fbf3eacd682ece013c693d1deef2ed94f4ed77dc8f48d505240cd1bfcbf8f"
+    },
+    "ml.model_runs": {
+      "kind": "r",
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ml.models": {
+      "kind": "r",
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ml.prediction_batches": {
+      "kind": "r",
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ml.prediction_explanations": {
+      "kind": "r",
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ml.risk_predictions": {
+      "kind": "r",
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "public.alembic_version": {
+      "kind": "r",
+      "rows": 1,
+      "sha256": "0dd8f11ab63dc86683c2823a4a4b5ab7868168b75e18dfb371b51e4ad6a6c880"
+    }
+  },
+  "definitions": [
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_distance_m_check",
+      "CHECK (((distance_m >= (0)::double precision) AND (distance_m < 'Infinity'::double precision)))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_distance_m_not_null",
+      "NOT NULL distance_m"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_edge_id_network_release_id_graph_versi_fkey",
+      "FOREIGN KEY (edge_id, network_release_id, graph_version) REFERENCES core.road_edges(id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_edge_id_not_null",
+      "NOT NULL edge_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_full_edge_length_m_check",
+      "CHECK (((full_edge_length_m > (0)::double precision) AND (full_edge_length_m < 'Infinity'::double precision)))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_full_edge_length_m_not_null",
+      "NOT NULL full_edge_length_m"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_pkey",
+      "PRIMARY KEY (run_id, edge_id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_run_id_network_release_id_graph_versio_fkey",
+      "FOREIGN KEY (run_id, network_release_id, graph_version) REFERENCES analytics.impact_runs(id, network_release_id, graph_version) ON DELETE CASCADE"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_run_id_not_null",
+      "NOT NULL run_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_buffer_m_check",
+      "CHECK (((buffer_m >= (0)::double precision) AND (buffer_m < 'Infinity'::double precision)))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_buffer_m_not_null",
+      "NOT NULL buffer_m"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_check",
+      "CHECK (((method <> 'intersects'::text) OR (buffer_m = (0)::double precision)))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_computed_at_not_null",
+      "NOT NULL computed_at"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_graph_version_check",
+      "CHECK ((btrim(graph_version) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_hazard_id_fkey",
+      "FOREIGN KEY (hazard_id) REFERENCES core.hazard_events(id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_hazard_id_network_release_id_graph_version_impa_key",
+      "UNIQUE (hazard_id, network_release_id, graph_version, impact_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_hazard_id_not_null",
+      "NOT NULL hazard_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_id_network_release_id_graph_version_key",
+      "UNIQUE (id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_impact_version_check",
+      "CHECK ((btrim(impact_version) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_impact_version_not_null",
+      "NOT NULL impact_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_method_check",
+      "CHECK ((method = ANY (ARRAY['intersects'::text, 'dwithin'::text])))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_method_not_null",
+      "NOT NULL method"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_network_release_id_fkey",
+      "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "impact_runs",
+      "impact_runs_pkey",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_assignment_valid",
+      "TRIGGER DEFERRABLE INITIALLY DEFERRED"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_assignment_version_check",
+      "CHECK ((assignment_version ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_assignment_version_not_null",
+      "NOT NULL assignment_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_check",
+      "CHECK ((((status = 'ok'::text) AND (distance_m IS NOT NULL) AND (distance_m >= (0)::double precision) AND (distance_m < 'Infinity'::double precision)) OR ((status <> 'ok'::text) AND (distance_m IS NULL))))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_computed_at_not_null",
+      "NOT NULL computed_at"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_destination_connector_id_destination__fkey",
+      "FOREIGN KEY (destination_connector_id, destination_zone_id, network_release_id, graph_version) REFERENCES core.zone_connectors(id, zone_id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_destination_connector_id_not_null",
+      "NOT NULL destination_connector_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_destination_zone_id_fkey",
+      "FOREIGN KEY (destination_zone_id) REFERENCES core.freight_zones(id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_destination_zone_id_not_null",
+      "NOT NULL destination_zone_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_graph_version_check",
+      "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_id_network_release_id_graph_version_key",
+      "UNIQUE (id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_network_release_id_fkey",
+      "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_origin_connector_id_not_null",
+      "NOT NULL origin_connector_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_origin_connector_id_origin_zone_id_ne_fkey",
+      "FOREIGN KEY (origin_connector_id, origin_zone_id, network_release_id, graph_version) REFERENCES core.zone_connectors(id, zone_id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_origin_zone_id_destination_zone_id_net_key",
+      "UNIQUE (origin_zone_id, destination_zone_id, network_release_id, graph_version, assignment_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_origin_zone_id_fkey",
+      "FOREIGN KEY (origin_zone_id) REFERENCES core.freight_zones(id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_origin_zone_id_not_null",
+      "NOT NULL origin_zone_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_pkey",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_status_check",
+      "CHECK ((status = ANY (ARRAY['ok'::text, 'unreachable'::text, 'unresolved'::text])))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_status_not_null",
+      "NOT NULL status"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_edges_valid",
+      "TRIGGER DEFERRABLE INITIALLY DEFERRED"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_assignment_id_network_release_id_graph_vers_fkey",
+      "FOREIGN KEY (assignment_id, network_release_id, graph_version) REFERENCES analytics.od_route_assignments(id, network_release_id, graph_version) ON DELETE CASCADE"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_assignment_id_not_null",
+      "NOT NULL assignment_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_edge_id_network_release_id_graph_version_fkey",
+      "FOREIGN KEY (edge_id, network_release_id, graph_version) REFERENCES core.road_edges(id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_edge_id_not_null",
+      "NOT NULL edge_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_pkey",
+      "PRIMARY KEY (assignment_id, sequence_no)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_sequence_no_check",
+      "CHECK ((sequence_no >= 0))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_sequence_no_not_null",
+      "NOT NULL sequence_no"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "route_graph_snapshots",
+      "route_graph_snapshots_graph_version_check",
+      "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "route_graph_snapshots",
+      "route_graph_snapshots_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "route_graph_snapshots",
+      "route_graph_snapshots_network_release_id_fkey",
+      "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "route_graph_snapshots",
+      "route_graph_snapshots_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "route_graph_snapshots",
+      "route_graph_snapshots_pkey",
+      "PRIMARY KEY (network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "route_graph_snapshots",
+      "route_graph_snapshots_sealed_not_null",
+      "NOT NULL sealed"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_edge_overrides_blocked_not_null",
+      "NOT NULL blocked"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_edge_overrides_check",
+      "CHECK (((blocked AND (risk_override IS NULL)) OR ((NOT blocked) AND (risk_override IS NOT NULL) AND ((risk_override >= (0)::double precision) AND (risk_override <= (1)::double precision)) AND (risk_override < 'Infinity'::double precision))))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_edge_overrides_edge_id_not_null",
+      "NOT NULL edge_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_edge_overrides_pkey",
+      "PRIMARY KEY (scenario_id, edge_id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_edge_overrides_scenario_id_fkey",
+      "FOREIGN KEY (scenario_id) REFERENCES analytics.scenarios(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_edge_overrides_scenario_id_not_null",
+      "NOT NULL scenario_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_created_at_not_null",
+      "NOT NULL created_at"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_pkey",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_request_not_null",
+      "NOT NULL request"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_response_not_null",
+      "NOT NULL response"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_risk_version_not_null",
+      "NOT NULL risk_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_scenario_id_fkey",
+      "FOREIGN KEY (scenario_id) REFERENCES analytics.scenarios(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_scenario_id_not_null",
+      "NOT NULL scenario_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_status_check",
+      "CHECK ((status = ANY (ARRAY['ok'::text, 'unreachable'::text])))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenario_results",
+      "scenario_results_status_not_null",
+      "NOT NULL status"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_created_at_not_null",
+      "NOT NULL created_at"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_data_pack_check",
+      "CHECK ((data_pack ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_data_pack_not_null",
+      "NOT NULL data_pack"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_graph_version_check",
+      "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_name_check",
+      "CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 80)))"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_name_not_null",
+      "NOT NULL name"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_pkey",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "analytics",
+      "scenarios",
+      "scenarios_published_not_null",
+      "NOT NULL published"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodities",
+      "ck_commodities_code_lower",
+      "CHECK ((code = lower(code)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodities",
+      "ck_commodities_code_nonblank",
+      "CHECK ((btrim(code) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodities",
+      "ck_commodities_name_nonblank",
+      "CHECK ((btrim(name) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodities",
+      "commodities_code_not_null",
+      "NOT NULL code"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodities",
+      "commodities_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodities",
+      "commodities_name_not_null",
+      "NOT NULL name"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodities",
+      "pk_commodities",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodities",
+      "uq_commodities_code",
+      "UNIQUE (code)"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "ck_commodity_mappings_text",
+      "CHECK (((coding_scheme ~ '[^[:space:]]'::text) AND (source_code ~ '[^[:space:]]'::text)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_coding_scheme_not_null",
+      "NOT NULL coding_scheme"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_commodity_id_fkey",
+      "FOREIGN KEY (commodity_id) REFERENCES core.commodities(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_commodity_id_not_null",
+      "NOT NULL commodity_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_pkey",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_source_code_not_null",
+      "NOT NULL source_code"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_source_release_id_fkey",
+      "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_source_release_id_not_null",
+      "NOT NULL source_release_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "commodity_mappings",
+      "uq_commodity_mappings_release_scheme_code",
+      "UNIQUE (source_release_id, coding_scheme, source_code)"
+    ],
+    [
+      "constraint",
+      "core",
+      "countries",
+      "ck_countries_code_iso2",
+      "CHECK ((code ~ '^[A-Z]{2}$'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "countries",
+      "ck_countries_name_nonblank",
+      "CHECK ((btrim(name) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "countries",
+      "countries_code_not_null",
+      "NOT NULL code"
+    ],
+    [
+      "constraint",
+      "core",
+      "countries",
+      "countries_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "countries",
+      "countries_name_not_null",
+      "NOT NULL name"
+    ],
+    [
+      "constraint",
+      "core",
+      "countries",
+      "pk_countries",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "countries",
+      "uq_countries_code",
+      "UNIQUE (code)"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "ck_freight_flows_period",
+      "CHECK ((isfinite(period_start) AND isfinite(period_end) AND (period_end > period_start)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "ck_freight_flows_record",
+      "CHECK ((source_record_id ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "ck_freight_flows_tonnage",
+      "CHECK (((tonnage >= (0)::numeric) AND (tonnage < 'Infinity'::numeric)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "ck_freight_flows_value",
+      "CHECK (((monetary_value >= (0)::numeric) AND (monetary_value < 'Infinity'::numeric)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "ck_freight_flows_value_metadata",
+      "CHECK ((((monetary_value IS NULL) AND (currency_code IS NULL) AND (price_basis IS NULL)) OR ((monetary_value IS NOT NULL) AND (currency_code IS NOT NULL) AND (price_basis IS NOT NULL) AND (currency_code ~ '^[A-Z]{3}$'::text) AND (price_basis ~ '[^[:space:]]'::text))))"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_commodity_id_fkey",
+      "FOREIGN KEY (commodity_id) REFERENCES core.commodities(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_commodity_id_not_null",
+      "NOT NULL commodity_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_destination_zone_id_fkey",
+      "FOREIGN KEY (destination_zone_id) REFERENCES core.freight_zones(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_destination_zone_id_not_null",
+      "NOT NULL destination_zone_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_origin_zone_id_fkey",
+      "FOREIGN KEY (origin_zone_id) REFERENCES core.freight_zones(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_origin_zone_id_not_null",
+      "NOT NULL origin_zone_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_period_end_not_null",
+      "NOT NULL period_end"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_period_start_not_null",
+      "NOT NULL period_start"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_pkey",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_source_record_id_not_null",
+      "NOT NULL source_record_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_source_release_id_fkey",
+      "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_source_release_id_not_null",
+      "NOT NULL source_release_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_tonnage_not_null",
+      "NOT NULL tonnage"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_transport_mode_id_fkey",
+      "FOREIGN KEY (transport_mode_id) REFERENCES core.transport_modes(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "freight_flows_transport_mode_id_not_null",
+      "NOT NULL transport_mode_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_flows",
+      "uq_freight_flows_release_record",
+      "UNIQUE (source_release_id, source_record_id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "ck_freight_zones_geom",
+      "CHECK (((NOT st_isempty(geom)) AND st_isvalid(geom)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "ck_freight_zones_text",
+      "CHECK (((source_record_id ~ '[^[:space:]]'::text) AND (name ~ '[^[:space:]]'::text)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "ck_freight_zones_wgs84",
+      "CHECK (((st_xmin(box3d(geom)) >= ('-180'::integer)::double precision) AND (st_xmax(box3d(geom)) <= (180)::double precision) AND (st_ymin(box3d(geom)) >= ('-90'::integer)::double precision) AND (st_ymax(box3d(geom)) <= (90)::double precision)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "freight_zones_geom_not_null",
+      "NOT NULL geom"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "freight_zones_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "freight_zones_name_not_null",
+      "NOT NULL name"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "freight_zones_pkey",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "freight_zones_source_record_id_not_null",
+      "NOT NULL source_record_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "freight_zones_source_release_id_fkey",
+      "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "freight_zones_source_release_id_not_null",
+      "NOT NULL source_release_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "freight_zones",
+      "uq_freight_zones_release_record",
+      "UNIQUE (source_release_id, source_record_id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "ck_hazard_events_period",
+      "CHECK ((isfinite(start_at) AND ((end_at IS NULL) OR (isfinite(end_at) AND (end_at >= start_at)))))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "ck_hazard_events_record",
+      "CHECK ((source_record_id ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "ck_hazard_events_severity",
+      "CHECK (((severity >= (0)::double precision) AND (severity <= (1)::double precision)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "fk_hazard_events_release",
+      "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "fk_hazard_events_type",
+      "FOREIGN KEY (hazard_type_id) REFERENCES core.hazard_types(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "hazard_events_hazard_type_id_not_null",
+      "NOT NULL hazard_type_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "hazard_events_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "hazard_events_source_record_id_not_null",
+      "NOT NULL source_record_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "hazard_events_source_release_id_not_null",
+      "NOT NULL source_release_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "hazard_events_start_at_not_null",
+      "NOT NULL start_at"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "pk_hazard_events",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_events",
+      "uq_hazard_events_source",
+      "UNIQUE (source_release_id, source_record_id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "ck_hazard_geometries_buffer",
+      "CHECK (((geometry_method <> 'buffer'::text) OR\nCASE\n    WHEN (jsonb_typeof((geometry_parameters -> 'radius_m'::text)) = 'number'::text) THEN ((((geometry_parameters ->> 'radius_m'::text))::numeric > (0)::numeric) AND (geometrytype(geom) = 'MULTIPOLYGON'::text))\n    ELSE false\nEND))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "ck_hazard_geometries_confidence",
+      "CHECK (((confidence >= (0)::double precision) AND (confidence <= (1)::double precision)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "ck_hazard_geometries_geom",
+      "CHECK (((geometrytype(geom) = ANY (ARRAY['POINT'::text, 'MULTIPOINT'::text, 'LINESTRING'::text, 'POLYGON'::text, 'MULTIPOLYGON'::text])) AND (st_ndims(geom) = 2) AND (NOT st_isempty(geom)) AND st_isvalid(geom) AND (st_xmin(box3d(geom)) >= ('-180'::integer)::double precision) AND (st_xmax(box3d(geom)) <= (180)::double precision) AND (st_ymin(box3d(geom)) >= ('-90'::integer)::double precision) AND (st_ymax(box3d(geom)) <= (90)::double precision)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "ck_hazard_geometries_key",
+      "CHECK ((geometry_key ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "ck_hazard_geometries_method",
+      "CHECK ((geometry_method = ANY (ARRAY['source'::text, 'fixture'::text, 'buffer'::text, 'bbox'::text, 'source-geojson'::text, 'designated-area-centroid'::text, 'designated-area-centroids'::text])))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "ck_hazard_geometries_parameters",
+      "CHECK ((jsonb_typeof(geometry_parameters) = 'object'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "fk_hazard_geometries_event",
+      "FOREIGN KEY (hazard_id) REFERENCES core.hazard_events(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "fk_hazard_geometries_release",
+      "FOREIGN KEY (source_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "hazard_geometries_confidence_not_null",
+      "NOT NULL confidence"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "hazard_geometries_geom_not_null",
+      "NOT NULL geom"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "hazard_geometries_geometry_key_not_null",
+      "NOT NULL geometry_key"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "hazard_geometries_geometry_method_not_null",
+      "NOT NULL geometry_method"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "hazard_geometries_geometry_parameters_not_null",
+      "NOT NULL geometry_parameters"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "hazard_geometries_hazard_id_not_null",
+      "NOT NULL hazard_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "hazard_geometries_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "hazard_geometries_source_release_id_not_null",
+      "NOT NULL source_release_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "pk_hazard_geometries",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_geometries",
+      "uq_hazard_geometries_key",
+      "UNIQUE (hazard_id, geometry_key)"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_types",
+      "ck_hazard_types_code",
+      "CHECK ((code ~ '^[a-z][a-z0-9_]*$'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_types",
+      "ck_hazard_types_name",
+      "CHECK ((name ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_types",
+      "hazard_types_code_not_null",
+      "NOT NULL code"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_types",
+      "hazard_types_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_types",
+      "hazard_types_name_not_null",
+      "NOT NULL name"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_types",
+      "pk_hazard_types",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "hazard_types",
+      "uq_hazard_types_code",
+      "UNIQUE (code)"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "ck_regions_code_nonblank",
+      "CHECK ((btrim(code) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "ck_regions_coding_scheme_nonblank",
+      "CHECK ((btrim(coding_scheme) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "ck_regions_name_nonblank",
+      "CHECK ((btrim(name) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "fk_regions_country_id_countries",
+      "FOREIGN KEY (country_id) REFERENCES core.countries(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "pk_regions",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "regions_code_not_null",
+      "NOT NULL code"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "regions_coding_scheme_not_null",
+      "NOT NULL coding_scheme"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "regions_country_id_not_null",
+      "NOT NULL country_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "regions_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "regions_name_not_null",
+      "NOT NULL name"
+    ],
+    [
+      "constraint",
+      "core",
+      "regions",
+      "uq_regions_country_scheme_code",
+      "UNIQUE (country_id, coding_scheme, code)"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "ck_road_edges_geom",
+      "CHECK (((NOT st_isempty(geom)) AND st_isvalid(geom) AND (st_xmin(box3d(geom)) >= ('-180'::integer)::double precision) AND (st_xmax(box3d(geom)) <= (180)::double precision) AND (st_ymin(box3d(geom)) >= ('-90'::integer)::double precision) AND (st_ymax(box3d(geom)) <= (90)::double precision)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "ck_road_edges_length",
+      "CHECK (((length_m > (0)::double precision) AND (length_m < 'Infinity'::double precision)))"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "fk_road_edges_from",
+      "FOREIGN KEY (from_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "fk_road_edges_to",
+      "FOREIGN KEY (to_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "pk_road_edges",
+      "PRIMARY KEY (id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_from_node_id_not_null",
+      "NOT NULL from_node_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_geom_not_null",
+      "NOT NULL geom"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_graph_version_check",
+      "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_length_m_not_null",
+      "NOT NULL length_m"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_network_release_id_fkey",
+      "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_road_class_check",
+      "CHECK ((road_class ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_road_class_not_null",
+      "NOT NULL road_class"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_source_record_id_check",
+      "CHECK ((source_record_id ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_source_record_id_not_null",
+      "NOT NULL source_record_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "road_edges_to_node_id_not_null",
+      "NOT NULL to_node_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_edges",
+      "uq_road_edges_source",
+      "UNIQUE (network_release_id, graph_version, source_record_id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "ck_road_nodes_geom",
+      "CHECK (((NOT st_isempty(geom)) AND st_isvalid(geom) AND ((st_x(geom) >= ('-180'::integer)::double precision) AND (st_x(geom) <= (180)::double precision)) AND ((st_y(geom) >= ('-90'::integer)::double precision) AND (st_y(geom) <= (90)::double precision))))"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "pk_road_nodes",
+      "PRIMARY KEY (id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "road_nodes_geom_not_null",
+      "NOT NULL geom"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "road_nodes_graph_version_check",
+      "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "road_nodes_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "road_nodes_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "road_nodes_network_release_id_fkey",
+      "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "road_nodes_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "road_nodes_source_record_id_check",
+      "CHECK ((source_record_id ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "road_nodes_source_record_id_not_null",
+      "NOT NULL source_record_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "road_nodes",
+      "uq_road_nodes_source",
+      "UNIQUE (network_release_id, graph_version, source_record_id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "transport_modes",
+      "ck_transport_modes_code_nonblank",
+      "CHECK ((btrim(code) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "transport_modes",
+      "ck_transport_modes_name_nonblank",
+      "CHECK ((btrim(name) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "transport_modes",
+      "pk_transport_modes",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "transport_modes",
+      "transport_modes_code_not_null",
+      "NOT NULL code"
+    ],
+    [
+      "constraint",
+      "core",
+      "transport_modes",
+      "transport_modes_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "transport_modes",
+      "transport_modes_name_not_null",
+      "NOT NULL name"
+    ],
+    [
+      "constraint",
+      "core",
+      "transport_modes",
+      "uq_transport_modes_code",
+      "UNIQUE (code)"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "ck_zone_connectors_state",
+      "CHECK ((((status = 'resolved'::text) AND (road_node_id IS NOT NULL) AND (connector_distance_m IS NOT NULL) AND (connector_distance_m >= (0)::double precision) AND (connector_distance_m < 'Infinity'::double precision)) OR ((status = 'unresolved'::text) AND (road_node_id IS NULL) AND (connector_distance_m IS NULL) AND (NOT validated) AND (reason IS NOT NULL) AND (reason ~ '[^[:space:]]'::text))))"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "fk_zone_connectors_node",
+      "FOREIGN KEY (road_node_id, network_release_id, graph_version) REFERENCES core.road_nodes(id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "uq_zone_connectors_assignment",
+      "UNIQUE (id, zone_id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "uq_zone_connectors_zone_graph",
+      "UNIQUE (zone_id, network_release_id, graph_version)"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_graph_version_check",
+      "CHECK ((graph_version ~ '[^[:space:]]'::text))"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_method_check",
+      "CHECK ((method = ANY (ARRAY['point_on_surface_nearest'::text, 'manual'::text])))"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_method_not_null",
+      "NOT NULL method"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_network_release_id_fkey",
+      "FOREIGN KEY (network_release_id) REFERENCES meta.dataset_releases(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_pkey",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_status_check",
+      "CHECK ((status = ANY (ARRAY['resolved'::text, 'unresolved'::text])))"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_status_not_null",
+      "NOT NULL status"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_validated_not_null",
+      "NOT NULL validated"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_zone_id_fkey",
+      "FOREIGN KEY (zone_id) REFERENCES core.freight_zones(id) ON DELETE CASCADE"
+    ],
+    [
+      "constraint",
+      "core",
+      "zone_connectors",
+      "zone_connectors_zone_id_not_null",
+      "NOT NULL zone_id"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "ck_data_sources_code_lower",
+      "CHECK ((code = lower(code)))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "ck_data_sources_code_nonblank",
+      "CHECK ((btrim(code) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "ck_data_sources_name_nonblank",
+      "CHECK ((btrim(name) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "data_sources_code_not_null",
+      "NOT NULL code"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "data_sources_created_at_not_null",
+      "NOT NULL created_at"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "data_sources_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "data_sources_name_not_null",
+      "NOT NULL name"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "pk_data_sources",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "meta",
+      "data_sources",
+      "uq_data_sources_code",
+      "UNIQUE (code)"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_artifact_pair",
+      "CHECK ((((sha256 IS NULL) AND (file_size IS NULL)) OR ((sha256 IS NOT NULL) AND (file_size IS NOT NULL))))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_external_provenance",
+      "CHECK (((provenance_kind <> 'external'::text) OR ((synthetic_key IS NULL) AND (retrieved_at IS NOT NULL) AND (source_url IS NOT NULL) AND (btrim(source_url) <> ''::text) AND (sha256 IS NOT NULL) AND (file_size IS NOT NULL))))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_file_size",
+      "CHECK (((file_size IS NULL) OR (file_size >= 0)))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_kind",
+      "CHECK ((provenance_kind = ANY (ARRAY['external'::text, 'synthetic'::text])))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_schema_nonblank",
+      "CHECK ((btrim(schema_version) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_sha256",
+      "CHECK (((sha256 IS NULL) OR (sha256 ~ '^[0-9a-f]{64}$'::text)))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_spatial_nonblank",
+      "CHECK ((btrim(spatial_scope) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_synthetic_key",
+      "CHECK (((provenance_kind <> 'synthetic'::text) OR ((synthetic_key IS NOT NULL) AND (btrim(synthetic_key) <> ''::text))))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_temporal_nonblank",
+      "CHECK ((btrim(temporal_scope) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "ck_dataset_releases_upstream_nonblank",
+      "CHECK ((btrim(upstream_version) <> ''::text))"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "dataset_releases_id_not_null",
+      "NOT NULL id"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "dataset_releases_provenance_kind_not_null",
+      "NOT NULL provenance_kind"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "dataset_releases_schema_version_not_null",
+      "NOT NULL schema_version"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "dataset_releases_source_id_not_null",
+      "NOT NULL source_id"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "dataset_releases_spatial_scope_not_null",
+      "NOT NULL spatial_scope"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "dataset_releases_temporal_scope_not_null",
+      "NOT NULL temporal_scope"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "dataset_releases_upstream_version_not_null",
+      "NOT NULL upstream_version"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "fk_dataset_releases_source_id_data_sources",
+      "FOREIGN KEY (source_id) REFERENCES meta.data_sources(id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "pk_dataset_releases",
+      "PRIMARY KEY (id)"
+    ],
+    [
+      "constraint",
+      "meta",
+      "dataset_releases",
+      "uq_dataset_releases_identity",
+      "UNIQUE (source_id, provenance_kind, upstream_version, synthetic_key)"
+    ],
+    [
+      "constraint",
+      "ml",
+      "model_runs",
+      "model_runs_created_at_not_null",
+      "NOT NULL created_at"
+    ],
+    [
+      "constraint",
+      "ml",
+      "model_runs",
+      "model_runs_dataset_sha256_check",
+      "CHECK ((dataset_sha256 ~ '^[0-9a-f]{64}$'::text))"
+    ],
+    [
+      "constraint",
+      "ml",
+      "model_runs",
+      "model_runs_dataset_sha256_not_null",
+      "NOT NULL dataset_sha256"
+    ],
+    [
+      "constraint",
+      "ml",
+      "model_runs",
+      "model_runs_metrics_not_null",
+      "NOT NULL metrics"
+    ],
+    [
+      "constraint",
+      "ml",
+      "model_runs",
+      "model_runs_model_version_fkey",
+      "FOREIGN KEY (model_version) REFERENCES ml.models(model_version) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "ml",
+      "model_runs",
+      "model_runs_model_version_not_null",
+      "NOT NULL model_version"
+    ],
+    [
+      "constraint",
+      "ml",
+      "model_runs",
+      "model_runs_pkey",
+      "PRIMARY KEY (model_version)"
+    ],
+    [
+      "constraint",
+      "ml",
+      "model_runs",
+      "model_runs_split_manifest_not_null",
+      "NOT NULL split_manifest"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_artifact_sha256_check",
+      "CHECK ((artifact_sha256 ~ '^[0-9a-f]{64}$'::text))"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_artifact_sha256_not_null",
+      "NOT NULL artifact_sha256"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_artifact_uri_not_null",
+      "NOT NULL artifact_uri"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_created_at_not_null",
+      "NOT NULL created_at"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_decision_threshold_check",
+      "CHECK (((decision_threshold >= (0)::double precision) AND (decision_threshold <= (1)::double precision)))"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_feature_schema_version_not_null",
+      "NOT NULL feature_schema_version"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_metadata_not_null",
+      "NOT NULL metadata"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_model_name_not_null",
+      "NOT NULL model_name"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_model_version_not_null",
+      "NOT NULL model_version"
+    ],
+    [
+      "constraint",
+      "ml",
+      "models",
+      "models_pkey",
+      "PRIMARY KEY (model_version)"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_batch_fingerprint_check",
+      "CHECK ((batch_fingerprint ~ '^[0-9a-f]{64}$'::text))"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_batch_fingerprint_not_null",
+      "NOT NULL batch_fingerprint"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_created_at_not_null",
+      "NOT NULL created_at"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_data_pack_not_null",
+      "NOT NULL data_pack"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_feature_schema_version_not_null",
+      "NOT NULL feature_schema_version"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_graph_version_not_null",
+      "NOT NULL graph_version"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_hazard_id_not_null",
+      "NOT NULL hazard_id"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_impact_version_not_null",
+      "NOT NULL impact_version"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_model_version_fkey",
+      "FOREIGN KEY (model_version) REFERENCES ml.models(model_version) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_model_version_not_null",
+      "NOT NULL model_version"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_pkey",
+      "PRIMARY KEY (batch_fingerprint)"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_predicted_at_not_null",
+      "NOT NULL predicted_at"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_base_value_not_null",
+      "NOT NULL base_value"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_batch_fingerprint_edge_id_fkey",
+      "FOREIGN KEY (batch_fingerprint, edge_id) REFERENCES ml.risk_predictions(batch_fingerprint, edge_id) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_batch_fingerprint_not_null",
+      "NOT NULL batch_fingerprint"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_contribution_not_null",
+      "NOT NULL contribution"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_edge_id_not_null",
+      "NOT NULL edge_id"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_feature_not_null",
+      "NOT NULL feature"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_feature_value_not_null",
+      "NOT NULL feature_value"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_method_not_null",
+      "NOT NULL method"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_output_scale_not_null",
+      "NOT NULL output_scale"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_pkey",
+      "PRIMARY KEY (batch_fingerprint, edge_id, rank)"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_rank_check",
+      "CHECK ((rank >= 0))"
+    ],
+    [
+      "constraint",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_rank_not_null",
+      "NOT NULL rank"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_batch_fingerprint_fkey",
+      "FOREIGN KEY (batch_fingerprint) REFERENCES ml.prediction_batches(batch_fingerprint) ON DELETE RESTRICT"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_batch_fingerprint_not_null",
+      "NOT NULL batch_fingerprint"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_edge_id_not_null",
+      "NOT NULL edge_id"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_feature_cutoff_at_not_null",
+      "NOT NULL feature_cutoff_at"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_network_release_id_not_null",
+      "NOT NULL network_release_id"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_pkey",
+      "PRIMARY KEY (batch_fingerprint, edge_id)"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_probability_check",
+      "CHECK (((probability >= (0)::double precision) AND (probability <= (1)::double precision) AND (probability < 'Infinity'::double precision)))"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_probability_not_null",
+      "NOT NULL probability"
+    ],
+    [
+      "constraint",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_source_release_ids_not_null",
+      "NOT NULL source_release_ids"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "affected_roads",
+      "CREATE OR REPLACE FUNCTION analytics.affected_roads(p_hazard_id bigint, p_network_release_id bigint, p_graph_version text, p_method text, p_buffer_m double precision DEFAULT 0)\n RETURNS TABLE(edge_id bigint, road_name text, full_edge_length_m double precision, distance_m double precision)\n LANGUAGE plpgsql\n STABLE\nAS $function$\nBEGIN\n    IF p_hazard_id IS NULL OR p_network_release_id IS NULL\n        OR p_graph_version IS NULL OR btrim(p_graph_version) = '' THEN\n        RAISE EXCEPTION 'Event, network release and graph version are required';\n    END IF;\n    IF p_method IS NULL OR p_method NOT IN ('intersects','dwithin') THEN\n        RAISE EXCEPTION 'Method must be intersects or dwithin';\n    END IF;\n    IF p_buffer_m IS NULL OR NOT (p_buffer_m >= 0 AND p_buffer_m < 'Infinity'::double precision)\n        OR (p_method='intersects' AND p_buffer_m <> 0) THEN\n        RAISE EXCEPTION 'Radius must be finite and nonnegative; intersects requires zero';\n    END IF;\n    IF NOT EXISTS (SELECT 1 FROM core.hazard_events WHERE id=p_hazard_id) THEN\n        RAISE EXCEPTION 'Unknown hazard event: %', p_hazard_id;\n    END IF;\n    IF NOT EXISTS (SELECT 1 FROM core.hazard_geometries WHERE hazard_id=p_hazard_id) THEN\n        RAISE EXCEPTION 'Event has no geometry; exposure cannot be calculated';\n    END IF;\n    IF NOT EXISTS (SELECT 1 FROM core.road_nodes\n        WHERE network_release_id=p_network_release_id AND graph_version=p_graph_version) THEN\n        RAISE EXCEPTION 'Unknown or empty graph snapshot';\n    END IF;\n\n    -- EXISTS prevents duplicate roads when multiple event geometries overlap them.\n    -- Full directed-edge length is distinct from length inside the hazard footprint.\n    RETURN QUERY\n    SELECT e.id, e.source_record_id, e.length_m,\n        (SELECT MIN(ST_Distance(e.geom::geography,g.geom::geography))\n         FROM core.hazard_geometries g WHERE g.hazard_id=p_hazard_id)\n    FROM core.road_edges e\n    WHERE e.network_release_id=p_network_release_id AND e.graph_version=p_graph_version\n        AND EXISTS (\n            SELECT 1 FROM core.hazard_geometries g\n            WHERE g.hazard_id=p_hazard_id AND\n                CASE p_method\n                    WHEN 'intersects' THEN ST_Intersects(e.geom,g.geom)\n                    WHEN 'dwithin' THEN ST_DWithin(e.geom::geography,g.geom::geography,p_buffer_m)\n                END\n        )\n    ORDER BY e.id;\nEND;\n$function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "check_od_route",
+      "CREATE OR REPLACE FUNCTION analytics.check_od_route()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    IF TG_TABLE_NAME='od_route_assignments' THEN\n        PERFORM analytics.validate_od_route(NEW.id);\n    ELSE\n        IF TG_OP<>'INSERT' THEN PERFORM analytics.validate_od_route(OLD.assignment_id); END IF;\n        IF TG_OP<>'DELETE' THEN PERFORM analytics.validate_od_route(NEW.assignment_id); END IF;\n    END IF;\n    RETURN NULL;\nEND $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "freight_exposure",
+      "CREATE OR REPLACE FUNCTION analytics.freight_exposure(p_run_id bigint, p_freight_release_id bigint, p_assignment_version text, p_period_start date, p_period_end date)\n RETURNS TABLE(commodity_id bigint, commodity text, total_flows bigint, assigned_flows bigint, exposed_flows bigint, total_tonnage numeric, exposed_tonnage numeric)\n LANGUAGE sql\n STABLE\nAS $function$\nWITH selected AS (\n    SELECT f.*,a.id AS assignment_id,\n      EXISTS (SELECT 1 FROM analytics.od_route_edges e\n        JOIN analytics.hazard_road_impacts i\n          ON (i.edge_id,i.network_release_id,i.graph_version)=(e.edge_id,e.network_release_id,e.graph_version)\n        WHERE e.assignment_id=a.id AND i.run_id=p_run_id) AS exposed\n    FROM core.freight_flows f\n    JOIN core.transport_modes m ON m.id=f.transport_mode_id AND m.code='road'\n    CROSS JOIN analytics.impact_runs run\n    LEFT JOIN analytics.od_route_assignments a\n      ON a.origin_zone_id=f.origin_zone_id AND a.destination_zone_id=f.destination_zone_id\n      AND a.network_release_id=run.network_release_id AND a.graph_version=run.graph_version\n      AND a.assignment_version=p_assignment_version AND a.status='ok'\n    WHERE run.id=p_run_id AND f.source_release_id=p_freight_release_id\n      AND f.period_start=p_period_start AND f.period_end=p_period_end\n)\nSELECT c.id,c.name,count(*),count(s.assignment_id),count(*) FILTER (WHERE s.exposed),\n       sum(s.tonnage),coalesce(sum(s.tonnage) FILTER (WHERE s.exposed),0)\nFROM selected s JOIN core.commodities c ON c.id=s.commodity_id\nGROUP BY c.id,c.name ORDER BY c.name,c.id\n$function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "guard_assignment",
+      "CREATE OR REPLACE FUNCTION analytics.guard_assignment()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    IF TG_OP <> 'INSERT' THEN\n        RAISE EXCEPTION 'Saved assignment is immutable; create a new assignment version';\n    END IF;\n    INSERT INTO analytics.route_graph_snapshots AS registry(network_release_id, graph_version, sealed)\n    VALUES (NEW.network_release_id, NEW.graph_version, true)\n    ON CONFLICT (network_release_id, graph_version) DO UPDATE SET sealed = true;\n    NEW.created_xid := pg_current_xact_id();\n    RETURN NEW;\nEND $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "guard_assignment_edges",
+      "CREATE OR REPLACE FUNCTION analytics.guard_assignment_edges()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE creator xid8;\nBEGIN\n    IF TG_OP <> 'INSERT' THEN\n        RAISE EXCEPTION 'Saved route edges are immutable; create a new assignment version';\n    END IF;\n    SELECT created_xid INTO creator FROM analytics.od_route_assignments WHERE id = NEW.assignment_id;\n    IF creator IS DISTINCT FROM pg_current_xact_id() THEN\n        RAISE EXCEPTION 'Route edges must be inserted in the assignment creation transaction';\n    END IF;\n    RETURN NEW;\nEND $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "guard_graph_snapshot",
+      "CREATE OR REPLACE FUNCTION analytics.guard_graph_snapshot()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE snapshot record; closed boolean;\nBEGIN\n    -- Check BOTH sides of a move, ordered to reduce deadlocks across snapshots.\n    FOR snapshot IN\n        SELECT DISTINCT release_id, version FROM (\n            SELECT OLD.network_release_id AS release_id, OLD.graph_version AS version WHERE TG_OP <> 'INSERT'\n            UNION ALL\n            SELECT NEW.network_release_id, NEW.graph_version WHERE TG_OP <> 'DELETE'\n        ) affected ORDER BY release_id, version\n    LOOP\n        INSERT INTO analytics.route_graph_snapshots AS registry(network_release_id, graph_version)\n        VALUES (snapshot.release_id, snapshot.version)\n        ON CONFLICT (network_release_id, graph_version)\n        DO UPDATE SET sealed = registry.sealed\n        RETURNING sealed INTO closed;\n        IF closed THEN\n            RAISE EXCEPTION 'Graph snapshot is sealed; create a new graph version';\n        END IF;\n    END LOOP;\n    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;\n    RETURN NEW;\nEND $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "guard_snapshot_registry",
+      "CREATE OR REPLACE FUNCTION analytics.guard_snapshot_registry()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    IF TG_OP = 'DELETE' THEN\n        RAISE EXCEPTION 'Snapshot registry entries cannot be deleted';\n    END IF;\n    IF (OLD.network_release_id, OLD.graph_version) IS DISTINCT FROM\n       (NEW.network_release_id, NEW.graph_version) OR (OLD.sealed AND NOT NEW.sealed) THEN\n        RAISE EXCEPTION 'A published snapshot cannot be renamed or reopened';\n    END IF;\n    RETURN NEW;\nEND $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "protect_route_inputs",
+      "CREATE OR REPLACE FUNCTION analytics.protect_route_inputs()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    IF TG_TABLE_NAME='zone_connectors' THEN\n        IF EXISTS (SELECT 1 FROM analytics.od_route_assignments\n            WHERE origin_connector_id=OLD.id OR destination_connector_id=OLD.id) THEN\n            RAISE EXCEPTION 'Connector is used by a saved route; create a new graph version';\n        END IF;\n    ELSE\n        IF EXISTS (SELECT 1 FROM analytics.od_route_edges WHERE\n            (edge_id,network_release_id,graph_version)=(OLD.id,OLD.network_release_id,OLD.graph_version)) THEN\n            RAISE EXCEPTION 'Edge is used by a saved route; create a new graph version';\n        END IF;\n    END IF;\n    RETURN NEW;\nEND $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "refresh_impacts",
+      "CREATE OR REPLACE FUNCTION analytics.refresh_impacts(p_hazard_id bigint, p_network_release_id bigint, p_graph_version text, p_impact_version text, p_method text, p_buffer_m double precision DEFAULT 0)\n RETURNS bigint\n LANGUAGE plpgsql\nAS $function$\nDECLARE run_v bigint; method_v text; buffer_v double precision;\nBEGIN\n INSERT INTO analytics.impact_runs(hazard_id, network_release_id, graph_version, impact_version, method, buffer_m)\n VALUES (p_hazard_id, p_network_release_id, p_graph_version, p_impact_version, p_method, p_buffer_m)\n ON CONFLICT (hazard_id, network_release_id, graph_version, impact_version) DO NOTHING;\n SELECT id, method, buffer_m INTO STRICT run_v, method_v, buffer_v\n FROM analytics.impact_runs WHERE hazard_id=p_hazard_id AND network_release_id=p_network_release_id\n AND graph_version=p_graph_version AND impact_version=p_impact_version FOR UPDATE;\n IF method_v <> p_method OR buffer_v <> p_buffer_m THEN\n   RAISE EXCEPTION 'Use a new impact version when changing method or radius';\n END IF;\n DELETE FROM analytics.hazard_road_impacts WHERE run_id=run_v;\n INSERT INTO analytics.hazard_road_impacts\n SELECT run_v, a.edge_id, p_network_release_id, p_graph_version, a.full_edge_length_m, a.distance_m\n FROM analytics.affected_roads(p_hazard_id,p_network_release_id,p_graph_version,p_method,p_buffer_m) a;\n UPDATE analytics.impact_runs SET computed_at=clock_timestamp() WHERE id=run_v;\n RETURN run_v;\nEND;\n$function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "reject_late_scenario_override",
+      "CREATE OR REPLACE FUNCTION analytics.reject_late_scenario_override()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$ BEGIN\n            IF (SELECT published FROM analytics.scenarios WHERE id=NEW.scenario_id FOR UPDATE)\n            THEN RAISE EXCEPTION 'Published scenario overrides are immutable'; END IF;\n            RETURN NEW;\n        END $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "reject_route_truncate",
+      "CREATE OR REPLACE FUNCTION analytics.reject_route_truncate()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    RAISE EXCEPTION 'Versioned routing tables cannot be truncated';\nEND $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "reject_scenario_mutation",
+      "CREATE OR REPLACE FUNCTION analytics.reject_scenario_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$ BEGIN\n            IF TG_TABLE_NAME <> 'scenarios' OR TG_OP <> 'UPDATE' THEN\n                RAISE EXCEPTION 'Published scenarios and results are immutable';\n            END IF;\n            IF NOT OLD.published AND NEW.published\n               AND (NEW.id,NEW.name,NEW.data_pack,NEW.graph_version,NEW.network_release_id,\n                    NEW.created_at) IS NOT DISTINCT FROM\n                   (OLD.id,OLD.name,OLD.data_pack,OLD.graph_version,OLD.network_release_id,\n                    OLD.created_at) THEN\n                IF NOT EXISTS (\n                    SELECT 1 FROM analytics.scenario_edge_overrides\n                    WHERE scenario_id=NEW.id\n                ) THEN RAISE EXCEPTION 'Published scenario needs an override'; END IF;\n                RETURN NEW;\n            END IF;\n            RAISE EXCEPTION 'Published scenarios and results are immutable';\n        END $function$\n"
+    ],
+    [
+      "function",
+      "analytics",
+      "",
+      "validate_od_route",
+      "CREATE OR REPLACE FUNCTION analytics.validate_od_route(p_id bigint)\n RETURNS void\n LANGUAGE plpgsql\nAS $function$\nDECLARE a record; o record; d record; n integer; total double precision;\nBEGIN\n    SELECT * INTO a FROM analytics.od_route_assignments WHERE id=p_id FOR UPDATE;\n    IF NOT FOUND THEN RETURN; END IF;\n    SELECT * INTO STRICT o FROM core.zone_connectors WHERE id=a.origin_connector_id;\n    SELECT * INTO STRICT d FROM core.zone_connectors WHERE id=a.destination_connector_id;\n    SELECT count(*),coalesce(sum(e.length_m),0) INTO n,total\n    FROM analytics.od_route_edges r JOIN core.road_edges e\n      ON (e.id,e.network_release_id,e.graph_version)=(r.edge_id,r.network_release_id,r.graph_version)\n    WHERE r.assignment_id=p_id;\n    IF a.status<>'ok' THEN\n        IF n<>0 THEN RAISE EXCEPTION 'Failed route must have no edges'; END IF;\n        RETURN;\n    END IF;\n    IF o.status<>'resolved' OR d.status<>'resolved' OR NOT o.validated OR NOT d.validated THEN\n        RAISE EXCEPTION 'Successful route requires validated resolved connectors';\n    END IF;\n    IF abs(a.distance_m-total)>greatest(0.001,total*1e-9) THEN\n        RAISE EXCEPTION 'Route distance differs from sum of edge lengths';\n    END IF;\n    IF n=0 THEN\n        IF o.road_node_id<>d.road_node_id THEN RAISE EXCEPTION 'Empty route has different endpoints'; END IF;\n        RETURN;\n    END IF;\n    IF (SELECT min(sequence_no)<>0 OR max(sequence_no)<>n-1 FROM analytics.od_route_edges WHERE assignment_id=p_id) THEN\n        RAISE EXCEPTION 'Route sequence must be contiguous from zero';\n    END IF;\n    IF EXISTS (\n      SELECT 1 FROM (\n        SELECT r.sequence_no,e.from_node_id,e.to_node_id,\n          lag(e.to_node_id) OVER (ORDER BY r.sequence_no) AS previous_node\n        FROM analytics.od_route_edges r JOIN core.road_edges e\n          ON (e.id,e.network_release_id,e.graph_version)=(r.edge_id,r.network_release_id,r.graph_version)\n        WHERE r.assignment_id=p_id\n      ) path WHERE (sequence_no=0 AND from_node_id<>o.road_node_id)\n        OR (sequence_no>0 AND from_node_id<>previous_node)\n        OR (sequence_no=n-1 AND to_node_id<>d.road_node_id)\n    ) THEN RAISE EXCEPTION 'Route edges do not form a directed path between connectors'; END IF;\nEND $function$\n"
+    ],
+    [
+      "function",
+      "ml",
+      "",
+      "reject_registry_mutation",
+      "CREATE OR REPLACE FUNCTION ml.reject_registry_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$ BEGIN\n            RAISE EXCEPTION 'Published ML registry records are immutable';\n        END $function$\n"
+    ],
+    [
+      "index",
+      "analytics",
+      "hazard_road_impacts",
+      "hazard_road_impacts_pkey",
+      "CREATE UNIQUE INDEX hazard_road_impacts_pkey ON analytics.hazard_road_impacts USING btree (run_id, edge_id)"
+    ],
+    [
+      "index",
+      "analytics",
+      "hazard_road_impacts",
+      "ix_impacts_edge",
+      "CREATE INDEX ix_impacts_edge ON analytics.hazard_road_impacts USING btree (edge_id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "impact_runs",
+      "impact_runs_hazard_id_network_release_id_graph_version_impa_key",
+      "CREATE UNIQUE INDEX impact_runs_hazard_id_network_release_id_graph_version_impa_key ON analytics.impact_runs USING btree (hazard_id, network_release_id, graph_version, impact_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "impact_runs",
+      "impact_runs_id_network_release_id_graph_version_key",
+      "CREATE UNIQUE INDEX impact_runs_id_network_release_id_graph_version_key ON analytics.impact_runs USING btree (id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "impact_runs",
+      "impact_runs_pkey",
+      "CREATE UNIQUE INDEX impact_runs_pkey ON analytics.impact_runs USING btree (id)"
+    ],
+    [
+      "index",
+      "analytics",
+      "impact_runs",
+      "ix_impact_runs_network",
+      "CREATE INDEX ix_impact_runs_network ON analytics.impact_runs USING btree (network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "mv_edge_freight_load",
+      "uq_edge_freight_load",
+      "CREATE UNIQUE INDEX uq_edge_freight_load ON analytics.mv_edge_freight_load USING btree (edge_id, network_release_id, graph_version, assignment_version, freight_release_id, period_start, period_end, commodity_id)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_assignments",
+      "ix_od_assignments_destination",
+      "CREATE INDEX ix_od_assignments_destination ON analytics.od_route_assignments USING btree (destination_zone_id)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_assignments",
+      "ix_od_assignments_destination_connector",
+      "CREATE INDEX ix_od_assignments_destination_connector ON analytics.od_route_assignments USING btree (destination_connector_id, destination_zone_id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_assignments",
+      "ix_od_assignments_network",
+      "CREATE INDEX ix_od_assignments_network ON analytics.od_route_assignments USING btree (network_release_id, graph_version, assignment_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_assignments",
+      "ix_od_assignments_origin_connector",
+      "CREATE INDEX ix_od_assignments_origin_connector ON analytics.od_route_assignments USING btree (origin_connector_id, origin_zone_id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_id_network_release_id_graph_version_key",
+      "CREATE UNIQUE INDEX od_route_assignments_id_network_release_id_graph_version_key ON analytics.od_route_assignments USING btree (id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_origin_zone_id_destination_zone_id_net_key",
+      "CREATE UNIQUE INDEX od_route_assignments_origin_zone_id_destination_zone_id_net_key ON analytics.od_route_assignments USING btree (origin_zone_id, destination_zone_id, network_release_id, graph_version, assignment_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_assignments",
+      "od_route_assignments_pkey",
+      "CREATE UNIQUE INDEX od_route_assignments_pkey ON analytics.od_route_assignments USING btree (id)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_edges",
+      "ix_od_route_edges_edge",
+      "CREATE INDEX ix_od_route_edges_edge ON analytics.od_route_edges USING btree (edge_id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_pkey",
+      "CREATE UNIQUE INDEX od_route_edges_pkey ON analytics.od_route_edges USING btree (assignment_id, sequence_no)"
+    ],
+    [
+      "index",
+      "analytics",
+      "route_graph_snapshots",
+      "route_graph_snapshots_pkey",
+      "CREATE UNIQUE INDEX route_graph_snapshots_pkey ON analytics.route_graph_snapshots USING btree (network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_edge_overrides_pkey",
+      "CREATE UNIQUE INDEX scenario_edge_overrides_pkey ON analytics.scenario_edge_overrides USING btree (scenario_id, edge_id)"
+    ],
+    [
+      "index",
+      "analytics",
+      "scenario_results",
+      "ix_scenario_results_scenario",
+      "CREATE INDEX ix_scenario_results_scenario ON analytics.scenario_results USING btree (scenario_id, created_at DESC)"
+    ],
+    [
+      "index",
+      "analytics",
+      "scenario_results",
+      "scenario_results_pkey",
+      "CREATE UNIQUE INDEX scenario_results_pkey ON analytics.scenario_results USING btree (id)"
+    ],
+    [
+      "index",
+      "analytics",
+      "scenarios",
+      "scenarios_pkey",
+      "CREATE UNIQUE INDEX scenarios_pkey ON analytics.scenarios USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "commodities",
+      "pk_commodities",
+      "CREATE UNIQUE INDEX pk_commodities ON core.commodities USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "commodities",
+      "uq_commodities_code",
+      "CREATE UNIQUE INDEX uq_commodities_code ON core.commodities USING btree (code)"
+    ],
+    [
+      "index",
+      "core",
+      "commodity_mappings",
+      "commodity_mappings_pkey",
+      "CREATE UNIQUE INDEX commodity_mappings_pkey ON core.commodity_mappings USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "commodity_mappings",
+      "ix_commodity_mappings_commodity",
+      "CREATE INDEX ix_commodity_mappings_commodity ON core.commodity_mappings USING btree (commodity_id)"
+    ],
+    [
+      "index",
+      "core",
+      "commodity_mappings",
+      "uq_commodity_mappings_release_scheme_code",
+      "CREATE UNIQUE INDEX uq_commodity_mappings_release_scheme_code ON core.commodity_mappings USING btree (source_release_id, coding_scheme, source_code)"
+    ],
+    [
+      "index",
+      "core",
+      "countries",
+      "pk_countries",
+      "CREATE UNIQUE INDEX pk_countries ON core.countries USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "countries",
+      "uq_countries_code",
+      "CREATE UNIQUE INDEX uq_countries_code ON core.countries USING btree (code)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_flows",
+      "freight_flows_pkey",
+      "CREATE UNIQUE INDEX freight_flows_pkey ON core.freight_flows USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_flows",
+      "ix_freight_flows_commodity",
+      "CREATE INDEX ix_freight_flows_commodity ON core.freight_flows USING btree (commodity_id)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_flows",
+      "ix_freight_flows_destination",
+      "CREATE INDEX ix_freight_flows_destination ON core.freight_flows USING btree (destination_zone_id)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_flows",
+      "ix_freight_flows_mode",
+      "CREATE INDEX ix_freight_flows_mode ON core.freight_flows USING btree (transport_mode_id)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_flows",
+      "ix_freight_flows_origin_destination",
+      "CREATE INDEX ix_freight_flows_origin_destination ON core.freight_flows USING btree (origin_zone_id, destination_zone_id)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_flows",
+      "ix_freight_flows_release_period",
+      "CREATE INDEX ix_freight_flows_release_period ON core.freight_flows USING btree (source_release_id, period_start, period_end)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_flows",
+      "uq_freight_flows_release_record",
+      "CREATE UNIQUE INDEX uq_freight_flows_release_record ON core.freight_flows USING btree (source_release_id, source_record_id)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_zones",
+      "freight_zones_pkey",
+      "CREATE UNIQUE INDEX freight_zones_pkey ON core.freight_zones USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_zones",
+      "ix_freight_zones_geom",
+      "CREATE INDEX ix_freight_zones_geom ON core.freight_zones USING gist (geom)"
+    ],
+    [
+      "index",
+      "core",
+      "freight_zones",
+      "uq_freight_zones_release_record",
+      "CREATE UNIQUE INDEX uq_freight_zones_release_record ON core.freight_zones USING btree (source_release_id, source_record_id)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_events",
+      "ix_hazard_events_start",
+      "CREATE INDEX ix_hazard_events_start ON core.hazard_events USING btree (start_at)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_events",
+      "ix_hazard_events_type_start",
+      "CREATE INDEX ix_hazard_events_type_start ON core.hazard_events USING btree (hazard_type_id, start_at)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_events",
+      "pk_hazard_events",
+      "CREATE UNIQUE INDEX pk_hazard_events ON core.hazard_events USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_events",
+      "uq_hazard_events_source",
+      "CREATE UNIQUE INDEX uq_hazard_events_source ON core.hazard_events USING btree (source_release_id, source_record_id)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_geometries",
+      "ix_hazard_geometries_geom",
+      "CREATE INDEX ix_hazard_geometries_geom ON core.hazard_geometries USING gist (geom)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_geometries",
+      "ix_hazard_geometries_release",
+      "CREATE INDEX ix_hazard_geometries_release ON core.hazard_geometries USING btree (source_release_id)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_geometries",
+      "pk_hazard_geometries",
+      "CREATE UNIQUE INDEX pk_hazard_geometries ON core.hazard_geometries USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_geometries",
+      "uq_hazard_geometries_key",
+      "CREATE UNIQUE INDEX uq_hazard_geometries_key ON core.hazard_geometries USING btree (hazard_id, geometry_key)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_types",
+      "pk_hazard_types",
+      "CREATE UNIQUE INDEX pk_hazard_types ON core.hazard_types USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "hazard_types",
+      "uq_hazard_types_code",
+      "CREATE UNIQUE INDEX uq_hazard_types_code ON core.hazard_types USING btree (code)"
+    ],
+    [
+      "index",
+      "core",
+      "regions",
+      "pk_regions",
+      "CREATE UNIQUE INDEX pk_regions ON core.regions USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "regions",
+      "uq_regions_country_scheme_code",
+      "CREATE UNIQUE INDEX uq_regions_country_scheme_code ON core.regions USING btree (country_id, coding_scheme, code)"
+    ],
+    [
+      "index",
+      "core",
+      "road_edges",
+      "ix_road_edges_from",
+      "CREATE INDEX ix_road_edges_from ON core.road_edges USING btree (from_node_id)"
+    ],
+    [
+      "index",
+      "core",
+      "road_edges",
+      "ix_road_edges_geom",
+      "CREATE INDEX ix_road_edges_geom ON core.road_edges USING gist (geom)"
+    ],
+    [
+      "index",
+      "core",
+      "road_edges",
+      "ix_road_edges_to",
+      "CREATE INDEX ix_road_edges_to ON core.road_edges USING btree (to_node_id)"
+    ],
+    [
+      "index",
+      "core",
+      "road_edges",
+      "pk_road_edges",
+      "CREATE UNIQUE INDEX pk_road_edges ON core.road_edges USING btree (id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "core",
+      "road_edges",
+      "uq_road_edges_source",
+      "CREATE UNIQUE INDEX uq_road_edges_source ON core.road_edges USING btree (network_release_id, graph_version, source_record_id)"
+    ],
+    [
+      "index",
+      "core",
+      "road_nodes",
+      "ix_road_nodes_geom",
+      "CREATE INDEX ix_road_nodes_geom ON core.road_nodes USING gist (geom)"
+    ],
+    [
+      "index",
+      "core",
+      "road_nodes",
+      "pk_road_nodes",
+      "CREATE UNIQUE INDEX pk_road_nodes ON core.road_nodes USING btree (id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "core",
+      "road_nodes",
+      "uq_road_nodes_source",
+      "CREATE UNIQUE INDEX uq_road_nodes_source ON core.road_nodes USING btree (network_release_id, graph_version, source_record_id)"
+    ],
+    [
+      "index",
+      "core",
+      "transport_modes",
+      "pk_transport_modes",
+      "CREATE UNIQUE INDEX pk_transport_modes ON core.transport_modes USING btree (id)"
+    ],
+    [
+      "index",
+      "core",
+      "transport_modes",
+      "uq_transport_modes_code",
+      "CREATE UNIQUE INDEX uq_transport_modes_code ON core.transport_modes USING btree (code)"
+    ],
+    [
+      "index",
+      "core",
+      "zone_connectors",
+      "ix_zone_connectors_network",
+      "CREATE INDEX ix_zone_connectors_network ON core.zone_connectors USING btree (network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "core",
+      "zone_connectors",
+      "ix_zone_connectors_node",
+      "CREATE INDEX ix_zone_connectors_node ON core.zone_connectors USING btree (road_node_id)"
+    ],
+    [
+      "index",
+      "core",
+      "zone_connectors",
+      "uq_zone_connectors_assignment",
+      "CREATE UNIQUE INDEX uq_zone_connectors_assignment ON core.zone_connectors USING btree (id, zone_id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "core",
+      "zone_connectors",
+      "uq_zone_connectors_zone_graph",
+      "CREATE UNIQUE INDEX uq_zone_connectors_zone_graph ON core.zone_connectors USING btree (zone_id, network_release_id, graph_version)"
+    ],
+    [
+      "index",
+      "core",
+      "zone_connectors",
+      "zone_connectors_pkey",
+      "CREATE UNIQUE INDEX zone_connectors_pkey ON core.zone_connectors USING btree (id)"
+    ],
+    [
+      "index",
+      "meta",
+      "data_sources",
+      "pk_data_sources",
+      "CREATE UNIQUE INDEX pk_data_sources ON meta.data_sources USING btree (id)"
+    ],
+    [
+      "index",
+      "meta",
+      "data_sources",
+      "uq_data_sources_code",
+      "CREATE UNIQUE INDEX uq_data_sources_code ON meta.data_sources USING btree (code)"
+    ],
+    [
+      "index",
+      "meta",
+      "dataset_releases",
+      "pk_dataset_releases",
+      "CREATE UNIQUE INDEX pk_dataset_releases ON meta.dataset_releases USING btree (id)"
+    ],
+    [
+      "index",
+      "meta",
+      "dataset_releases",
+      "uq_dataset_releases_external_artifact",
+      "CREATE UNIQUE INDEX uq_dataset_releases_external_artifact ON meta.dataset_releases USING btree (source_id, upstream_version, sha256) WHERE (provenance_kind = 'external'::text)"
+    ],
+    [
+      "index",
+      "meta",
+      "dataset_releases",
+      "uq_dataset_releases_identity",
+      "CREATE UNIQUE INDEX uq_dataset_releases_identity ON meta.dataset_releases USING btree (source_id, provenance_kind, upstream_version, synthetic_key)"
+    ],
+    [
+      "index",
+      "meta",
+      "dataset_releases",
+      "uq_dataset_releases_synthetic_key",
+      "CREATE UNIQUE INDEX uq_dataset_releases_synthetic_key ON meta.dataset_releases USING btree (source_id, synthetic_key) WHERE (provenance_kind = 'synthetic'::text)"
+    ],
+    [
+      "index",
+      "ml",
+      "model_runs",
+      "model_runs_pkey",
+      "CREATE UNIQUE INDEX model_runs_pkey ON ml.model_runs USING btree (model_version)"
+    ],
+    [
+      "index",
+      "ml",
+      "models",
+      "models_pkey",
+      "CREATE UNIQUE INDEX models_pkey ON ml.models USING btree (model_version)"
+    ],
+    [
+      "index",
+      "ml",
+      "prediction_batches",
+      "prediction_batches_pkey",
+      "CREATE UNIQUE INDEX prediction_batches_pkey ON ml.prediction_batches USING btree (batch_fingerprint)"
+    ],
+    [
+      "index",
+      "ml",
+      "prediction_explanations",
+      "prediction_explanations_pkey",
+      "CREATE UNIQUE INDEX prediction_explanations_pkey ON ml.prediction_explanations USING btree (batch_fingerprint, edge_id, rank)"
+    ],
+    [
+      "index",
+      "ml",
+      "risk_predictions",
+      "risk_predictions_pkey",
+      "CREATE UNIQUE INDEX risk_predictions_pkey ON ml.risk_predictions USING btree (batch_fingerprint, edge_id)"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "od_route_assignments",
+      "od_assignment_immutable",
+      "CREATE TRIGGER od_assignment_immutable BEFORE INSERT OR DELETE OR UPDATE ON analytics.od_route_assignments FOR EACH ROW EXECUTE FUNCTION analytics.guard_assignment()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "od_route_assignments",
+      "od_assignment_valid",
+      "CREATE CONSTRAINT TRIGGER od_assignment_valid AFTER INSERT OR UPDATE ON analytics.od_route_assignments DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION analytics.check_od_route()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "od_route_assignments",
+      "od_no_truncate",
+      "CREATE TRIGGER od_no_truncate BEFORE TRUNCATE ON analytics.od_route_assignments FOR EACH STATEMENT EXECUTE FUNCTION analytics.reject_route_truncate()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "od_route_edges",
+      "od_edges_valid",
+      "CREATE CONSTRAINT TRIGGER od_edges_valid AFTER INSERT OR DELETE OR UPDATE ON analytics.od_route_edges DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION analytics.check_od_route()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "od_route_edges",
+      "od_no_truncate",
+      "CREATE TRIGGER od_no_truncate BEFORE TRUNCATE ON analytics.od_route_edges FOR EACH STATEMENT EXECUTE FUNCTION analytics.reject_route_truncate()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "od_route_edges",
+      "od_route_edges_immutable",
+      "CREATE TRIGGER od_route_edges_immutable BEFORE INSERT OR DELETE OR UPDATE ON analytics.od_route_edges FOR EACH ROW EXECUTE FUNCTION analytics.guard_assignment_edges()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "route_graph_snapshots",
+      "od_no_truncate",
+      "CREATE TRIGGER od_no_truncate BEFORE TRUNCATE ON analytics.route_graph_snapshots FOR EACH STATEMENT EXECUTE FUNCTION analytics.reject_route_truncate()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "route_graph_snapshots",
+      "snapshot_registry_immutable",
+      "CREATE TRIGGER snapshot_registry_immutable BEFORE DELETE OR UPDATE ON analytics.route_graph_snapshots FOR EACH ROW EXECUTE FUNCTION analytics.guard_snapshot_registry()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_overrides_immutable",
+      "CREATE TRIGGER scenario_overrides_immutable BEFORE DELETE OR UPDATE ON analytics.scenario_edge_overrides FOR EACH ROW EXECUTE FUNCTION analytics.reject_scenario_mutation()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "scenario_edge_overrides",
+      "scenario_overrides_no_late_insert",
+      "CREATE TRIGGER scenario_overrides_no_late_insert BEFORE INSERT ON analytics.scenario_edge_overrides FOR EACH ROW EXECUTE FUNCTION analytics.reject_late_scenario_override()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "scenario_results",
+      "scenario_results_immutable",
+      "CREATE TRIGGER scenario_results_immutable BEFORE DELETE OR UPDATE ON analytics.scenario_results FOR EACH ROW EXECUTE FUNCTION analytics.reject_scenario_mutation()"
+    ],
+    [
+      "trigger",
+      "analytics",
+      "scenarios",
+      "scenarios_immutable",
+      "CREATE TRIGGER scenarios_immutable BEFORE DELETE OR UPDATE ON analytics.scenarios FOR EACH ROW EXECUTE FUNCTION analytics.reject_scenario_mutation()"
+    ],
+    [
+      "trigger",
+      "core",
+      "road_edges",
+      "od_edge_immutable",
+      "CREATE TRIGGER od_edge_immutable BEFORE INSERT OR DELETE OR UPDATE ON core.road_edges FOR EACH ROW EXECUTE FUNCTION analytics.guard_graph_snapshot()"
+    ],
+    [
+      "trigger",
+      "core",
+      "road_edges",
+      "od_no_truncate",
+      "CREATE TRIGGER od_no_truncate BEFORE TRUNCATE ON core.road_edges FOR EACH STATEMENT EXECUTE FUNCTION analytics.reject_route_truncate()"
+    ],
+    [
+      "trigger",
+      "core",
+      "road_nodes",
+      "od_no_truncate",
+      "CREATE TRIGGER od_no_truncate BEFORE TRUNCATE ON core.road_nodes FOR EACH STATEMENT EXECUTE FUNCTION analytics.reject_route_truncate()"
+    ],
+    [
+      "trigger",
+      "core",
+      "road_nodes",
+      "od_node_immutable",
+      "CREATE TRIGGER od_node_immutable BEFORE INSERT OR DELETE OR UPDATE ON core.road_nodes FOR EACH ROW EXECUTE FUNCTION analytics.guard_graph_snapshot()"
+    ],
+    [
+      "trigger",
+      "core",
+      "zone_connectors",
+      "od_connector_immutable",
+      "CREATE TRIGGER od_connector_immutable BEFORE INSERT OR DELETE OR UPDATE ON core.zone_connectors FOR EACH ROW EXECUTE FUNCTION analytics.guard_graph_snapshot()"
+    ],
+    [
+      "trigger",
+      "core",
+      "zone_connectors",
+      "od_no_truncate",
+      "CREATE TRIGGER od_no_truncate BEFORE TRUNCATE ON core.zone_connectors FOR EACH STATEMENT EXECUTE FUNCTION analytics.reject_route_truncate()"
+    ],
+    [
+      "trigger",
+      "ml",
+      "model_runs",
+      "model_runs_immutable",
+      "CREATE TRIGGER model_runs_immutable BEFORE DELETE OR UPDATE ON ml.model_runs FOR EACH ROW EXECUTE FUNCTION ml.reject_registry_mutation()"
+    ],
+    [
+      "trigger",
+      "ml",
+      "models",
+      "models_immutable",
+      "CREATE TRIGGER models_immutable BEFORE DELETE OR UPDATE ON ml.models FOR EACH ROW EXECUTE FUNCTION ml.reject_registry_mutation()"
+    ],
+    [
+      "trigger",
+      "ml",
+      "prediction_batches",
+      "batches_immutable",
+      "CREATE TRIGGER batches_immutable BEFORE DELETE OR UPDATE ON ml.prediction_batches FOR EACH ROW EXECUTE FUNCTION ml.reject_registry_mutation()"
+    ],
+    [
+      "trigger",
+      "ml",
+      "prediction_explanations",
+      "explanations_immutable",
+      "CREATE TRIGGER explanations_immutable BEFORE DELETE OR UPDATE ON ml.prediction_explanations FOR EACH ROW EXECUTE FUNCTION ml.reject_registry_mutation()"
+    ],
+    [
+      "trigger",
+      "ml",
+      "risk_predictions",
+      "predictions_immutable",
+      "CREATE TRIGGER predictions_immutable BEFORE DELETE OR UPDATE ON ml.risk_predictions FOR EACH ROW EXECUTE FUNCTION ml.reject_registry_mutation()"
+    ]
+  ],
+  "affected_roads": [
+    [
+      1,
+      "1",
+      100.0,
+      0.0
+    ],
+    [
+      2,
+      "2",
+      100.0,
+      0.0
+    ]
+  ]
+}
