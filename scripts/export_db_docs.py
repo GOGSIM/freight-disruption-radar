@@ -136,10 +136,10 @@ def main():
     }
     for path, content in files.items():
         if args.check:
-            if not path.exists() or path.read_text() != content:
+            if not path.exists() or path.read_text(encoding='utf-8') != content:
                 raise SystemExit(f'Schema documentation differs: {path.relative_to(ROOT)}')
         else:
-            path.write_text(content)
+            path.write_text(content, encoding='utf-8', newline='\n')
     print(f"Schema docs: {len(snapshot['relations'])} relations, {len(snapshot['functions'])} functions; OK")
 
 

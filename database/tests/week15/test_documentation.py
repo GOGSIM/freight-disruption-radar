@@ -20,16 +20,16 @@ ROOT = Path(__file__).resolve().parents[3]
 def test_documentation_matches_installed_schema():
     with psycopg.connect(URL, row_factory=dict_row) as connection:
         actual = catalog(connection)
-    expected = json.loads((ROOT / 'database/docs/week-15-schema.json').read_text())
+    expected = json.loads((ROOT / 'database/docs/week-15-schema.json').read_text(encoding='utf-8'))
     assert actual == expected
     dictionary, diagram = render(actual)
-    assert dictionary == (ROOT / 'database/docs/week-15-data-dictionary.md').read_text()
-    assert diagram == (ROOT / 'docs/er/er-week-15.mmd').read_text()
+    assert dictionary == (ROOT / 'database/docs/week-15-data-dictionary.md').read_text(encoding='utf-8')
+    assert diagram == (ROOT / 'docs/er/er-week-15.mmd').read_text(encoding='utf-8')
 
 
 def test_sql_appendix_runs_on_nonempty_fixture():
     with psycopg.connect(URL, autocommit=True) as connection:
-        cursor = connection.execute((ROOT / 'database/queries/week15-demo.sql').read_text())
+        cursor = connection.execute((ROOT / 'database/queries/week15-demo.sql').read_text(encoding='utf-8'))
         results = []
         while True:
             if cursor.description:

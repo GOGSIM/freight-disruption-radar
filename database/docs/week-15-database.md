@@ -125,3 +125,12 @@ Readiness/migration tests: 5 passed. Новая миграция не добав
 прогона в этой проверке нет. Ручной WebGL/screen-reader прогон остаётся в checklist
 выше. CI workflow `week15-participant1-db-docs` повторяет clean migration,
 catalog check и SQL-тесты с непустым fixture на каждой PR.
+
+## Переносимость кодировок — правка 18 ноября 2026
+
+Exporter и DB-тесты явно читают UTF-8. Генерация пишет UTF-8 с LF, а `--check`
+допускает обычный CRLF checkout благодаря нормализации строк при чтении.
+Windows job запускает Python 3.12 с `PYTHONUTF8=0`: проверяет `main()` в режимах
+`--check`, записи и повторной проверки, включая cp1251 как кодировку по умолчанию
+и обнаружение изменённого документа. Для этого теста подключение к БД заменено
+сохранённым каталогом; проверка живой PostGIS остаётся в Linux schema-and-sql.
