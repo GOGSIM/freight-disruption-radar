@@ -69,8 +69,31 @@ A*/Dijkstra median ratio for the six EU directions across both orders is
 Whole-worker peaks around 790 MiB include Python snapshot/audit/native graph;
 no adjacency/A* memory improvement is claimed. Original W13 evidence is retained.
 
-Final compatibility audit and exact-head CI/evidence are recorded below after
-publication and the actual clean-runner browser/DB checks.
+## Audit B after implementation, before publication
+
+Main and both open heads were fetched again; unchanged from audit A. Candidate
+`f72b28781f6a8b3de91d518a0b4968ae48a018ea` merges cleanly with each of main,
+#58 and #59. Sequential combined tree with actual commit parents:
+`769a88af2448e2953074b5aa4957cbdeda909190`.
+
+In that combined source tree: **405 Python tests passed, 113 skipped, 44 subtests**;
+frontend production build and **168/168** tests pass. Its C++ tree, Scenario
+runtime, backend/app and OpenAPI are identical to our checked candidate. The
+participant-3 bootstrap sequence fix is retained separately; no production API
+or contract collision is found. Every original CI job and named step remains;
+the original bootstrap workflow is byte-identical. The two peers add their own
+DB-docs/manual-bootstrap workflows without overwriting routing verification.
+
+The final four-item README W15 №2 matrix was reread against the actual diff.
+All local Markdown links (53), YAML and three committed LF raw JSON hashes are
+verified. Measured code is `e33e5cd`; `f72b287` publishes only raw/docs evidence.
+Subsequent report-only commits do not change measured native/input identities.
+
+Peer reviews: [#58 approval](https://github.com/GOGSIM/freight-disruption-radar/pull/58#pullrequestreview-5949106715),
+[#59 P1](https://github.com/GOGSIM/freight-disruption-radar/pull/59#pullrequestreview-5949050739).
+Results of the exact published-head CI and downloaded browser/restore artifacts
+are recorded in the W15 PR description, linked from Issue #60. Browser/DB checks
+are accepted only after that actual run succeeds; local doubles above are separate.
 
 ## Open shared gates
 
