@@ -16,6 +16,17 @@ jobs:
       # No production migration/index/backup service is introduced.
       - name: Start isolated routing source
         run: docker compose -p freight-w14-routing-source up --build -d db bootstrap api
+      - name: W15 fresh frontend and real browser rehearsal
+        shell: bash
+        env:
+          W15_BROWSER_MODULE: ${{ runner.temp }}/w15-browser/node_modules/playwright/index.mjs
+          W15_BROWSER_OUTPUT: ${{ runner.temp }}/w15-browser-evidence
+        run: |
+          set -euo pipefail
+          docker compose -p freight-w14-routing-source up --build -d frontend
+          npm install --prefix "$RUNNER_TEMP/w15-browser" --no-save --package-lock=false playwright@1.56.1
+          node "$RUNNER_TEMP/w15-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          node frontend/scripts/rehearse-week15-workspace.mjs
       - name: Capture ML-aware routing checkpoint and dump
         shell: bash
         run: |
@@ -60,6 +71,13 @@ jobs:
         with:
           name: week14-routing-evidence
           path: ${{ runner.temp }}/routing.json
+          if-no-files-found: ignore
+      - name: Save W15 browser rehearsal evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week15-workspace-rehearsal
+          path: ${{ runner.temp }}/w15-browser-evidence
           if-no-files-found: ignore
       - name: Show routing logs on failure
         if: failure()

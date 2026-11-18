@@ -10,18 +10,20 @@ import { segmentCollection } from "../src/features/routing/risk-segments.js";
 
 const fixture = async file => JSON.parse(await readFile(new URL(`../../contracts/examples/${file}`, import.meta.url), "utf8"));
 
-test("first page boot without URL parameters uses configured ML context and enables manual risk", async () => {
+async function bootPage() {
   const request = await fixture("route-request.json");
   const roads = await fixture("roads-preview.json"), baseline = await fixture("route-comparison.json");
   const diagnostics = await fixture("route-risk-diagnostics.json");
   const elements = new Map(), sent = [];
   function element(id = "") {
     if (!elements.has(id)) elements.set(id, {
-      value: "", checked: false, disabled: true, textContent: "", dataset: {}, children: [], handlers: {},
+      value: "", checked: false, disabled: true, textContent: "", dataset: {}, children: [], handlers: {}, attributes: {},
       options: ["dev-mini", "osm-houston-downtown", "eu-nl-de-be-2024"].map(value => ({value})),
       addEventListener(event, fn) { this.handlers[event] = fn; },
       removeEventListener() {}, replaceChildren() { this.children = []; },
       append(child) { this.children.push(child); },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      focus() { this.focused = true; },
     });
     return elements.get(id);
   }
@@ -57,7 +59,7 @@ test("first page boot without URL parameters uses configured ML context and enab
   const source = (await readFile(new URL("../src/features/scenarios/scenario-workspace-page.js", import.meta.url), "utf8"))
     .replace(/^import .*;\r?\n/gm, "")
     .replace('const maplibre = await import("./maplibre-gl.mjs");', "const maplibre = testMaplibre;")
-    .replace(/boot\(\);\s*$/, "globalThis.testBoot = boot();");
+    .replace(/boot\(\);\s*$/, "globalThis.testRender = render; globalThis.testState = () => controller.getState(); globalThis.testBoot = boot();");
   const context = vm.createContext({document, window, fetch: fetcher, URL, URLSearchParams,
     AbortController, structuredClone,
     createScenarioWorkspace: options => createScenarioWorkspace({...options, fetcher}),
@@ -68,6 +70,11 @@ test("first page boot without URL parameters uses configured ML context and enab
   });
   vm.runInContext(source, context);
   await context.testBoot;
+  return {context, element, sent, request, roads, map};
+}
+
+test("first page boot without URL parameters uses configured ML context and enables manual risk", async () => {
+  const {element, sent, request, roads, map} = await bootPage();
   const posted = sent.find(call => call.url.endsWith("/routes/compare-diagnostics"));
   assert.ok(posted, element("#workspace-status").textContent);
   assert.deepEqual(posted.body.risk_context, request.risk_context);
@@ -80,4 +87,48 @@ test("first page boot without URL parameters uses configured ML context and enab
   assert.equal(map.getSource("workspace-roads").data.features.length, roads.features.length);
   assert.ok(map.getSource("workspace-baseline").data.features.length > 0,
     "selected-source update must not prevent baseline geometry from rendering");
+});
+
+test("W15 page announces save and compute phases and keeps reset usable", async () => {
+  const {context, element} = await bootPage();
+  const state = context.testState();
+  context.testRender({...state, phase: "saving"});
+  assert.match(element("#workspace-status").textContent, /Saving an immutable scenario/i);
+  assert.equal(element("#workspace-baseline").attributes["aria-busy"], "true");
+  assert.equal(element("#workspace-apply").disabled, true);
+  assert.equal(element("#workspace-reset").disabled, false);
+  context.testRender({...state, phase: "computing"});
+  assert.match(element("#workspace-status").textContent, /Calculating baseline and scenario/i);
+  context.testRender(state);
+  assert.equal(element("#workspace-baseline").attributes["aria-busy"], "false");
+});
+
+test("W15 result formatting preserves raw metrics and distinguishes zero and unavailable", async () => {
+  const {context, element} = await bootPage();
+  const state = context.testState();
+  state.baseline.shortest.distance_m = 2500;
+  const original = structuredClone(state);
+  context.testRender(state);
+  assert.match(element("#workspace-results").children[0].children[1].textContent, /2[.,]5\s*km/);
+  assert.deepEqual(state, original, "presentation must not mutate API values");
+  state.baseline.shortest = {...state.baseline.shortest, distance_m: 0, weighted_risk: 0,
+    max_edge_risk: 0, edge_ids: [], geometry: null};
+  state.baseline.safest = {status: "unavailable", reason: "No supported model"};
+  context.testRender(state);
+  const rows = element("#workspace-results").children;
+  assert.match(rows[0].children[0].textContent, /zero route/i);
+  assert.equal(rows[0].children[1].textContent, "0 m");
+  assert.match(rows[1].children[1].textContent, /No supported model/);
+  assert.equal(rows[1].children[1].colSpan, 3);
+});
+
+test("W15 opening edits is distinct from a calculated result and unreachable retains baseline", async () => {
+  const {context, element} = await bootPage();
+  const state = context.testState();
+  state.scenario = {id: "saved", graph_version: state.roads.graph_version, network_release_id: 1};
+  context.testRender(state);
+  assert.match(element("#workspace-status").textContent, /Saved scenario edits loaded/i);
+  context.testRender({...state, unreachable: true, error: "Route is unreachable under scenario overrides"});
+  assert.match(element("#workspace-status").textContent, /Baseline remains available/i);
+  assert.ok(element("#workspace-results").children.length > 0);
 });

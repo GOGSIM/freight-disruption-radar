@@ -1,0 +1,66 @@
+# W15 — participant 2 delivery and acceptance
+
+18 November 2026, Europe/Moscow. Issue
+[#60](https://github.com/GOGSIM/freight-disruption-radar/issues/60).
+Independent branch `konash/week-15-participant-2-documentation-rehearsal` from
+main `124cc7443d22cdcff2737bf78d61e076d92f6eb7`; W14 is already merged.
+
+## Methodical assignment and scope
+
+| README W15 №2 | Delivered artifact / verification |
+|---|---|
+| C++ architecture docs | [Architecture](../routing/cpp-architecture.md), ownership/lifetimes, module/request diagrams and [build index](../../cpp-router/README.md) |
+| Algorithm explanation | [Common kernel](../routing/algorithms.md), scaled A*, target sets, effective risks, metrics/numerics, statuses and manually calculated fixture example |
+| Benchmark tables | [W15 methodology and evidence](../benchmarks/week-15-router.md), fresh optimized EU/dev-mini raw runs and independent recalculation |
+| Scenario UX polish | Explicit save/compute/open states, physical units, zero/unavailable labels, status/focus/table accessibility and scoped mobile layout |
+| Shared clean-folder DoD | Real Chromium/Compose rehearsal in existing routing CI; EU analytics bootstrap publication is a separate №3 gate |
+
+Kernel/bindings/algorithms, API/schema/contracts, DDL/migrations, model/ETL,
+Compose and lockfiles are unchanged. The Scenario controller remains the single
+state source. API values, manual zero, IDs, payloads, cancellation and source
+existence gates are preserved. Shortest diagnostics cost uses lambda zero;
+same-node geometry stays null. No production default switch or W16 freeze/tag.
+
+## Audit A before implementation
+
+Plan reread against README W15 №2 / DoD / W12 freeze and CONTRIBUTING. Full
+analysis and corrected assumptions are in
+[plan §14](week-15-participant-2-plan.md#14-повторный-анализ-перед-реализацией--18-ноября-2026).
+Main `124cc7443d22cdcff2737bf78d61e076d92f6eb7`; current peers:
+#58 `788a1ae8d4b373f94bb83d94787dc614874d7dd1`,
+#59 `49861be323e753f60d867133a4f2bfaf7e23f515`.
+Initial main↔peers and peer↔peer merge-tree checks are clean. Only main and open
+PR heads were fetched, without prune. Original user checkout and volumes remain.
+
+Peer review: #58 approved after catalog/ER/dictionary consistency and actual
+CI migrations/SQL evidence (3 DB tests). #59 has a P1: release tag/archive is
+unavailable (connected API 404), clean W15 runner rehearsal not executed.
+Its existing source/OpenAPI selection passes 6 tests, ordinary CI green; neither
+proves the new archive download/startup path. Comments are anchored to exact heads.
+
+## Local verification
+
+- Fresh GCC 16.1.0 C++20 Release/NDEBUG module on Windows x64, Python 3.12.14.
+  Actual module path is `build/week15/native/freight_router_py.cp312-win_amd64.pyd`.
+- Nonempty CTest discovery, full **61/61** including module import.
+- Full Python/API/native/ML: **400 passed, 112 skipped, 44 subtests**.
+  Skips require unavailable DB/external environment and are not counted as pass;
+  three existing Starlette deprecation warnings remain.
+- Production frontend build, typecheck and lint pass; full frontend **168/168**.
+  Three new page regressions failed before the UX change and pass afterwards.
+- Local dependencies were reused. Windows GCC needed Python import-library/DLL
+  resolution and optional strip disabled for a Unicode workspace; these are
+  local build-environment facts, not portable startup prerequisites. No MSVC claim.
+- No local Docker/PostGIS; real browser/persisted checks belong to the fresh CI
+  environment, not the Node/HTTP doubles above.
+
+Measurement commit, independently verified raw tables, final compatibility audit
+and exact-head CI/evidence are recorded below when those steps complete.
+
+## Open shared gates
+
+The peer №3 release archive/clean EU bootstrap, manual assistive-technology and
+second-person rehearsal, and real Houston held-out ML acceptance remain separate
+conditions. W15 participant-2 delivery cannot declare these completed by proxy.
+Our real routing browser rehearsal reuses README Compose and does not depend on
+the unpublished EU analytics archive. W14 restore remains an independent check.
