@@ -205,7 +205,7 @@ async function boot() {
     for (const id of ["origin", "destination", "hazard", "impact", "model", "lambda"]) {
       listen(field(id), "input", () => { clearLink(); controller.invalidateBaseline(); });
     }
-    listen(field("edge"), "change", () => selectEdge(field("edge").value));
+    listen(field("edge"), "input", () => selectEdge(field("edge").value));
     listen(field("edit"), "click", reportError(() => controller.edit(field("edge").value, field("blocked").checked, field("risk-override").value)));
     listen(field("reset"), "click", () => { clearLink(); controller.reset(); selectEdge(field("edge").value); field("edge").focus(); });
     listen(field("apply"), "click", reportError(async () => {

@@ -132,3 +132,20 @@ test("W15 opening edits is distinct from a calculated result and unreachable ret
   assert.match(element("#workspace-status").textContent, /Baseline remains available/i);
   assert.ok(element("#workspace-results").children.length > 0);
 });
+
+test("W15 typing another directed ID immediately replaces the previous edge controls", async () => {
+  const {context, element} = await bootPage();
+  const state = context.testState();
+  state.overrides = [{edge_id: "101", blocked: true, risk_override: null},
+    {edge_id: "103", blocked: false, risk_override: 0}];
+  context.testRender(state);
+  const input = element("#workspace-edge");
+  input.value = "101"; input.handlers.input?.();
+  assert.equal(element("#workspace-blocked").checked, true);
+  input.value = "107"; input.handlers.input?.();
+  assert.equal(element("#workspace-blocked").checked, false);
+  assert.equal(element("#workspace-risk-override").value, "");
+  input.value = "103"; input.handlers.input?.();
+  assert.equal(element("#workspace-blocked").checked, false);
+  assert.equal(element("#workspace-risk-override").value, "0");
+});

@@ -46,8 +46,9 @@ proves the new archive download/startup path. Comments are anchored to exact hea
 - Full Python/API/native/ML: **400 passed, 112 skipped, 44 subtests**.
   Skips require unavailable DB/external environment and are not counted as pass;
   three existing Starlette deprecation warnings remain.
-- Production frontend build, typecheck and lint pass; full frontend **168/168**.
-  Three new page regressions failed before the UX change and pass afterwards.
+- Production frontend build, typecheck and lint pass; full frontend **169/169**.
+  Three initial page regressions and the subsequent immediate-edge-selection
+  regression failed before their fixes and pass afterwards.
 - Local dependencies were reused. Windows GCC needed Python import-library/DLL
   resolution and optional strip disabled for a Unicode workspace; these are
   local build-environment facts, not portable startup prerequisites. No MSVC claim.
@@ -104,6 +105,12 @@ one manual edge to zero need not move ML safest onto that edge. The gate now
 checks its zero/effective/source in physical-shortest trace and unchanged baseline
 manual risk. This preserves the contract without prescribing an incorrect safest
 path. Failure JSON/screenshot are retained for diagnosis; native/UI runtime is unchanged.
+The following browser artifact exposed a real editor UX defect: another EdgeId
+left the old blocked/manual controls visible until blur. A pre-fix page regression
+reproduced it. Selection now synchronizes on input, before the next checkbox/edit
+action. Browser rehearsal asserts both controls and the accumulated override list
+before saving the two-exit block. This UI correction is within the planned scope;
+fresh measurements are repeated after the final runtime commit.
 
 ## Open shared gates
 

@@ -37,7 +37,13 @@ async function edit(id, blocked, risk = "") {
   await page.locator("#workspace-edge").fill(id);
   await page.locator("#workspace-blocked").setChecked(blocked);
   await page.locator("#workspace-risk-override").fill(risk);
+  assert.equal(await page.locator("#workspace-blocked").isChecked(), blocked,
+    "changing the selected edge must not leave stale edit controls");
   await page.locator("#workspace-edit").click();
+  const overrides = JSON.parse(await page.locator("#workspace-overrides").textContent());
+  const entry = overrides.find(value => value.edge_id === id);
+  assert.equal(entry?.blocked, blocked);
+  assert.equal(entry?.risk_override, blocked || risk === "" ? null : Number(risk));
 }
 async function reset() {
   await page.locator("#workspace-reset").click();
@@ -107,6 +113,7 @@ try {
   checks.push("no-exit scenario keeps baseline available");
 
   await reset();
+  await page.locator("#workspace-origin").fill("1");
   await page.locator("#workspace-destination").fill("1");
   const zero = await calculate(() => page.locator("#workspace-baseline button[type=submit]").click());
   assert.deepEqual(zero.pair.baseline.comparison.shortest.edge_ids, []);
