@@ -4,16 +4,17 @@ FastAPI generates the REST schema from its Pydantic models. The checked-in
 `contracts/openapi-v1.json` is a frozen copy; `backend/tests/test_openapi_snapshot.py`
 fails when the application and that copy differ. Local interactive documentation
 is at `http://localhost:8000/docs`, and the JSON schema is at `/openapi.json`.
-All application endpoints below use `/api/v1`.
+All application endpoints below use `/api/v1`, except the readiness endpoint
+`/health/ready`. Paths in the table are shown in full.
 
 | Task | Request | Result |
 | --- | --- | --- |
 | Check API and DB | `GET /health/ready` | `ok=true` only when required services are ready. |
-| Read EU releases | `GET /international` | Real GISCO/Eurostat/GDACS snapshot, release IDs, tonne totals and map layers. |
-| Predict dev-mini edge risk | `POST /risk/predict` | Calibrated or baseline model edge probabilities and model identity, depending on the approved artifact. |
-| Compare routes | `POST /routes/compare` | Shortest and, when a supported risk context is supplied, safest route. |
-| Create a local scenario | `POST /scenarios/resolve-edges`, then `POST /scenarios` | Snapshot-bound immutable scenario; write access is enabled only in local development Compose. |
-| Reopen a result | `GET /scenarios/{id}/results/{result_id}` | Persisted route and associated result identity. |
+| Read EU releases | `GET /api/v1/international` | Real GISCO/Eurostat/GDACS snapshot, release IDs, tonne totals and map layers. |
+| Predict dev-mini edge risk | `POST /api/v1/risk/predict` | Calibrated or baseline model edge probabilities and model identity, depending on the approved artifact. |
+| Compare routes | `POST /api/v1/routes/compare` | Shortest and, when a supported risk context is supplied, safest route. |
+| Create a local scenario | `POST /api/v1/scenarios/resolve-edges`, then `POST /api/v1/scenarios` | Snapshot-bound immutable scenario; write access is enabled only in local development Compose. |
+| Reopen a result | `GET /api/v1/scenarios/{id}/results/{result_id}` | Persisted route and associated result identity. |
 
 Example dev-mini risk-aware route:
 
