@@ -89,7 +89,8 @@ Missing data must remain explicit, not be filled with dev-mini observations.
 
 ## Automated clean-runner browser evidence
 
-The existing `week14-routing` workflow now also builds the frontend from its
+The existing `week14-routing` workflow runs on pinned Ubuntu 24.04 (supported
+by Playwright 1.56.1) and also builds the frontend from its
 fresh checkout and runs
 [rehearse-week15-workspace.mjs](../../frontend/scripts/rehearse-week15-workspace.mjs)
 in Chromium against the real Compose API/PostGIS/native module. No route

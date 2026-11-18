@@ -95,6 +95,11 @@ Results of the exact published-head CI and downloaded browser/restore artifacts
 are recorded in the W15 PR description, linked from Issue #60. Browser/DB checks
 are accepted only after that actual run succeeds; local doubles above are separate.
 
+The first published CI attempt exposed an environment issue: `ubuntu-latest`
+resolved to Ubuntu 26.04, unsupported by pinned Playwright 1.56.1. The routing
+job is pinned to supported Ubuntu 24.04; no check is disabled. This CI-only
+correction does not change the measured native source/binary, driver or inputs.
+
 ## Open shared gates
 
 The peer №3 release archive/clean EU bootstrap, manual assistive-technology and
