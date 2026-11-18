@@ -13,7 +13,7 @@ const browser = await chromium.launch({headless: true, args: ["--use-gl=angle", 
 const page = await browser.newPage({viewport: {width: 1280, height: 900}});
 page.setDefaultTimeout(60_000);
 const errors = [], checks = [];
-let scenarioWrites = 0;
+let scenarioWrites = 0, lastPair = null;
 page.on("pageerror", error => errors.push(error.message));
 page.on("request", request => {
   if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/scenarios") scenarioWrites++;
@@ -28,6 +28,7 @@ async function calculate(action) {
   const response = await waiting;
   assert.equal(response.status(), 200, await response.text());
   const pair = await response.json();
+  lastPair = pair;
   await settled();
   assert.equal(pair.context.data_pack, "dev-mini");
   return {pair, resultId: response.headers()["x-scenario-result-id"]};
@@ -60,6 +61,7 @@ try {
   const blocked = await calculate(() => page.locator("#workspace-apply").click());
   assert.equal(scenarioWrites, 1);
   assert.ok(blocked.resultId);
+  assert.match(await page.locator("#workspace-result-id").textContent(), new RegExp(blocked.resultId));
   assert.ok(!blocked.pair.scenario.comparison.shortest.edge_ids.includes("103"));
   const scenarioId = blocked.pair.context.scenario_id;
   const stored = await (await page.request.get(`${api}/scenarios/${scenarioId}/results/${blocked.resultId}`)).json();
@@ -78,16 +80,21 @@ try {
   assert.equal(reloaded.status(), 200);
   await settled();
   assert.equal(scenarioWrites, 1, "reopen must reuse the scenario, not create another copy");
+  assert.ok(reloaded.headers()["x-scenario-result-id"]);
   assert.notEqual(reloaded.headers()["x-scenario-result-id"], blocked.resultId);
   checks.push("Workspace URL reopens edits and calculates a fresh result");
 
   await reset();
   await edit("103", false, "0");
   const manual = await calculate(() => page.locator("#workspace-apply").click());
-  const segment = manual.pair.scenario.segments.safest.find(s => s.edge_id === "103");
+  // A manual zero on one edge need not change the safest path: the other edges
+  // still carry model risk. Physical shortest always includes this soft edit.
+  const segment = manual.pair.scenario.segments.shortest.find(s => s.edge_id === "103");
   assert.ok(segment);
   assert.equal(segment.manual_risk, 0);
   assert.equal(segment.effective_risk, 0);
+  assert.equal(segment.source, "scenario");
+  assert.equal(manual.pair.baseline.segments.shortest.find(s => s.edge_id === "103").manual_risk, null);
   checks.push("manual zero survives UI, HTTP and native trace");
 
   await reset();
@@ -118,6 +125,10 @@ try {
     checks, widths: [320, 768, 1280], scenarioWrites, scenarioId, savedResultId: blocked.resultId,
     batch: initial.pair.context.batch_fingerprint, graph: initial.pair.context.graph_version}, null, 2) + "\n");
   console.log(`W15 real browser rehearsal: ${checks.length} checks, three viewport widths; ${output}`);
+} catch (error) {
+  await writeFile(resolve(output, "failure.json"), JSON.stringify({error: error.stack, checks, lastPair}, null, 2));
+  await page.screenshot({path: resolve(output, "failure.png"), fullPage: true}).catch(() => {});
+  throw error;
 } finally {
   await browser.close();
 }

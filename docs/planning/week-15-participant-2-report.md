@@ -99,6 +99,11 @@ The first published CI attempt exposed an environment issue: `ubuntu-latest`
 resolved to Ubuntu 26.04, unsupported by pinned Playwright 1.56.1. The routing
 job is pinned to supported Ubuntu 24.04; no check is disabled. This CI-only
 correction does not change the measured native source/binary, driver or inputs.
+The next real-browser attempt rejected an over-specific test expectation: setting
+one manual edge to zero need not move ML safest onto that edge. The gate now
+checks its zero/effective/source in physical-shortest trace and unchanged baseline
+manual risk. This preserves the contract without prescribing an incorrect safest
+path. Failure JSON/screenshot are retained for diagnosis; native/UI runtime is unchanged.
 
 ## Open shared gates
 
