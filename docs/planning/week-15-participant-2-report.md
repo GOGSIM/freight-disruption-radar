@@ -57,7 +57,8 @@ proves the new archive download/startup path. Comments are anchored to exact hea
 
 ## Fresh measurements
 
-Clean measured code `e33e5cd16b1683b93df7d89ecbcbaffe0224ed20`. Fresh optimized
+Final clean measured code `6bc92389569772519a19b40ed33ec6f14143ff40`, after
+the immediate-edge-selection UX fix. Fresh optimized
 native module and the full pinned EU v2 release, 148,844 states / 162,787 transitions.
 Two launch orders, 30 samples after three warmups; separate dev-mini control.
 All **900 timed calls** passed legality/physical-optimum/risk checks outside timing.
@@ -66,11 +67,11 @@ binary/driver/input identities. Raw JSON is published with LF, with hashes of
 those published bytes in the [tables](../benchmarks/week-15-router.md).
 
 A*/Dijkstra median ratio for the six EU directions across both orders is
-0.166–0.803. This does not change the service default or establish an SLA.
+0.171–0.796. This does not change the service default or establish an SLA.
 Whole-worker peaks around 790 MiB include Python snapshot/audit/native graph;
 no adjacency/A* memory improvement is claimed. Original W13 evidence is retained.
 
-## Audit B after implementation, before publication
+## Audit B before first publication (historical candidate)
 
 Main and both open heads were fetched again; unchanged from audit A. Candidate
 `f72b28781f6a8b3de91d518a0b4968ae48a018ea` merges cleanly with each of main,
@@ -85,7 +86,7 @@ or contract collision is found. Every original CI job and named step remains;
 the original bootstrap workflow is byte-identical. The two peers add their own
 DB-docs/manual-bootstrap workflows without overwriting routing verification.
 
-The final four-item README W15 №2 matrix was reread against the actual diff.
+The four-item README W15 №2 matrix was reread against that candidate's diff.
 All local Markdown links (53), YAML and three committed LF raw JSON hashes are
 verified. Measured code is `e33e5cd`; `f72b287` publishes only raw/docs evidence.
 Subsequent report-only commits do not change measured native/input identities.
@@ -111,6 +112,17 @@ reproduced it. Selection now synchronizes on input, before the next checkbox/edi
 action. Browser rehearsal asserts both controls and the accumulated override list
 before saving the two-exit block. This UI correction is within the planned scope;
 fresh measurements are repeated after the final runtime commit.
+
+## Final runtime audit after browser findings
+
+Final runtime/measured candidate `6bc92389569772519a19b40ed33ec6f14143ff40`.
+Main and #58/#59 identities above are unchanged; all pairwise merges remain clean.
+New sequential combined tree `598472087028110d849a3e73bbfaeb328563f580` retains
+all original CI steps and passes frontend **169/169**. Python/ML/ETL/native code
+is unchanged since the combined 405-test run; the exact published-head CI repeats
+its own gates. All 900 performance calls were rerun after the UI fix and the
+raw-backed tables independently recalculated on this final clean candidate.
+Final report/raw publication commits do not change runtime, driver or inputs.
 
 ## Open shared gates
 
