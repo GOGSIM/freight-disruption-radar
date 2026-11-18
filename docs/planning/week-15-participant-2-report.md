@@ -54,8 +54,23 @@ proves the new archive download/startup path. Comments are anchored to exact hea
 - No local Docker/PostGIS; real browser/persisted checks belong to the fresh CI
   environment, not the Node/HTTP doubles above.
 
-Measurement commit, independently verified raw tables, final compatibility audit
-and exact-head CI/evidence are recorded below when those steps complete.
+## Fresh measurements
+
+Clean measured code `e33e5cd16b1683b93df7d89ecbcbaffe0224ed20`. Fresh optimized
+native module and the full pinned EU v2 release, 148,844 states / 162,787 transitions.
+Two launch orders, 30 samples after three warmups; separate dev-mini control.
+All **900 timed calls** passed legality/physical-optimum/risk checks outside timing.
+Independent recalculation verified every median/nearest-rank P95 and commit,
+binary/driver/input identities. Raw JSON is published with LF, with hashes of
+those published bytes in the [tables](../benchmarks/week-15-router.md).
+
+A*/Dijkstra median ratio for the six EU directions across both orders is
+0.166–0.803. This does not change the service default or establish an SLA.
+Whole-worker peaks around 790 MiB include Python snapshot/audit/native graph;
+no adjacency/A* memory improvement is claimed. Original W13 evidence is retained.
+
+Final compatibility audit and exact-head CI/evidence are recorded below after
+publication and the actual clean-runner browser/DB checks.
 
 ## Open shared gates
 
