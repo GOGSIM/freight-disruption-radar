@@ -92,6 +92,13 @@ for (const mode of ["preview", "api", "eu"]) test(`map entrypoint preserves over
   await new Promise(setImmediate);
   assert.equal(elements["map-status"].dataset.state, "ready");
   if (mode === "eu") {
+    elements["map-pick-origin"].handlers.click();
+    map.handlers.click({lngLat: {lat: 51.945, lng: 4.45}});
+    assert.equal(elements["map-origin"].value, "51.945000, 4.450000");
+    elements["map-pick-destination"].handlers.click();
+    map.handlers.click({lngLat: {lat: 50.12, lng: 8.6}});
+    assert.equal(elements["map-destination"].value, "50.120000, 8.600000");
+    assert.match(elements["map-pick-status"].textContent, /Build the shortest route/);
     assert.equal(map.sources.hazards.data.features.length, 0);
     assert.equal(map.sources.freight.data.features.length, 0);
     assert.equal(elements["hazards-toggle"].disabled, true);

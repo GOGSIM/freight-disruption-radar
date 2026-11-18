@@ -50,8 +50,16 @@ try {
     if (pageDisposed) return;
     installHazardLayers(map);
     installLayers(map);
-    let hazards, controller, disposed = false;
+    let hazards, controller, disposed = false, pickSide = null;
     const empty = () => ({type: "FeatureCollection", features: []});
+    function choosePoint(side) {
+      pickSide = pickSide === side ? null : side;
+      for (const name of ["origin", "destination"]) {
+        document.querySelector(`#map-pick-${name}`).setAttribute("aria-pressed", String(pickSide === name));
+      }
+      document.querySelector("#map-pick-status").textContent = pickSide
+        ? `Click the map to set ${pickSide}.` : "Enter coordinates or pick each point on the map.";
+    }
     function configure(next) {
       controller?.dispose(); hazards?.dispose();
       for (const name of ["hazards", "freight"]) map.getSource(name)?.setData(empty());
@@ -92,7 +100,17 @@ try {
     });
     document.querySelector("#hazard-select").addEventListener("change", (event) => hazards.select(event.target.value));
     document.querySelector("#hazard-detail-retry").addEventListener("click", () => hazards.select(document.querySelector("#hazard-select").value));
+    for (const side of ["origin", "destination"]) {
+      document.querySelector(`#map-pick-${side}`).addEventListener("click", () => choosePoint(side));
+    }
     map.on("click", (event) => {
+      if (pickSide) {
+        const side = pickSide;
+        document.querySelector(`#map-${side}`).value = `${event.lngLat.lat.toFixed(6)}, ${event.lngLat.lng.toFixed(6)}`;
+        choosePoint(side);
+        document.querySelector("#map-pick-status").textContent = `${side} selected. Build the shortest route to apply both points.`;
+        return;
+      }
       const feature = map.queryRenderedFeatures(event.point, { layers: hazardLayers })[0];
       if (feature) hazards.select(feature.properties.id);
     });
@@ -113,6 +131,16 @@ try {
     function fill(request) {
       document.querySelector("#map-origin").value = endpointInput(request, "origin");
       document.querySelector("#map-destination").value = endpointInput(request, "destination");
+    }
+    function remember(request, includeEndpoints) {
+      if (config.mode !== "api" || !window.history?.replaceState) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set("data_pack", request.data_pack);
+      for (const side of ["origin", "destination"]) {
+        if (includeEndpoints) url.searchParams.set(side, endpointInput(request, side));
+        else url.searchParams.delete(side);
+      }
+      window.history.replaceState(null, "", url.href);
     }
     async function loadCatalog() {
       if (config.mode !== "api") return;
@@ -135,10 +163,16 @@ try {
         packSelect.value = config.request.data_pack;
         fill(config.request);
         packSelect.disabled = false;
-        const requested = new URLSearchParams(location.search).get("data_pack");
+        const query = new URLSearchParams(location.search);
+        const requested = query.get("data_pack");
         if (requested && packs.some(p => p.id === requested && p.status === "ready" && p.graph_version)) {
           packSelect.value = requested;
-          choosePack();
+          const origin = query.get("origin"), destination = query.get("destination");
+          if (origin !== null && destination !== null) {
+            const request = requestForInputs(requested, origin, destination);
+            fill(request);
+            configure(configForRequest(config, request));
+          } else choosePack();
         }
       } catch (error) {
         if (!disposed) document.querySelector("#map-route-note").textContent = error.message;
@@ -157,7 +191,10 @@ try {
         fill({}); report({state: "empty", message: error.message});
       }
     }
-    packSelect.addEventListener("change", choosePack);
+    packSelect.addEventListener("change", () => {
+      choosePack();
+      if (controller) remember({data_pack: packSelect.value}, false);
+    });
     document.querySelector("#map-route-form").addEventListener("submit", event => {
       event.preventDefault();
       try {
@@ -165,6 +202,7 @@ try {
           document.querySelector("#map-origin").value,
           document.querySelector("#map-destination").value);
         configure(configForRequest(config, request));
+        remember(request, true);
       } catch (error) {
         controller?.dispose(); controller = null;
         map.getSource("route").setData(empty());
