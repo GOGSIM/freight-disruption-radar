@@ -142,6 +142,29 @@ try {
       }
       window.history.replaceState(null, "", url.href);
     }
+    function clearSelection(error) {
+      controller?.dispose(); hazards?.dispose();
+      controller = null;
+      pickSide = null;
+      for (const side of ["origin", "destination"]) {
+        document.querySelector(`#map-pick-${side}`).setAttribute("aria-pressed", "false");
+      }
+      for (const name of ["roads", "route", "hazards", "freight"]) {
+        map.getSource(name)?.setData(empty());
+      }
+      for (const id of ["hazards-toggle", "freight-toggle", "hazard-select", "hazard-detail-retry"]) {
+        document.querySelector(`#${id}`).disabled = true;
+      }
+      document.querySelector("#hazard-select").replaceChildren();
+      document.querySelector("#hazard-detail").textContent = "Hazards unavailable until the route is valid.";
+      document.querySelector("#hazard-status").textContent = "Hazards unavailable until the route is valid.";
+      document.querySelector("#freight-status").textContent = "Freight overlay unavailable until the route is valid.";
+      document.querySelector("#data-mode").textContent = `API · ${packSelect.value}`;
+      document.querySelector("#route-hazard-id").textContent = "Unavailable";
+      document.querySelector("#route-impact-version").textContent = "Unavailable";
+      document.querySelector("#map-route-note").textContent = "Correct the endpoints and build the route again.";
+      report({state: "error", message: error.message});
+    }
     async function loadCatalog() {
       if (config.mode !== "api") return;
       try {
@@ -168,10 +191,17 @@ try {
         if (requested && packs.some(p => p.id === requested && p.status === "ready" && p.graph_version)) {
           packSelect.value = requested;
           const origin = query.get("origin"), destination = query.get("destination");
-          if (origin !== null && destination !== null) {
-            const request = requestForInputs(requested, origin, destination);
-            fill(request);
-            configure(configForRequest(config, request));
+          if (origin !== null || destination !== null) {
+            document.querySelector("#map-origin").value = origin ?? "";
+            document.querySelector("#map-destination").value = destination ?? "";
+            try {
+              if (origin === null || destination === null) {
+                throw new Error("Enter both origin and destination.");
+              }
+              const request = requestForInputs(requested, origin, destination);
+              fill(request);
+              configure(configForRequest(config, request));
+            } catch (error) { clearSelection(error); }
           } else choosePack();
         }
       } catch (error) {
@@ -185,10 +215,8 @@ try {
         fill(request);
         configure(configForRequest(config, request));
       } catch (error) {
-        controller?.dispose(); hazards.dispose();
-        controller = null;
-        for (const name of ["roads", "route", "hazards", "freight"]) map.getSource(name)?.setData(empty());
-        fill({}); report({state: "empty", message: error.message});
+        fill({});
+        clearSelection(error);
       }
     }
     packSelect.addEventListener("change", () => {
