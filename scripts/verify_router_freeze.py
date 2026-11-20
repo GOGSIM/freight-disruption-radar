@@ -84,6 +84,8 @@ def paths(root: Path) -> list[str]:
 
 
 def entries(root: Path) -> dict:
+    if git(root, "diff", "--cached", "--name-only", "HEAD", "--", *SCOPES):
+        raise ValueError("staged changes in frozen scope; commit reviewed runtime before capture")
     result = {}
     for name in paths(root):
         path = root / name

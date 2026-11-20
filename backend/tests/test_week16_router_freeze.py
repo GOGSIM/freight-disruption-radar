@@ -32,6 +32,19 @@ def test_canonical_git_content_and_pending_integrations(candidate):
         freeze.verify(root, snapshot, require_integrated=True)
 
 
+def test_staged_change_hidden_by_restored_working_file_is_rejected(candidate):
+    root, snapshot = candidate
+    source = root / "core/router.cpp"
+    original = source.read_bytes()
+    source.write_bytes(b"const int router_version = 2;\n")
+    freeze.git(root, "add", "core/router.cpp")
+    source.write_bytes(original)
+    with pytest.raises(ValueError, match="staged"):
+        freeze.verify(root, snapshot)
+    with pytest.raises(ValueError, match="staged"):
+        freeze.capture(root, "a" * 40, [])
+
+
 @pytest.mark.parametrize("change", ["modify", "add", "delete", "staged-delete"])
 def test_frozen_drift_cannot_pass_or_be_recaptured(candidate, change):
     root, snapshot = candidate

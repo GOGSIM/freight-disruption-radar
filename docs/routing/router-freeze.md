@@ -46,7 +46,8 @@ python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json
 ```
 
 The check is read-only and catches changed, added or missing scoped files,
-including staged removals. It runs in the existing repository-sanity job. The
+including staged changes hidden by a restored working file and staged removals.
+It runs in the existing repository-sanity job. The
 following stricter integration condition intentionally fails while W15 is pending:
 
 ```sh
