@@ -7,7 +7,8 @@ is `SCOPES` in [the read-only checker](../../scripts/verify_router_freeze.py).
 Git canonical bytes make LF/CRLF checkouts comparable; this is not a binary hash.
 
 **Status: component candidate.** W15 [#59](https://github.com/GOGSIM/freight-disruption-radar/pull/59)
-and [#61](https://github.com/GOGSIM/freight-disruption-radar/pull/61) are still pending.
+is integrated in main `3719ae76f0c25089a953f6b848839e10fe28d495`.
+[#61](https://github.com/GOGSIM/freight-disruption-radar/pull/61) remains pending.
 Integrity success does not approve a release, UI integration, scientific model,
 backup or tag. The [report](../planning/week-16-participant-2-report.md) records
 the exact audited heads and evidence; update the inventory only after review.
@@ -32,8 +33,8 @@ new [benchmark](../benchmarks/week-16-router.md). The inventory also covers buil
 configuration, contracts/OpenAPI, routing controllers, adapter/loader, driver,
 lockfiles and existing API image/Compose inputs. No schema or contract is changed.
 
-Presentation files changed in W15 (map page/point picking and documentation) are
-integration dependencies, not copied into W16. Workflow files and evidence docs
+The W15 map/point-picking changes are now inherited from accepted main; remaining
+Scenario presentation changes are an integration dependency in #61. Workflow files and evidence docs
 are reviewed separately; the inventory cannot hash itself. Existing W14 oracle
 and new W16 consumer scripts are included so a changed check cannot silently pass.
 

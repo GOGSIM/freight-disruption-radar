@@ -2,9 +2,10 @@
 
 Use the real API/native/PostGIS stack from [README](../../README.md#быстрый-запуск).
 Preview fixtures demonstrate layout only. W15 Scenario UX/browser acceptance
-depends on [#61](https://github.com/GOGSIM/freight-disruption-radar/pull/61); the
-real-source clean bootstrap depends on [#59](https://github.com/GOGSIM/freight-disruption-radar/pull/59).
-Both must be integrated and reviewed before the final joint rehearsal/sign-off.
+depends on [#61](https://github.com/GOGSIM/freight-disruption-radar/pull/61).
+The real-source clean bootstrap from [#59](https://github.com/GOGSIM/freight-disruption-radar/pull/59)
+is integrated in main `3719ae7`. Accept #61 and complete the joint rehearsal/reviews
+before final routing sign-off.
 
 ## Live sequence
 

@@ -1,5 +1,5 @@
 {
-  "accepted_main": "a903d20d7c25d34fb6e56ebe5cc21d30d94706ee",
+  "accepted_main": "3719ae76f0c25089a953f6b848839e10fe28d495",
   "component_sha256": "25db4b2d55602fc4763187c82cfa973a6cf4906f9b4fa19e6f0b35aebd207ff7",
   "files": {
     ".gitattributes": {
@@ -436,11 +436,7 @@
   "format": "router-component-freeze-v1",
   "pending_integrations": [
     {
-      "head_sha": "ebe45248244d8e2e6e62926330c27721b390127d",
-      "pr": 59
-    },
-    {
-      "head_sha": "afb17860e099cb24159608347fc55a3a3dc5bae9",
+      "head_sha": "8360f06cc5a590129ab0d7365271aee21891ce83",
       "pr": 61
     }
   ],
@@ -500,7 +496,7 @@
     "Dockerfile.api",
     "compose.yml"
   ],
-  "source_commit": "2d8d6d645e7e6c5f6fa4789ad89519d303e5d6fc",
-  "source_tree": "8729e95c987f3497dc9d7f38d15403f3d7a876ab",
+  "source_commit": "8ab14d5a57d592562c4c67b11c521dc680beac35",
+  "source_tree": "f66028890074cf5611b736423ce83140e88b6042",
   "status": "component-candidate"
 }

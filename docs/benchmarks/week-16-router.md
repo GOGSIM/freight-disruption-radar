@@ -84,18 +84,28 @@ The original W10 restriction audit is not rerun inside each timed search.
 
 ## Reproduce
 
-Use the README development prerequisites and the same interpreter/dependencies
-as pybind. Configure a new native build with `CMAKE_BUILD_TYPE=Release`,
-`BUILD_TESTING=ON`, `FREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON`, the installed Python
-executable and `pybind11_DIR`. Build and run unfiltered `ctest --output-on-failure`;
-choose the actual native module directory (multi-config generators use Release).
-Then, from the repository root:
+Use the README development prerequisites (uv, CMake, Ninja and a working C++20
+compiler environment). From the repository root, explicitly build into the same
+directory supplied to the import check and every benchmark worker:
 
-```text
-python -m scripts.materialize_eu_graph --output build/week16/eu-full
-python -m scripts.benchmark_router --native-dir build/week16/native --manifest build/week16/eu-full/manifest.yaml --cases data/packs/eu-nl-de-be-2024/routing/control-routes.json --iterations 30 --warmup 3 --order dijkstra-first --output build/week16/eu-dijkstra-first.json
-python -m scripts.benchmark_router --native-dir build/week16/native --manifest build/week16/eu-full/manifest.yaml --cases data/packs/eu-nl-de-be-2024/routing/control-routes.json --iterations 30 --warmup 3 --order astar-first --output build/week16/eu-astar-first.json
-python -m scripts.benchmark_router --native-dir build/week16/native --manifest data/sample/dev-mini/manifest.yaml --cases docs/benchmarks/cases/dev-mini.json --iterations 30 --warmup 3 --order dijkstra-first --output build/week16/dev-mini.json
+```sh
+set -eu
+uv sync --all-extras
+cmake -S cpp-router -B build/week16/native -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+  -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=ON \
+  -DPython3_EXECUTABLE="$(uv run python -c 'import sys; print(sys.executable)')" \
+  -Dpybind11_DIR="$(uv run python -m pybind11 --cmakedir)"
+cmake --build build/week16/native --config Release --parallel
+ctest --test-dir build/week16/native -C Release --output-on-failure
+router_native_dir="$PWD/build/week16/native"
+# If using a multi-config generator, select build/week16/native/Release instead.
+export PYTHONPATH="$router_native_dir"
+uv run python -c 'import freight_router_py as native; print(native.__file__); print(native.build_metadata)'
+uv run python -m scripts.materialize_eu_graph --output build/week16/eu-full
+uv run python -m scripts.benchmark_router --native-dir "$router_native_dir" --manifest build/week16/eu-full/manifest.yaml --cases data/packs/eu-nl-de-be-2024/routing/control-routes.json --iterations 30 --warmup 3 --order dijkstra-first --output build/week16/eu-dijkstra-first.json
+uv run python -m scripts.benchmark_router --native-dir "$router_native_dir" --manifest build/week16/eu-full/manifest.yaml --cases data/packs/eu-nl-de-be-2024/routing/control-routes.json --iterations 30 --warmup 3 --order astar-first --output build/week16/eu-astar-first.json
+uv run python -m scripts.benchmark_router --native-dir "$router_native_dir" --manifest data/sample/dev-mini/manifest.yaml --cases docs/benchmarks/cases/dev-mini.json --iterations 30 --warmup 3 --order dijkstra-first --output build/week16/dev-mini.json
 ```
 
 Use a clean code commit, no concurrent local tests/build/training, and stop on

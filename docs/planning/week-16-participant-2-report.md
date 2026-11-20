@@ -7,7 +7,7 @@ Source requirements: [README W16](../../README.md), participant 2 and Final DoD;
 
 | Participant 2 requirement | Deliverable / acceptance |
 |---|---|
-| Router freeze | [Inventory and policy](../routing/router-freeze.md), read-only integrity check and drift regressions. Component candidate; W15 #59/#61 integration/review remains pending. |
+| Router freeze | [Inventory and policy](../routing/router-freeze.md), read-only integrity check and drift regressions. Component candidate; #59 is in main, W15 #61 integration/review remains pending. |
 | Final benchmark | [Fresh W16 raw-backed report](../benchmarks/week-16-router.md); clean measured commit `adbb5d2`, full EU + dev-mini, 30/3, both EU orders. All 900 timed calls passed; independent medians/P95/ratios/hash/memory recalc completed. |
 | Shortest/safe/scenario demonstration | [Protocol](../routing/release-rehearsal.md); additive real API/native/DB rehearsal after original W14 restore, six pairs/full CSV oracle/frontend consumer and seven packaged road controls. Native REST road protocol passes locally; real PostGIS evidence is an exact-head CI gate. |
 
@@ -26,13 +26,13 @@ rehearsal write ordering, separate artifacts and portable canonical-byte hashes.
 | Shared condition | №2 contribution and remaining acceptance |
 |---|---|
 | v1.0.0-rc1 / v1.0.0 | Exact routing identity and evidence supplied; participant 3 creates tag after accepted joint candidate and required reviews. No tag here. |
-| Clean Docker startup | New CI checkout/image/API/DB proof; №3 real-source clean bootstrap #59 stays a separate dependency. No local Docker claim. |
+| Clean Docker startup | New CI checkout/image/API/DB proof; №3 real-source bootstrap #59 is integrated in main and retains its separate clean/repeat CI gate. No local Docker claim. |
 | Green CI | All existing jobs/steps preserved. Exact-head runs/artifact links are recorded in the W16 PR linked to Issue #62 after execution; this pre-publication report does not claim DB skips as passes. |
 | Demo snapshot | Pinned dev-mini/Houston/full EU inputs; model/native/batch/request identities in runtime artifact. Scientific real-ML scope remains separate. |
 | Backup | Existing dump/empty-template0 restore verifies original four immutable pairs before W16 writes. DB freeze/backup ownership №1/№3. |
 | Full rehearsal | Automatic routing/Scenario proof and live script; W15 UI integration, joint second-person and assistive-technology acceptance remain pending. |
 
-## Audit B — finished candidate
+## Audit B — initial finished candidate, before #59 integration
 
 Repeated 20 November 2026 after implementation and final measurements. Main and
 the only open PRs #59/#61 were freshly fetched again (no closed refs/prune):
@@ -59,7 +59,7 @@ their final merge trees are checked again before pushing.
 | Candidate inventory | 86 canonical files; identical fingerprint in W16 and joint tree; strict pending-integration condition intentionally rejects the candidate |
 | Final benchmark | New 900 calls; all raw hashes/native/inputs/build/clean revision and independent median/nearest-rank P95/expanded ratios/memory arithmetic verified |
 
-Component source `2d8d6d645e7e6c5f6fa4789ad89519d303e5d6fc`, source tree
+Measurement component source `2d8d6d645e7e6c5f6fa4789ad89519d303e5d6fc`, source tree
 `8729e95c987f3497dc9d7f38d15403f3d7a876ab`; clean measured code
 `adbb5d2057f2d7811426a096c06395d3d9dc7215` includes the reviewed inventory.
 Component SHA-256 `25db4b2d55602fc4763187c82cfa973a6cf4906f9b4fa19e6f0b35aebd207ff7`.
@@ -70,8 +70,34 @@ second-person acceptance is claimed.
 
 Both methodical audits cover all three participant-2 items and all six shared
 Final DoD rows above. Component work is reviewable; final router/release sign-off
-still requires accepted W15 #59/#61 integration, exact-head green CI and joint
+still requires accepted W15 #61 integration, exact-head green CI and joint
 rehearsal/reviews. Participant 3 owns tag/startup/Backend-ML freeze, participant 1
 owns DB freeze. No tag, main merge, schema/model change or user-volume deletion
 was performed. The W16 PR records the final published SHA and fresh CI artifacts;
 a new CI checkout merge SHA is kept distinct from source/measured commit IDs.
+
+## Integration update — 20 November 2026, after #59 merge
+
+Accepted main `3719ae76f0c25089a953f6b848839e10fe28d495` is merged into both
+participant-2 branches. #59 is closed/merged and is removed from active pending
+integrations; only the current head of #61 remains in the refreshed inventory.
+Closed PR refs were not fetched. Historical audit A/B identities above describe
+the original measurements and are not rewritten as new performance evidence.
+
+GOGSIM's #61 reproduction comment is fixed there: the linked Ninja build uses
+`build/router`, shared by `PYTHONPATH` and every `--native-dir`; multi-config
+Release is explicit. W16 now also provides its configure/build/CTest/import
+sequence for `build/week16/native`, followed by one shared native-directory
+variable for all three commands. A fresh local build in `build/router` passed
+61 CTest cases. All three documented benchmark commands for each week passed
+short runs (2 samples / 1 warmup, both workers, full EU counts and dev-mini);
+these 120 timed calls are smoke evidence only. uv is unavailable locally, so
+validation uses the managed Python with the existing dependency
+environment and explicit Windows compiler settings, not a clean uv-install claim.
+
+No router/input/benchmark-driver byte changed: the component fingerprint remains
+`25db4b2d55602fc4763187c82cfa973a6cf4906f9b4fa19e6f0b35aebd207ff7`.
+The original W15/W16 raw JSON and measured revisions stay unchanged. Current
+inventory source/main/pending identities are in `router-freeze.json`; new
+published-head CI/artifact evidence and final compatibility trees are recorded
+in [PR #63](https://github.com/GOGSIM/freight-disruption-radar/pull/63).
