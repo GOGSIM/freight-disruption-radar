@@ -39,6 +39,12 @@ def seed_synthetic_freight(
             do update set spatial_scope=excluded.spatial_scope returning id
         """, (source_id, release_key, temporal_scope))
         release_id = cursor.fetchone()[0]
+        cursor.execute("""
+            select setval(
+                pg_get_serial_sequence('meta.dataset_releases', 'id'),
+                (select max(id) from meta.dataset_releases)
+            )
+        """)
         legacy_release = None
         if release_key == "dev-mini-freight-v2":
             cursor.execute("""

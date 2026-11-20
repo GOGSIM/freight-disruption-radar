@@ -1,0 +1,8 @@
+{
+  "name": "w15-eu-sources-v1",
+  "url": "https://github.com/GOGSIM/freight-disruption-radar/releases/download/w15-demo-snapshot-v1/w15-eu-sources.zip",
+  "release_api_url": "https://api.github.com/repos/GOGSIM/freight-disruption-radar/releases/tags/w15-demo-snapshot-v1",
+  "asset_name": "w15-eu-sources.zip",
+  "file_size": 2051487,
+  "sha256": "6b8da34385e84571c8edf83710b407e918ec47b6629cd2795cf6dffcf713a9b4"
+}

@@ -20,6 +20,8 @@
     #map-route-form { display: grid; gap: 8px; }
     #map-route-form label { display: block; margin: 4px 0 0; }
     #map-route-form input { width: 100%; min-width: 0; height: 40px; padding: 8px; background: #224656; color: white; border: 1px solid #477486; border-radius: 6px; font: 14px ui-monospace, monospace; }
+    #map-route-form .pick-point { margin-top: 0; padding: 7px; font-size: 14px; }
+    #map-route-form .pick-point[aria-pressed="true"] { border-color: #53e1b9; background: #256f61; }
     .swatch { display: inline-block; width: 25px; border-top: 3px solid #7896ac; }
     .shortest-route { border-color: #53e1b9; border-top-width: 5px; }
     .safest-route { border-color: #f4b860; border-top-width: 4px; border-top-style: dashed; }
@@ -57,11 +59,14 @@
         <select id="map-pack" disabled></select>
         <label for="map-origin">Origin: node ID or lat, lon</label>
         <input id="map-origin" type="text" inputmode="text" aria-describedby="endpoint-help" placeholder="Node ID or 29.76, -95.37" disabled>
+        <button id="map-pick-origin" class="pick-point" type="button" aria-pressed="false" disabled>Pick origin on map</button>
         <label for="map-destination">Destination: node ID or lat, lon</label>
         <input id="map-destination" type="text" inputmode="text" aria-describedby="endpoint-help" placeholder="Node ID or 29.77, -95.36" disabled>
+        <button id="map-pick-destination" class="pick-point" type="button" aria-pressed="false" disabled>Pick destination on map</button>
         <p id="endpoint-help" class="input-help">Use nodes from the selected graph, or latitude, longitude in decimal degrees. Changing the data pack resets the endpoints.</p>
         <button id="map-route-submit" disabled>Build shortest route</button>
       </form>
+      <p id="map-pick-status" role="status" aria-live="polite">Enter coordinates or pick each point on the map.</p>
       <p id="map-route-note">Choose endpoints for the selected graph.</p>
       <label><input id="roads-toggle" type="checkbox" checked disabled><span class="swatch"></span>Road network</label>
       <label><input id="shortest-route-toggle" type="checkbox" checked disabled><span class="swatch shortest-route"></span>Shortest route</label>
@@ -86,6 +91,6 @@
   </section>
   <footer><p>Drag to pan · scroll or use +/− to zoom. Local background without basemap tiles.</p><p>Road data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL.</p><a href="./mvp.html">MVP analytics →</a></footer>
 </main>
-<script type="module" src="./map-page.js"></script>
+<script type="module" src="./map-page.js?v=route-pick-2"></script>
 </body>
 </html>
