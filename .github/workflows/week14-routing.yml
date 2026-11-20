@@ -54,6 +54,24 @@ jobs:
             python -m scripts.verify_week14_routing verify /tmp/routing.json
       - name: Validate restored API pairs with the routing UI consumer
         run: node frontend/scripts/verify-week14-checkpoint.mjs "$RUNNER_TEMP/routing.json"
+      - name: Demonstrate W16 routing on the disposable restored target
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json
+          docker cp docs/routing/router-freeze.json "$(docker compose -p freight-w14-routing-target ps -q api):/tmp/router-freeze.json"
+          docker compose -p freight-w14-routing-target exec -T api \
+            python -m scripts.verify_week16_routing /tmp/week16-routing.json \
+              --candidate "$GITHUB_SHA" --freeze /tmp/router-freeze.json
+          docker cp "$(docker compose -p freight-w14-routing-target ps -q api):/tmp/week16-routing.json" "$RUNNER_TEMP/week16-routing.json"
+          node frontend/scripts/verify-week16-checkpoint.mjs "$RUNNER_TEMP/week16-routing.json"
+      - name: Save W16 routing demonstration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week16-routing-evidence
+          path: ${{ runner.temp }}/week16-routing.json
+          if-no-files-found: ignore
       - name: Save routing checkpoint evidence
         if: always()
         uses: actions/upload-artifact@v4

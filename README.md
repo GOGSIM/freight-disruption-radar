@@ -209,6 +209,11 @@ uv run python scripts/serve_frontend.py
 
 ## Архитектура и API
 
+W16 участника №2: [router freeze candidate](docs/routing/router-freeze.md),
+[финальный benchmark](docs/benchmarks/week-16-router.md) и
+[протокол shortest/safest/scenario](docs/routing/release-rehearsal.md).
+Статус интеграций и две проверки — в [отчёте](docs/planning/week-16-participant-2-report.md).
+
 PostgreSQL/PostGIS хранит загруженные версии источников и неизменяемые сценарии, Python валидирует данные и обслуживает API, C++ выполняет поиск по направленному графу. EU граф компилирует статические ограничения поворотов в состояния, сохраняя один общий нативный движок. Сценарный запрос передаёт нативному движку собственный overlay; общие adjacency и результаты других запросов не меняются. Python не рассчитывает альтернативный кратчайший путь. ETL и обучение модели не выполняются в web request.
 
 ```mermaid
