@@ -8,8 +8,8 @@ Source requirements: [README W16](../../README.md), participant 2 and Final DoD;
 | Participant 2 requirement | Deliverable / acceptance |
 |---|---|
 | Router freeze | [Inventory and policy](../routing/router-freeze.md), read-only integrity check and drift regressions. Component candidate; W15 #59/#61 integration/review remains pending. |
-| Final benchmark | [Fresh W16 raw-backed report](../benchmarks/week-16-router.md); clean measured commit, full EU + dev-mini, 30/3, both EU orders, independent recalc. Results filled after execution. |
-| Shortest/safe/scenario demonstration | [Protocol](../routing/release-rehearsal.md); additive real API/native/DB rehearsal after original W14 restore, six pairs/full CSV oracle/frontend consumer and seven packaged road controls. CI evidence filled after exact-head run. |
+| Final benchmark | [Fresh W16 raw-backed report](../benchmarks/week-16-router.md); clean measured commit `adbb5d2`, full EU + dev-mini, 30/3, both EU orders. All 900 timed calls passed; independent medians/P95/ratios/hash/memory recalc completed. |
+| Shortest/safe/scenario demonstration | [Protocol](../routing/release-rehearsal.md); additive real API/native/DB rehearsal after original W14 restore, six pairs/full CSV oracle/frontend consumer and seven packaged road controls. Native REST road protocol passes locally; real PostGIS evidence is an exact-head CI gate. |
 
 ## Audit A — plan before code, 20 November 2026
 
@@ -27,13 +27,51 @@ rehearsal write ordering, separate artifacts and portable canonical-byte hashes.
 |---|---|
 | v1.0.0-rc1 / v1.0.0 | Exact routing identity and evidence supplied; participant 3 creates tag after accepted joint candidate and required reviews. No tag here. |
 | Clean Docker startup | New CI checkout/image/API/DB proof; №3 real-source clean bootstrap #59 stays a separate dependency. No local Docker claim. |
-| Green CI | All existing jobs/steps preserved; exact-head status recorded after execution. Pending integrations do not bypass integrity or tests. |
+| Green CI | All existing jobs/steps preserved. Exact-head runs/artifact links are recorded in the W16 PR linked to Issue #62 after execution; this pre-publication report does not claim DB skips as passes. |
 | Demo snapshot | Pinned dev-mini/Houston/full EU inputs; model/native/batch/request identities in runtime artifact. Scientific real-ML scope remains separate. |
 | Backup | Existing dump/empty-template0 restore verifies original four immutable pairs before W16 writes. DB freeze/backup ownership №1/№3. |
 | Full rehearsal | Automatic routing/Scenario proof and live script; W15 UI integration, joint second-person and assistive-technology acceptance remain pending. |
 
 ## Audit B — finished candidate
 
-To be filled from actual tests, raw measurements, fresh main/open-PR merge trees
-and exact published-head workflow/artifact verification. This section must not
-turn pending shared conditions into release approval.
+Repeated 20 November 2026 after implementation and final measurements. Main and
+the only open PRs #59/#61 were freshly fetched again (no closed refs/prune):
+the same full SHAs as audit A, zero unresolved threads. Ordinary W16↔main,
+W16↔#59, W16↔#61 and sequential main+#59+#61+W16 merges are clean. Temporary
+merge commits use actual parents; peer commits were not copied into W16.
+
+Runtime test tree `7198e77673fb020da13484d519832eb0c34dd46c` (temporary commit
+`65f88935951428ba27ebc764a82656a06b09c44b`) preserves all original jobs/steps in
+order, including #61's pinned Ubuntu 24.04 / Playwright 1.56.1 browser flow and
+#59's separate real-source workflow. W16 has no changes to C++ implementation,
+Backend/ML runtime, contracts/OpenAPI, ETL, DDL/migrations, Compose/image or locks.
+Subsequent evidence/report edits are documents and three raw timing JSONs only;
+their final merge trees are checked again before pushing.
+
+| Executed check | Result |
+|---|---|
+| Fresh native build | GCC 16.1.0, Ninja, pybind11 3.1.0, CPython 3.12.14 x64, Release/NDEBUG; 61/61 unfiltered CTest, real module import |
+| W16 branch full pytest | 415 passed, 113 skipped (disposable DB/artifact gates), 44 subtests; three existing HTTP-422 deprecation warnings |
+| Joint tree full pytest | 420 passed, 113 skipped separately, 44 subtests; same native component inputs |
+| Frontend | W16 build/typecheck/lint + 165/165; joint W15/W16 runtime build/typecheck/lint + 171/171, no skips |
+| New freeze regressions | Canonical LF/CRLF, modifications/additions/deletions, staged-only drift, tampered inventory and pending-integration rejection |
+| Native REST rehearsal protocol | Houston exact directed control and all six full EU coordinate controls pass; foreign graph is rejected. Local DB counters are explicit doubles, not PostGIS proof. |
+| Candidate inventory | 86 canonical files; identical fingerprint in W16 and joint tree; strict pending-integration condition intentionally rejects the candidate |
+| Final benchmark | New 900 calls; all raw hashes/native/inputs/build/clean revision and independent median/nearest-rank P95/expanded ratios/memory arithmetic verified |
+
+Component source `2d8d6d645e7e6c5f6fa4789ad89519d303e5d6fc`, source tree
+`8729e95c987f3497dc9d7f38d15403f3d7a876ab`; clean measured code
+`adbb5d2057f2d7811426a096c06395d3d9dc7215` includes the reviewed inventory.
+Component SHA-256 `25db4b2d55602fc4763187c82cfa973a6cf4906f9b4fa19e6f0b35aebd207ff7`.
+Native Windows SHA-256 `1abdf773b2c30227753f4d1bbf7a4c4e6c648a9cc7679c5749f5c8ea6a9c9355`.
+Final timing/report publication is a later documents/evidence commit; it does not
+replace the measured revision. No local Docker/PostGIS, manual screen-reader or
+second-person acceptance is claimed.
+
+Both methodical audits cover all three participant-2 items and all six shared
+Final DoD rows above. Component work is reviewable; final router/release sign-off
+still requires accepted W15 #59/#61 integration, exact-head green CI and joint
+rehearsal/reviews. Participant 3 owns tag/startup/Backend-ML freeze, participant 1
+owns DB freeze. No tag, main merge, schema/model change or user-volume deletion
+was performed. The W16 PR records the final published SHA and fresh CI artifacts;
+a new CI checkout merge SHA is kept distinct from source/measured commit IDs.
