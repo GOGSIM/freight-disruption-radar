@@ -124,10 +124,25 @@ its own gates. All 900 performance calls were rerun after the UI fix and the
 raw-backed tables independently recalculated on this final clean candidate.
 Final report/raw publication commits do not change runtime, driver or inputs.
 
-## Open shared gates
+## Shared gates and review updates
 
-The peer №3 release archive/clean EU bootstrap, manual assistive-technology and
-second-person rehearsal, and real Houston held-out ML acceptance remain separate
-conditions. W15 participant-2 delivery cannot declare these completed by proxy.
+### Review correction — 20 November 2026
+
+GOGSIM identified that kilometre formatting made 1000 m and 1004 m both appear
+as `1 km`. The comparison now consistently shows metres with up to two decimal
+places, preserving the existing sub-kilometre precision at every distance.
+The page regression reproduced the 1000/1004 collision before the fix and also
+checks 999.99 / 1000.01 / 457684.25 m and unchanged API values. Zero/unavailable
+semantics remain intact. Main `a903d20d7c25d34fb6e56ebe5cc21d30d94706ee`
+(accepted #58) was merged without conflicts. Native source, benchmark driver,
+inputs and historical measured evidence above are unchanged; no new performance
+measurement is claimed for this presentation-only correction. Current test/CI
+and peer-review status is recorded in the PR description after verification.
+
+At the initial 18 November publication, the peer №3 release archive/clean EU
+bootstrap, manual assistive-technology and second-person rehearsal, and real
+Houston held-out ML acceptance remained separate conditions. Current peer gate
+status is updated in the PR description as new evidence arrives; participant-2
+delivery cannot declare these completed by proxy.
 Our real routing browser rehearsal reuses README Compose and does not depend on
 the unpublished EU analytics archive. W14 restore remains an independent check.

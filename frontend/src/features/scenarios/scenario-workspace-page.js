@@ -10,9 +10,7 @@ const bindings = [];
 let diagnosticIdentity = null, selectedSegment = null;
 const diagnosticNumber = value => typeof value === "number"
   ? new Intl.NumberFormat(undefined, {maximumFractionDigits: 6}).format(value) : String(value);
-const distanceLabel = metres => metres >= 1000
-  ? `${new Intl.NumberFormat(undefined, {maximumFractionDigits: 2}).format(metres / 1000)} km`
-  : `${new Intl.NumberFormat(undefined, {maximumFractionDigits: 2}).format(metres)} m`;
+const distanceLabel = metres => `${new Intl.NumberFormat(undefined, {maximumFractionDigits: 2}).format(metres)} m`;
 const phaseMessages = {
   loading: "Loading roads and baseline… Previous results are cleared.",
   saving: "Saving an immutable scenario copy…",

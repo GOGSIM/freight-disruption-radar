@@ -109,7 +109,8 @@ test("W15 result formatting preserves raw metrics and distinguishes zero and una
   state.baseline.shortest.distance_m = 2500;
   const original = structuredClone(state);
   context.testRender(state);
-  assert.match(element("#workspace-results").children[0].children[1].textContent, /2[.,]5\s*km/);
+  assert.equal(element("#workspace-results").children[0].children[1].textContent.replace(/\D/g, ""), "2500");
+  assert.match(element("#workspace-results").children[0].children[1].textContent, / m$/);
   assert.deepEqual(state, original, "presentation must not mutate API values");
   state.baseline.shortest = {...state.baseline.shortest, distance_m: 0, weighted_risk: 0,
     max_edge_risk: 0, edge_ids: [], geometry: null};
@@ -120,6 +121,31 @@ test("W15 result formatting preserves raw metrics and distinguishes zero and una
   assert.equal(rows[0].children[1].textContent, "0 m");
   assert.match(rows[1].children[1].textContent, /No supported model/);
   assert.equal(rows[1].children[1].colSpan, 3);
+});
+
+test("W15 comparison retains metre precision across the kilometre boundary", async () => {
+  const {context, element} = await bootPage();
+  const state = context.testState();
+  state.comparison = structuredClone(state.baseline);
+  state.baseline.shortest.distance_m = 1000;
+  state.comparison.shortest.distance_m = 1004;
+  const original = structuredClone(state);
+  context.testRender(state);
+  const cells = element("#workspace-results").children;
+  const baseline = cells[0].children[1].textContent;
+  const scenario = cells[2].children[1].textContent;
+  assert.notEqual(baseline, scenario, "a four-metre detour must remain visible");
+  assert.equal(baseline.replace(/\D/g, ""), "1000");
+  assert.equal(scenario.replace(/\D/g, ""), "1004");
+  assert.deepEqual(state, original, "display formatting must preserve both raw distances");
+  for (const metres of [999.99, 1000.01, 457684.25]) {
+    state.baseline.shortest.distance_m = metres;
+    context.testRender(state);
+    const label = element("#workspace-results").children[0].children[1].textContent;
+    assert.equal(label.replace(/\D/g, ""), String(metres).replace(/\D/g, ""));
+    assert.match(label, / m$/);
+    assert.equal(state.baseline.shortest.distance_m, metres);
+  }
 });
 
 test("W15 opening edits is distinct from a calculated result and unreachable retains baseline", async () => {
