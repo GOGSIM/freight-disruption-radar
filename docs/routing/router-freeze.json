@@ -1,6 +1,6 @@
 {
   "accepted_main": "a903d20d7c25d34fb6e56ebe5cc21d30d94706ee",
-  "component_sha256": "610ad39f41d9c7d9e03a328c1acbfdab8490107de05c4eb3042c6cc3c0bb31b5",
+  "component_sha256": "25db4b2d55602fc4763187c82cfa973a6cf4906f9b4fa19e6f0b35aebd207ff7",
   "files": {
     ".gitattributes": {
       "bytes": 584,
@@ -413,9 +413,9 @@
       "sha256": "2160ef68dbdf05eec7470be8b2e6d87682f474fd64a044ef46845ad88a44af6f"
     },
     "scripts/verify_router_freeze.py": {
-      "bytes": 8264,
-      "git_blob": "18f246a1706713510d044e370e080668693858cf",
-      "sha256": "0e3d0b500a600a81de59882db398f25535331289183a907e21cefb0ad68566c8"
+      "bytes": 8439,
+      "git_blob": "5237a857eb47ca7dc6a93a17d8839f207fe0596d",
+      "sha256": "275f1208d9104c4f04aaa6816233d52ddbe39a10ddf0facc5f0db6195125dbb1"
     },
     "scripts/verify_week14_routing.py": {
       "bytes": 14986,
@@ -500,7 +500,7 @@
     "Dockerfile.api",
     "compose.yml"
   ],
-  "source_commit": "e27d0e0d0f78bffc2e7617b7beaca804b558eeff",
-  "source_tree": "638ccf246b823aeae73ac113c65aa872493e0348",
+  "source_commit": "2d8d6d645e7e6c5f6fa4789ad89519d303e5d6fc",
+  "source_tree": "8729e95c987f3497dc9d7f38d15403f3d7a876ab",
   "status": "component-candidate"
 }
