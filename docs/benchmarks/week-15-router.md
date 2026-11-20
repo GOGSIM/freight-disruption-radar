@@ -25,18 +25,29 @@ machine-dependent CI threshold is introduced.
 
 ## Reproduce
 
-After [Release build](../../cpp-router/README.md), from repository root with
-`PYTHONPATH` pointing to the actual new module directory:
+First follow the [Release build](../../cpp-router/README.md) from the repository
+root. Its Ninja example creates the module in `build/router`. Select that same
+directory once for both the import check and every benchmark worker:
 
 ```sh
 set -eu
+router_native_dir="$PWD/build/router"
+# For a multi-config Release build, use this instead:
+# router_native_dir="$PWD/build/router/Release"
+export PYTHONPATH="$router_native_dir"
+uv run python -c 'import freight_router_py as native; print(native.__file__); print(native.build_metadata)'
 uv run python -m scripts.materialize_eu_graph --output build/week15/eu-full
-uv run python -m scripts.benchmark_router --native-dir build/week15/native --manifest build/week15/eu-full/manifest.yaml --cases data/packs/eu-nl-de-be-2024/routing/control-routes.json --iterations 30 --warmup 3 --order dijkstra-first --output build/week15/eu-dijkstra-first.json
-uv run python -m scripts.benchmark_router --native-dir build/week15/native --manifest build/week15/eu-full/manifest.yaml --cases data/packs/eu-nl-de-be-2024/routing/control-routes.json --iterations 30 --warmup 3 --order astar-first --output build/week15/eu-astar-first.json
+uv run python -m scripts.benchmark_router --native-dir "$router_native_dir" --manifest build/week15/eu-full/manifest.yaml --cases data/packs/eu-nl-de-be-2024/routing/control-routes.json --iterations 30 --warmup 3 --order dijkstra-first --output build/week15/eu-dijkstra-first.json
+uv run python -m scripts.benchmark_router --native-dir "$router_native_dir" --manifest build/week15/eu-full/manifest.yaml --cases data/packs/eu-nl-de-be-2024/routing/control-routes.json --iterations 30 --warmup 3 --order astar-first --output build/week15/eu-astar-first.json
+uv run python -m scripts.benchmark_router --native-dir "$router_native_dir" --manifest data/sample/dev-mini/manifest.yaml --cases docs/benchmarks/cases/dev-mini.json --iterations 30 --warmup 3 --order dijkstra-first --output build/week15/dev-mini.json
 ```
 
-Use the same native directory for both `PYTHONPATH` and `--native-dir`, including
-Release for multi-config builds. Run without concurrent local builds/tests/training.
+The import check must print the newly built module under `router_native_dir` and
+Release/NDEBUG metadata. For a multi-config generator, build and test with
+`--config Release` / `-C Release` and select `build/router/Release` above. The
+historical evidence was measured in a separate `build/week15/native` directory;
+that path is not a prerequisite for reproducing the method. Run from a clean code
+commit without concurrent local builds/tests/training.
 Raw fields include native/driver/input hashes, compiler/configuration, worker IDs,
 all samples and process-memory phases. Recompute medians/P95 from those samples
 before relying on a table. A smoke report is correctness evidence only.
