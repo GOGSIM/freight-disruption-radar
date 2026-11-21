@@ -16,7 +16,9 @@ jobs:
       - name: Install documentation test tools
         run: python -m pip install 'psycopg[binary]>=3.2' pytest
       - name: Check CLI file IO on Windows and cp1251
-        run: python -m pytest etl/tests/test_week15_docs_encoding.py -q
+        run: |
+          python -m pytest etl/tests/test_week15_docs_encoding.py etl/tests/test_week16_freeze.py -q
+          python -m scripts.verify_week16_db --files-only
   schema-and-sql:
     runs-on: ubuntu-latest
     services:
@@ -48,6 +50,7 @@ jobs:
         run: |
           alembic upgrade head
           python scripts/export_db_docs.py --check
+          python -m scripts.verify_week16_db --output /tmp/week16-freeze.json
       - name: Verify SQL appendix with nonempty data
         run: |
           python scripts/week14_db_checkpoint.py seed
@@ -56,4 +59,6 @@ jobs:
         if: always()
         with:
           name: week15-participant1-db-docs
-          path: /tmp/week15-db-docs.xml
+          path: |
+            /tmp/week15-db-docs.xml
+            /tmp/week16-freeze.json

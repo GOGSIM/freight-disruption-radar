@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   clean-clone:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +25,27 @@ jobs:
           python -m scripts.bootstrap_demo
           cp data/processed/w15-rehearsal.json data/processed/w15-rehearsal-first.json
           python -m scripts.bootstrap_demo --skip-build
+      - name: Verify Week 16 frozen DB and SQL against API
+        run: |
+          docker compose -p freight-w15-demo exec -T api python -m scripts.verify_week16_db --api-url http://localhost:8000 --output /tmp/week16-db.json
+          docker compose -p freight-w15-demo cp api:/tmp/week16-db.json data/processed/week16-db.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify rendered map analytics
+        run: |
+          npm install --prefix /tmp/week16-browser playwright@1.56.1
+          /tmp/week16-browser/node_modules/.bin/playwright install --with-deps chromium
+          W16_PLAYWRIGHT_MODULE=/tmp/week16-browser/node_modules/playwright/index.mjs node scripts/week16_browser.mjs data/processed/week16-db.json
+      - name: Save Week 16 SQL and browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week16-participant1-demo
+          path: |
+            data/processed/week16-db.json
+            data/processed/week16-browser/
+          if-no-files-found: ignore
       - name: Save rehearsal report
         if: always()
         uses: actions/upload-artifact@v4

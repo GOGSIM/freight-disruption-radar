@@ -1,0 +1,68 @@
+{
+  "database": {
+    "status": "ok",
+    "checked_at": "2026-11-21T12:05:26.601228+00:00",
+    "scope": "meta/core/analytics/ml; not app, roles, ACL or infrastructure",
+    "freeze_sha256": "225d0a8c7e1fc0b77dbea1d3c1970c6939ed4f8ccef74fcf3ec23b7b9808d2b3",
+    "revision": "202611160001",
+    "files_checked": 15,
+    "database_checked": true,
+    "mvp": {
+      "query": {
+        "run_id": "1",
+        "freight_release_id": "3",
+        "assignment_version": "dev-mini-shortest-v1",
+        "period_start": "2026-01-01",
+        "period_end": "2027-01-01"
+      },
+      "tonnage": 150000.0,
+      "exposed": 150000.0,
+      "affected_edges": 6
+    },
+    "eu": {
+      "tonnage": 44000.0,
+      "zones": 2,
+      "hazards": 3,
+      "release_ids": {
+        "freight": "4",
+        "hazards": "6",
+        "boundaries": "5"
+      }
+    }
+  },
+  "browser": {
+    "status": "ok",
+    "checked_at": "2026-11-21T12:05:41.875Z",
+    "browser": "151.0.7922.34",
+    "freeze_sha256": "225d0a8c7e1fc0b77dbea1d3c1970c6939ed4f8ccef74fcf3ec23b7b9808d2b3",
+    "results": [
+      {
+        "width": 320,
+        "mvp": "ok",
+        "eu": "ok"
+      },
+      {
+        "width": 768,
+        "mvp": "ok",
+        "eu": "ok"
+      },
+      {
+        "width": 1280,
+        "mvp": "ok",
+        "eu": "ok"
+      }
+    ]
+  },
+  "tests": {
+    "passed": 13,
+    "command": "python -m pytest etl/tests/test_week16_freeze.py etl/tests/test_week15_docs_encoding.py etl/tests/test_week15_demo.py -q"
+  },
+  "repeat_bootstrap": {
+    "status": "ok",
+    "release_ids_unchanged": true
+  },
+  "limitations": [
+    "Local clean-start needed retry after PostgreSQL initialization",
+    "No new performance, production restore or scientific ML acceptance claim"
+  ]
+}
