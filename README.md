@@ -1033,6 +1033,8 @@ Regression suite green, clean restore proven.
 <details>
 <summary><strong>Week 16 — Freeze, release, defense</strong></summary>
 
+[DB freeze, финальные SQL/PostGIS запросы и проверка demo map analytics — участник №1](database/docs/week-16-freeze.md).
+
 **Ориентир:** 8ч / 8ч / 8ч.
 
 ### №1
