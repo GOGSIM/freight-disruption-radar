@@ -44,6 +44,8 @@ jobs:
             echo 'Raw/processed data must not be tracked'
             exit 1
           fi
+      - name: Verify routing component candidate integrity
+        run: python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json
 
   python-bootstrap:
     runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
