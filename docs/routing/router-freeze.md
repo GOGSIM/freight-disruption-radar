@@ -7,12 +7,17 @@ is `SCOPES` in [the read-only checker](../../scripts/verify_router_freeze.py).
 Git canonical bytes make LF/CRLF checkouts comparable; this is not a binary hash.
 
 **Status: component candidate.** Accepted main is now
-`75ccb6c2557b0f7cd1c84f78ff4a280d3a38ffbc`, including #59, #61, #63 and #64.
-The inventory is recaptured for the integrated PR #66 candidate. Its only
-frozen-scope differences from the accepted router inventory are the documented
-Python lock/Numba startup fix (`pyproject.toml`, `uv.lock`) and PostgreSQL TCP
-readiness fix (`compose.yml`). PR #66 remains pending until merged and reviewed
-by participant 2; recapture does not provide that review or new benchmark results.
+`220b74799495bf693ca362659ddcd9bec274bcc2`, including #59, #61, #63, #64 and #66.
+Participant 2 reviewed the three frozen-scope changes introduced by #66:
+the Python lock/Numba startup fix (`pyproject.toml`, `uv.lock`) and PostgreSQL TCP
+readiness fix (`compose.yml`). A fresh locked Python 3.11 installation, ML imports,
+independent model reproduction and the combined unit suite passed. The
+[integration audit](../planning/week-16-participant-2-report.md#integration-audit--22-november-2026-after-66)
+records the evidence and remaining shared acceptance conditions.
+No code integration remains pending. The 86-file fingerprint is
+`a7e288e4e630860c3de19b4c21e8719db9f14ddef97a00c43e2372281178823c`;
+the historical benchmark revisions, inputs, raw results and binary identities
+retain their original values.
 Integrity success does not approve a release, UI integration, scientific model,
 backup or tag. The [report](../planning/week-16-participant-2-report.md) records
 the exact audited heads and evidence; update the inventory only after review.
@@ -52,8 +57,8 @@ python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json
 
 The check is read-only and catches changed, added or missing scoped files,
 including staged changes hidden by a restored working file and staged removals.
-It runs in the existing repository-sanity job. The
-following stricter integration condition intentionally fails while #66 is pending:
+It runs in the existing repository-sanity job. The stricter integration condition
+also checks that the reviewed inventory has no pending code integrations:
 
 ```sh
 python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json --require-integrated

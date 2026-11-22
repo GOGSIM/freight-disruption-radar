@@ -1,5 +1,5 @@
 {
-  "accepted_main": "75ccb6c2557b0f7cd1c84f78ff4a280d3a38ffbc",
+  "accepted_main": "220b74799495bf693ca362659ddcd9bec274bcc2",
   "component_sha256": "a7e288e4e630860c3de19b4c21e8719db9f14ddef97a00c43e2372281178823c",
   "files": {
     ".gitattributes": {
@@ -434,12 +434,7 @@
     }
   },
   "format": "router-component-freeze-v1",
-  "pending_integrations": [
-    {
-      "head_sha": "14a2433001f466bbcc37702be561cd29d28bf2d0",
-      "pr": 66
-    }
-  ],
+  "pending_integrations": [],
   "scopes": [
     ".gitattributes",
     "cpp-router/CMakeLists.txt",
@@ -496,7 +491,7 @@
     "Dockerfile.api",
     "compose.yml"
   ],
-  "source_commit": "14a2433001f466bbcc37702be561cd29d28bf2d0",
-  "source_tree": "784918b54d45ea43d0e5c70c2bbda50e7811fd47",
+  "source_commit": "220b74799495bf693ca362659ddcd9bec274bcc2",
+  "source_tree": "6c1dfdc70907c9dfeaaa51def624bc412d824516",
   "status": "component-candidate"
 }
