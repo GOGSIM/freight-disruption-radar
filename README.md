@@ -1,21 +1,87 @@
 # Freight Disruption Radar
 
-Мониторинг грузопотоков, дорожной сети и природных угроз с картой, аналитикой и маршрутизацией через C++20. **Работы Week 14 завершены и объединены в `main`**: проект включает Scenario Simulator, реестр моделей, калиброванную оценку риска и регрессионные проверки с репетицией восстановления. Синтетический `dev-mini` остаётся воспроизводимым MVP; отдельно доступны реальный граф Хьюстона и европейский дорожный коридор. Для W15 подготовлен единый запуск demo и проверка двух режимов.
+Мониторинг грузопотоков, дорожной сети и природных угроз с картой, аналитикой и маршрутизацией через C++20. **Все 16 недель проекта завершены.** Доступны демонстрационный `dev-mini`, реальный OSM-граф Хьюстона, европейский дорожный коридор, Scenario Simulator и объяснения ML-риска для `dev-mini`.
+
+**Запуск одной командой:** `docker compose up -d --build` → [открыть приложение](http://localhost:8080/).
 
 `Python >=3.11,<3.14` · `C++20` · `FastAPI` · `PostgreSQL/PostGIS` · `MapLibre GL` · `Node.js 24`
 
+## Быстрый запуск
+
+### 1. Поднимите проект
+
+Нужен **Docker с Compose v2** (например, запущенный Docker Desktop). Из корня клона репозитория выполните:
+
+```powershell
+docker compose up -d --build
+```
+
+Compose сам поднимет PostGIS, применит миграции, загрузит демонстрационный `dev-mini`, подготовит EU road graph и запустит API и frontend. Python, Node.js и C++ на хосте для этого варианта не нужны. Первая сборка требует интернета для загрузки образов и зависимостей.
+
+### 2. Откройте приложение
+
+После готовности контейнеров откройте **[http://localhost:8080/](http://localhost:8080/)** — карта, грузы, природные угрозы и сравнение кратчайшего и безопасного маршрутов на синтетическом `dev-mini`.
+
+| Адрес | Что открывается |
+|---|---|
+| [Главная](http://localhost:8080/) | MVP на `dev-mini` |
+| [Scenario Simulator](http://localhost:8080/scenario-workspace.html) | блокировка рёбер, сохранение сценария и сравнение с baseline |
+| [Карта Хьюстона](http://localhost:8080/data-packs.html?pack=osm-houston-downtown) | реальный OSM-граф центра города |
+| [EU-карта](http://localhost:8080/map.html?data_pack=eu-nl-de-be-2024) | дорожный коридор и кратчайший маршрут |
+| [Swagger UI](http://localhost:8000/docs) | интерактивная документация API |
+| [Readiness](http://localhost:8000/health/ready) | готовность API и БД |
+
+### 3. Проверьте запуск
+
+```powershell
+docker compose ps
+Invoke-RestMethod http://localhost:8000/health/ready
+```
+
+Ожидается `ok: true` в ответе readiness. Одноразовый контейнер `bootstrap` после успешной загрузки завершится с кодом `0` — это нормально.
+
+Остановка с сохранением данных:
+
+```powershell
+docker compose down
+```
+
+### Полная демонстрация с EU-аналитикой
+
+Для загрузки закреплённых GISCO/Eurostat/GDACS и автоматической проверки `dev-mini` и EU дополнительно нужны **Python 3.11–3.13 и `uv`**. Запускайте этот вариант вместо обычного Compose выше: скрипт использует отдельный проект `freight-w15-demo`, но те же порты. Если обычный Compose уже запущен, сначала остановите его через `docker compose down`.
+
+```powershell
+uv run --frozen python -m scripts.bootstrap_demo
+```
+
+Скрипт получает архив источников, проверяет SHA-256, собирает Compose, импортирует EU-аналитику и выполняет контрольные запросы. Отчёт: `data/processed/w15-rehearsal.json`, успешный результат — `status: ok`. После запуска доступна [EU-аналитика](http://localhost:8080/international.html).
+
+Для закрытого release asset при первой загрузке нужен `GITHUB_TOKEN` с правом чтения. Если архив уже получен отдельно:
+
+```powershell
+uv run --frozen python -m scripts.bootstrap_demo --archive C:/path/to/w15-eu-sources.zip
+```
+
+Повторная проверка без пересборки и остановка полной демонстрации:
+
+```powershell
+uv run --frozen python -m scripts.bootstrap_demo --skip-build
+docker compose -p freight-w15-demo down
+```
+
+При обычном `docker compose up` реальные GISCO, Eurostat и GDACS не импортируются: EU road route работает, а для EU-аналитики нужен полный bootstrap. Данные и отчёты скрипта сохраняются в игнорируемых Git каталогах. Подробнее: [источники и ETL](docs/etl/demo-sources.md), [OpenAPI](docs/api/openapi.md), [model card](docs/ml/model-card-dev-mini.md).
+
+### Если запуск не удался
+
+- Проверьте, что Docker запущен: `docker info` и `docker compose version`.
+- Если заняты порты `5432`, `8000` или `8080`, задайте свободные `POSTGRES_PORT`, `API_PORT`, `FRONTEND_PORT` в `.env` или окружении и повторите запуск. Открывайте приложение на выбранном `FRONTEND_PORT`.
+- Для диагностики обычного Compose: `docker compose logs --tail=100 bootstrap api frontend`; для полного bootstrap добавьте `-p freight-w15-demo` после `compose`.
+- После изменения кода пересоберите образы и обновите страницу через `Ctrl+F5`.
+
 ## Содержание
 
-W16 участника №3: [Backend/ML freeze](docs/release/backend-freeze.md),
-[приёмка и выпуск v1.0.0-rc1](docs/release/week16-checklist.md),
-[отчёт и оставшиеся условия](docs/planning/week-16-participant3-report.md).
-Это подготовка релиз-кандидата; публикация требует совместной приёмки.
-
-Материалы W15 участника №1: [ER, словарь данных, SQL и DB performance](database/docs/week-15-database.md).
-Документация сверяется с чистой мигрированной PostGIS отдельным CI; общая clean-clone репетиция остаётся совместной приёмкой.
-
-- [Состояние проекта](#состояние-проекта)
 - [Быстрый запуск](#быстрый-запуск)
+- [Состояние проекта: 16 из 16 недель](#состояние-проекта)
 - [Сценарии W11](#сценарии-w11)
 - [Европейские данные W10](#европейские-данные-w10)
 - [Локальная разработка](#локальная-разработка)
@@ -27,11 +93,11 @@ W16 участника №3: [Backend/ML freeze](docs/release/backend-freeze.md)
 - [Конфигурация](#конфигурация)
 - [Границы текущей версии](#границы-текущей-версии)
 - [Разработка и ревью](#разработка-и-ревью)
-- [Полный план на 16 недель](#28-полный-план-на-16-недель)
+- [Итоги 16 недель и исторический план](#итоги-16-недель-и-исторический-план)
 
 ## Состояние проекта
 
-Код W0–W14 объединяет US synthetic MVP, source-neutral ETL, EU OSM routing POC, EU аналитику, Scenario Simulator и ML-aware маршрутизацию. У наборов данных разные уровни готовности:
+**Все 16 недель проекта завершены.** Реализованы US synthetic MVP, source-neutral ETL, EU OSM routing POC, EU аналитика, Scenario Simulator и ML-aware маршрутизация. У наборов данных разные уровни готовности:
 
 | Область | Реализовано |
 |---|---|
@@ -44,61 +110,13 @@ W16 участника №3: [Backend/ML freeze](docs/release/backend-freeze.md)
 
 **W10 завершена как proof of concept**, а не как готовая система оценки риска европейских перевозок. Подробности реализации: [EU API и карта](docs/planning/week-10-delivery.md), [ETL и источники](docs/planning/week-10-participant3.md), [маршрутизатор](docs/planning/week-10-participant-2.md), [совместимость ML](docs/ml/week-10-eu-compatibility.md).
 
-**Код W11 принят в `main`** через PR #40, #41 и #43. Сценарии доступны для трёх готовых графов в локальном Compose; проверенный risk override доступен только для `dev-mini`. Совместный persisted PostGIS/Compose прогон всех участников остаётся отдельной приёмочной проверкой. Подробности: [контракт API](contracts/scenario-v1.md), [часть №1](docs/planning/week-11-delivery.md), [часть №2](docs/planning/week-11-participant-2-report.md), [часть №3](docs/planning/week-11-participant3-handoff.md).
+**Код W11 принят в `main`** через PR #40, #41 и #43. Сценарии доступны для трёх готовых графов в локальном Compose; проверенный risk override доступен только для `dev-mini`. Подробности: [контракт API](contracts/scenario-v1.md), [часть №1](docs/planning/week-11-delivery.md), [часть №2](docs/planning/week-11-participant-2-report.md), [часть №3](docs/planning/week-11-participant3-handoff.md).
 
 **W12–W14 завершены в `main`.** W12 добавила реестр и объяснения модели, W13 — измерения и оптимизацию, W14 — регрессионные проверки и репетицию восстановления. Подробнее: [W12 ML](docs/planning/week-12-participant3-implementation.md), [W13 performance](docs/planning/week-13-participant3-report.md), [W14 БД и карта](database/docs/week-14-regression-restore.md). Проверка качества модели на реальных исторических данных Хьюстона и решение о production-индексах остаются отдельными задачами.
 
-## Быстрый запуск
+**W15–W16 завершены:** подготовлены документация и запуск из чистого клона, зафиксированы БД, маршрутизатор и Backend/ML, выполнены демонстрационные прогоны и проверки восстановления. Материалы: [W15 БД и документация](database/docs/week-15-database.md), [W16 DB freeze](database/docs/week-16-freeze.md), [router freeze](docs/routing/router-freeze.md), [Backend/ML freeze](docs/release/backend-freeze.md), [отчёт W16](docs/planning/week-16-participant3-report.md).
 
-Нужны Docker с Compose v2, Python 3.11–3.13 и `uv`. Из чистого клона, из корня репозитория:
-
-```powershell
-uv run python -m scripts.bootstrap_demo
-```
-
-Команда получает закреплённый W15 архив GISCO/Eurostat/GDACS, проверяет SHA-256,
-собирает Compose, загружает EU аналитику и выполняет контрольные запросы для
-`dev-mini` и EU. Результат — `data/processed/w15-rehearsal.json`. Для закрытого
-репозитория при первой загрузке нужен `GITHUB_TOKEN` с правом чтения release
-asset. Если архив уже получен отдельно, используйте `--archive ПУТЬ`; для
-повторной проверки без пересборки — `--skip-build`. Данные и отчёт сохраняются
-только в игнорируемых Git каталогах. [Источник и ETL](docs/etl/demo-sources.md),
-[OpenAPI](docs/api/openapi.md), [model card](docs/ml/model-card-dev-mini.md).
-
-Ручной запуск Compose без загрузки EU источников:
-
-```powershell
-docker compose up -d --build
-docker compose ps
-```
-
-Compose запускает PostGIS, миграции и synthetic bootstrap, материализует опубликованный EU road graph, затем поднимает API и frontend. Проверка:
-
-| Адрес | Что открывается |
-|---|---|
-| <http://localhost:8080/> | `dev-mini` MVP: учебная схема дорог, воздействия и сравнение маршрутов |
-| <http://localhost:8080/data-packs.html?pack=osm-houston-downtown> | реальный OSM-граф центра Хьюстона |
-| <http://localhost:8080/map.html?data_pack=eu-nl-de-be-2024> | статический EU OSM-коридор и кратчайший маршрут |
-| <http://localhost:8080/international.html> | EU границы NL/DE, тоннаж и события после отдельного импорта W10 |
-| <http://localhost:8080/scenario-workspace.html> | W11 Scenario Simulator: baseline, редактирование направленных рёбер, сохранение и сравнение |
-| <http://localhost:8080/scenario-simulator.html> | дополнительная карта выбора дороги или полигона |
-| <http://localhost:8000/docs> | Swagger UI |
-| <http://localhost:8000/health/ready> | готовность API и БД |
-
-При ручном `docker compose up` реальные GISCO, Eurostat и GDACS не загружаются; это делает W15 bootstrap выше. Дорожный EU маршрут работает независимо от аналитики. Пустая EU аналитика не заполняется `dev-mini` или US данными. На страницах указано время сборки frontend; после изменения кода пересоберите образы и обновите браузер через `Ctrl+F5`.
-
-Для проверки API маршрута Хьюстона:
-
-```powershell
-$body = @{
-  data_pack = "osm-houston-downtown"
-  origin_node_id = "8719227769"
-  destination_node_id = "10038109778"
-} | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/routes/compare" -ContentType "application/json" -Body $body
-```
-
-Актуальные контрольные узлы находятся в `data/sample/osm-houston-downtown/expected-route.json`. Для EU используйте координатные пресеты на карте: ID узлов опубликованного графа — производные состояния поворотов, а не OSM node IDs.
+Завершение учебного плана не означает публикацию релиза: по текущему [релизному отчёту](docs/planning/week-16-participant3-report.md) тег и prerelease ещё не опубликованы, GitHub Actions отключены. Условия публикации перечислены в [release checklist](docs/release/week16-checklist.md).
 
 ## Сценарии W11
 
@@ -229,7 +247,7 @@ uv run python scripts/serve_frontend.py
 
 ## Архитектура и API
 
-W16 участника №2: [router freeze candidate](docs/routing/router-freeze.md),
+W16 участника №2: [router freeze](docs/routing/router-freeze.md),
 [финальный benchmark](docs/benchmarks/week-16-router.md) и
 [протокол shortest/safest/scenario](docs/routing/release-rehearsal.md).
 Статус интеграций и две проверки — в [отчёте](docs/planning/week-16-participant-2-report.md).
@@ -375,11 +393,13 @@ scripts/       bootstrap, источники, проверки и утилиты
 | №2 — C++ Routing & Frontend | граф, Dijkstra/A*, pybind11, routing UI | №3 для C++; №1 для frontend |
 | №3 — Python Backend & ML | FastAPI, ETL, ML и Python↔C++ | №1 для DB/ETL, №2 для routing boundary |
 
-Работа идёт через отдельные ветки и PR в `main`, с минимум одним approval другого участника, зелёным CI и закрытыми замечаниями. Основной способ merge — squash. Схема меняется новой Alembic migration; коммиты следуют Conventional Commits. Детали: [CONTRIBUTING.md](CONTRIBUTING.md). Понедельный план ниже сохранён как **исторический план**, а не описание текущей реализации. Работы W0–W14 объединены в `main`; W15 bootstrap находится в работе до публикации архива и чистого Docker-прогона. Совместную приёмку persisted W11 следует сверять отдельно с [отчётом интеграции](docs/planning/week-11-participant-2-report.md).
+Работа идёт через отдельные ветки и PR в `main`, с минимум одним approval другого участника, зелёным CI и закрытыми замечаниями. Основной способ merge — squash. Схема меняется новой Alembic migration; коммиты следуют Conventional Commits. Детали: [CONTRIBUTING.md](CONTRIBUTING.md). Все 16 недель выполнены. Понедельные задания ниже сохранены как **исторический план**; возможности и ограничения текущей реализации описаны выше. Фактический статус публикации релиза ведётся в [отчёте W16](docs/planning/week-16-participant3-report.md).
 
 ---
 
-## 28. Полный план на 16 недель
+## Итоги 16 недель и исторический план
+
+**Статус: 16 из 16 недель завершены.** Ниже сохранены исходные задания и критерии готовности. Формулировки заданий отражают план работ на соответствующую неделю.
 
 
 
@@ -427,25 +447,25 @@ CI bootstrap green
 
 ### Сводка
 
-| Week | Checkpoint |
-|---:|---|
-| **0** | repository bootstrap gate |
-| 1 | contracts + skeletons |
-| 2 | reproducible environment |
-| 3 | real FAF data |
-| 4 | first real OSM end-to-end route |
-| 5 | hazards |
-| 6 | spatial impact + ML baseline + A* |
-| 7 | freight exposure + risk-aware route |
-| 8 | **MVP freeze** |
-| 9 | source-agnostic architecture |
-| 10 | **International POC** |
-| 11 | Scenario Simulator |
-| 12 | **Final ML + SHAP + routing integration** |
-| 13 | performance |
-| 14 | regression/reproducibility |
-| 15 | clean-clone rehearsal/documentation |
-| 16 | **v1.0 / defense** |
+| Week | Checkpoint | Статус |
+|---:|---|---|
+| **0** | repository bootstrap gate | Выполнено |
+| 1 | contracts + skeletons | Выполнено |
+| 2 | reproducible environment | Выполнено |
+| 3 | real FAF data | Выполнено |
+| 4 | first real OSM end-to-end route | Выполнено |
+| 5 | hazards | Выполнено |
+| 6 | spatial impact + ML baseline + A* | Выполнено |
+| 7 | freight exposure + risk-aware route | Выполнено |
+| 8 | **MVP freeze** | Выполнено |
+| 9 | source-agnostic architecture | Выполнено |
+| 10 | **International POC** | Выполнено |
+| 11 | Scenario Simulator | Выполнено |
+| 12 | **Final ML + SHAP + routing integration** | Выполнено |
+| 13 | performance | Выполнено |
+| 14 | regression/reproducibility | Выполнено |
+| 15 | clean-clone rehearsal/documentation | Выполнено |
+| 16 | **v1.0 / defense** | Выполнено |
 
 ---
 
@@ -1003,6 +1023,8 @@ Regression suite green, clean restore proven.
 <details>
 <summary><strong>Week 15 — Documentation, clean clone, rehearsal</strong></summary>
 
+**Статус: выполнено.**
+
 **Ориентир:** 10ч / 10ч / 11ч.
 
 ### №1
@@ -1037,6 +1059,8 @@ Regression suite green, clean restore proven.
 
 <details>
 <summary><strong>Week 16 — Freeze, release, defense</strong></summary>
+
+**Статус: выполнено.**
 
 [DB freeze, финальные SQL/PostGIS запросы и проверка demo map analytics — участник №1](database/docs/week-16-freeze.md).
 
