@@ -1,6 +1,6 @@
 {
   "accepted_main": "3cafb9ea021b23abe7151f97e00616728fcd698e",
-  "component_sha256": "6c675deb9cb9177b9465c2857316e664262388935248158bba09eb2fa530bcbc",
+  "component_sha256": "c2aed91ad75f87f887dd5bea8a9af689ff4427b4ea5eeb6b3ce9eca64ff55419",
   "files": {
     ".gitattributes": {
       "bytes": 584,
@@ -123,9 +123,9 @@
       "sha256": "ef8e922b2083006068a4bd8f13a8133ce82d98bf3220de2f6146f9281b679bd0"
     },
     "compose.yml": {
-      "bytes": 2756,
-      "git_blob": "ca87870c51b03e7d7e5f4ba69b0af533335da6b0",
-      "sha256": "8604cc565af85c7f46a11a78ff8f658f59534e72745962e54f41274aef7916fe"
+      "bytes": 2855,
+      "git_blob": "1c9ab9a680f47414223b77a6ed912fb0ceebc406",
+      "sha256": "4bdd4c40416141368dbe893b2962e0e61650744b0ba9ef2ff6ef58a7075dd94a"
     },
     "contracts/README.md": {
       "bytes": 4550,
@@ -788,14 +788,19 @@
       "sha256": "ef4e4d2f8a39100bbee9542b85e6395f312fa80ae4b13192b21fb114f6baa399"
     },
     "scripts/verify_backend_freeze.py": {
-      "bytes": 6933,
-      "git_blob": "0b1ed486776c0a5dbb671eed896aaa4c748bc018",
-      "sha256": "3c44b6f63c857499277b4ab24a360dcd5deb97116840205c6ce301aa36a2087e"
+      "bytes": 6975,
+      "git_blob": "b6426502156c27851a9ea06769c32c2a75082eea",
+      "sha256": "5770289431eed5a3fbd53f0f614ce57932697987be8d9a662876b96569dc586a"
     },
     "scripts/verify_compose_mvp.py": {
       "bytes": 3067,
       "git_blob": "3f1bf0c9a80b71aba88c0581c54f8fa105bbb422",
       "sha256": "29ac03cbe608182e7b06223fc1d555a86b24b0b6dcc93011ab56b433007ef078"
+    },
+    "scripts/verify_postgres_startup.py": {
+      "bytes": 4697,
+      "git_blob": "9264de8a43cf4873663f7604cdbab6d4e375bcb8",
+      "sha256": "e85e377a35041cf02245bed656b83e38096d71e19eb50f2e9a2f40d72403ef88"
     },
     "scripts/verify_week16_backend.py": {
       "bytes": 5465,
@@ -842,13 +847,14 @@
     "scripts/export_openapi.py",
     "scripts/verify_backend_freeze.py",
     "scripts/verify_week16_backend.py",
+    "scripts/verify_postgres_startup.py",
     "pyproject.toml",
     "uv.lock",
     ".python-version",
     "Dockerfile.api",
     "compose.yml"
   ],
-  "source_commit": "c63897f0d310d987f638ce2c91f899cfc4c913e8",
-  "source_tree": "a99da876261a41796bce12bf9f60b67bf5e0927e",
+  "source_commit": "f6bbc6cb8e5d5fb55c79c8da560dadf289d98eaa",
+  "source_tree": "b7d7c5ad4b818bbb026b1305fc957b01c50ff6ab",
   "status": "component-candidate"
 }

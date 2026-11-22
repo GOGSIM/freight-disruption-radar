@@ -56,8 +56,9 @@ inventory commit `2bb18841d862ef1906bddb17feb5a3e347187595` recorded **162 files
 fingerprint `9c4d2fd5638ada614968c8b5c4328405ef6b5d7c84cfe1559903dc9009947ad8`.
 The dependency startup exception below supersedes that initial inventory;
 the active `docs/release/backend-freeze.json` records its final source and fingerprint.
-Active source: `c63897f0d310d987f638ce2c91f899cfc4c913e8`, 162 files,
-fingerprint `6c675deb9cb9177b9465c2857316e664262388935248158bba09eb2fa530bcbc`.
+The dependency-only inventory was followed by the verified Compose startup fix.
+Active source: `f6bbc6cb8e5d5fb55c79c8da560dadf289d98eaa`, **163 files**,
+fingerprint `c2aed91ad75f87f887dd5bea8a9af689ff4427b4ea5eeb6b3ce9eca64ff55419`.
 Reports, originals, model artifacts, build output and dumps stay outside Git.
 
 ## Clean-clone and dependency acceptance
