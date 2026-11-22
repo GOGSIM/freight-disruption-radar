@@ -10,8 +10,11 @@ from scripts import verify_backend_freeze as freeze
 
 @pytest.fixture
 def candidate(tmp_path, monkeypatch):
+    # Ignore host-injected command-line Git config; exercise only this temp repo.
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
     monkeypatch.setattr(freeze, "SCOPES", (".gitattributes", "backend"))
-    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, capture_output=True)
+    initialized = subprocess.run(["git", "init", "-q", str(tmp_path)], capture_output=True)
+    assert initialized.returncode == 0, initialized.stderr.decode(errors="replace")
     for key, value in (("user.name", "Freeze test"), ("user.email", "test@example.invalid"),
                        ("core.autocrlf", "false")):
         freeze.git(tmp_path, "config", key, value)
