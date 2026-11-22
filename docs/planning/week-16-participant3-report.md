@@ -6,6 +6,27 @@ Branch: `codex/week16-participant3-release`, based on accepted main
 
 ## Delivered
 
+### Current integration and CI status (2026-11-22)
+
+Main `75ccb6c2557b0f7cd1c84f78ff4a280d3a38ffbc` includes #63 and #64 and is
+merged into this candidate. Workflow conflicts retain the Ubuntu 24.04 fallback
+and all inherited verification/diagnostic steps. The native API Docker job now
+removes a stale `freight-api-native` before starting and always removes its
+container after diagnostics, including when the packaged EU check fails.
+
+Both component inventories are reconciled with this integration. Backend/ML
+runtime bytes are unchanged; router differences are limited to the previously
+documented Python dependency and TCP readiness fixes. Router-owner review of
+those differences remains required through pending #66. Historical benchmark
+measurements below retain their original revisions.
+
+At the owner's request, repository Actions are disabled and the temporary local
+runners, registration, credentials and rehearsal infrastructure were removed.
+No self-hosted runner or live demo is currently maintained on the owner's PC.
+The CI/billing and local-demo descriptions below are historical evidence, not
+current service availability or a claim of a green final CI run. No release tag
+or prerelease has been published.
+
 - Canonical Git Backend/ETL/ML inventory and read-only checker with staged,
   untracked, deleted and working-tree drift rejection.
 - Independent-process synthetic model reproduction with pinned dataset/model,

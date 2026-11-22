@@ -1,0 +1,21 @@
+{
+  "revision": "202611160001",
+  "catalog": "database/docs/week-15-schema.json",
+  "files": {
+    "database/docs/week-15-schema.json": "87039480a759f0b6a923f5cbd9b24006c39588dc197a8c40aa8de4f146ec24f5",
+    "database/queries/week16/affected.sql": "a02adc98cfe58dd2ed944bbaa83dec383f10a6e31e80da3bdebeacfdbfeff551",
+    "database/queries/week16/context.sql": "4bfda514764f30b3d351fdc23b74326991c21b58558b950a814bbb4d847934fd",
+    "database/queries/week16/eu-freight.sql": "e0be25e6d825445d7da5428bc2732c7fffacb15e6e62873f54d6cf7934632d26",
+    "database/queries/week16/exposure.sql": "642fbbdedce36876561eef24eafd2b65f911cacdae7308ccac77f36a3a193b02",
+    "migrations/versions/202609250001_week2_foundation.py": "6dffe9755a81d96d51ee2e0703b7fba71f2b14b79f3c9aa50ed3c81b28b194a4",
+    "migrations/versions/202610120001_week4_postgis_roads.py": "21679bca885eb957fea4e641adb29f3ecbff82cfca179d8cb8a614dba026803a",
+    "migrations/versions/202610140001_week5_hazards.py": "160c2ca9c877c177fdf896034d152b08337fb7c69c79fd95d518a3acacfb03ec",
+    "migrations/versions/202610150001_week6_impacts.py": "adb5016836ec25f618862f9f74f5ab2458adac1c965f18b6dac33a8a7eacfd14",
+    "migrations/versions/202610200001_week7_od_routes.py": "c5c333d8877bf35b16fceabb313ee5671ba86614f2a3ee85e56c5b3c47eaaa6c",
+    "migrations/versions/202610220001_route_immutability.py": "ae0a9544bfaa0653e7c5cd293e7f39b9bcb39c19f0af69741218bf389512be02",
+    "migrations/versions/202610230001_week8_integrity.py": "5e20f8f638ae3175313f156a106aa821d2b206ecffac178c5aafc3cf3000dfab",
+    "migrations/versions/202611090001_week11_scenarios.py": "63b4d99f0f6ba26d4687ff7e85c4aeca56d30dc987af0dfdf09506585cc12a30",
+    "migrations/versions/202611100001_week12_model_registry.py": "89216ff4fc1f8b9894069466afdfdb92dc401fa221d84249f3b91b6948177fc5",
+    "migrations/versions/202611160001_week14_scenario_guard.py": "5ed78ec8fdfb2a10e675801e0e88ee76485eeb76e5586104dcc0972cac68e3b6"
+  }
+}
