@@ -15,7 +15,8 @@ removes a stale `freight-api-native` before starting and always removes its
 container after diagnostics, including when the packaged EU check fails.
 
 Both component inventories are reconciled with this integration. Backend/ML
-runtime bytes are unchanged; router differences are limited to the previously
+runtime bytes are unchanged; its inventory adds the inherited ETL freeze test
+(164 files total). Router differences are limited to the previously
 documented Python dependency and TCP readiness fixes. Router-owner review of
 those differences remains required through pending #66. Historical benchmark
 measurements below retain their original revisions.
@@ -26,6 +27,12 @@ No self-hosted runner or live demo is currently maintained on the owner's PC.
 The CI/billing and local-demo descriptions below are historical evidence, not
 current service availability or a claim of a green final CI run. No release tag
 or prerelease has been published.
+
+Review-fix validation: 39 targeted Backend/ML/router/ETL/OpenAPI tests passed.
+All six workflow YAML files parse; both cleanup scripts pass Bash syntax and
+four mocked existing/missing-container scenarios. No containers or runners were
+started for these checks. Both recaptured component integrity checks pass; the
+router inventory deliberately retains pending #66 for owner review/integration.
 
 - Canonical Git Backend/ETL/ML inventory and read-only checker with staged,
   untracked, deleted and working-tree drift rejection.

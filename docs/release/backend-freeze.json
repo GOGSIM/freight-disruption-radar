@@ -1,6 +1,6 @@
 {
-  "accepted_main": "3cafb9ea021b23abe7151f97e00616728fcd698e",
-  "component_sha256": "c2aed91ad75f87f887dd5bea8a9af689ff4427b4ea5eeb6b3ce9eca64ff55419",
+  "accepted_main": "75ccb6c2557b0f7cd1c84f78ff4a280d3a38ffbc",
+  "component_sha256": "d0d99d317af6eae4199c4a3b8e972a32320ef1f9ac1172410f174ba79011d6e0",
   "files": {
     ".gitattributes": {
       "bytes": 584,
@@ -567,6 +567,11 @@
       "git_blob": "812fe015b0bdd7e5b2cd8b6ec3a31e002f2bd612",
       "sha256": "1d0c0d43d242fad374ad8ba9ab75d385c02e32ff5aa7e2a629df3f8d4d53b208"
     },
+    "etl/tests/test_week16_freeze.py": {
+      "bytes": 2135,
+      "git_blob": "fb714f37f0d3a58c231858cbf4cd3b641d8a1225",
+      "sha256": "07e5e054d23133e176456c1603e1c32e63603e3707be82d7b6624586e8e33d6d"
+    },
     "etl/transforms/.gitkeep": {
       "bytes": 0,
       "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
@@ -819,16 +824,7 @@
     }
   },
   "format": "backend-ml-component-freeze-v1",
-  "pending_integrations": [
-    {
-      "head_sha": "5368beda87e73359bbd93ea2054d5a32df60d4d8",
-      "pr": 63
-    },
-    {
-      "head_sha": "871289027b600bf4288371f4a324094df08fb085",
-      "pr": 64
-    }
-  ],
+  "pending_integrations": [],
   "scopes": [
     ".gitattributes",
     "backend/app",
@@ -858,7 +854,7 @@
     "Dockerfile.api",
     "compose.yml"
   ],
-  "source_commit": "f6bbc6cb8e5d5fb55c79c8da560dadf289d98eaa",
-  "source_tree": "b7d7c5ad4b818bbb026b1305fc957b01c50ff6ab",
+  "source_commit": "14a2433001f466bbcc37702be561cd29d28bf2d0",
+  "source_tree": "784918b54d45ea43d0e5c70c2bbda50e7811fd47",
   "status": "component-candidate"
 }

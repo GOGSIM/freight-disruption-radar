@@ -29,7 +29,8 @@ This component inventory is not permission to tag or a statement of joint accept
 
 After integrating main `75ccb6c2557b0f7cd1c84f78ff4a280d3a38ffbc` (#63/#64),
 the Backend/ML inventory is recaptured against that accepted main. Its frozen
-runtime bytes are unchanged. Those merged PRs no longer appear as pending;
+runtime bytes are unchanged; the inventory now includes 164 files, adding the
+inherited `etl/tests/test_week16_freeze.py` regression. Those merged PRs no longer appear as pending;
 this does not grant release approval or participant 2 sign-off on the overlapping
 lock/Compose fixes. The router inventory records #66 as its remaining dependency.
 
