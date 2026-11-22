@@ -25,6 +25,13 @@ jobs:
           python -m scripts.bootstrap_demo
           cp data/processed/w15-rehearsal.json data/processed/w15-rehearsal-first.json
           python -m scripts.bootstrap_demo --skip-build
+      - name: Save rehearsal report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week15-rehearsal
+          path: data/processed/w15-rehearsal*.json
+          if-no-files-found: ignore
       - name: Collect Compose diagnostics before cleanup
         if: failure()
         shell: bash
@@ -39,13 +46,6 @@ jobs:
           name: week15-startup-diagnostics
           path: data/processed/w15-diagnostics/
           if-no-files-found: warn
-      - name: Save rehearsal report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: week15-rehearsal
-          path: data/processed/w15-rehearsal*.json
-          if-no-files-found: ignore
       - name: Remove isolated CI demo project
         if: always()
         run: docker compose -p freight-w15-demo down -v --remove-orphans

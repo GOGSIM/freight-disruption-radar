@@ -119,6 +119,28 @@ probe passed. Its CI job saves JSON or failure logs before removing only its
 randomly named test container. This Compose change is another explicit freeze
 exception requiring participant 2 review and router inventory reconciliation.
 
+## Final local candidate evidence
+
+Clean checkout `f0d49e70a369dc224ded4a1f8831fe713e04aefa` installed all 51 locked
+packages into a fresh venv and completed first and repeat Docker startup on new
+project `freight-w16-p3-tcp-20261122`, ports 18024/18025/15424. Both JSONs and
+the delayed-initialization regression report have `status: ok`, the same commit
+and `tracked_or_untracked_changes: false`. All EU values/release IDs remained
+unchanged on repeat. The final 163-file integrity check and 20 targeted tests passed.
+
+- `data/processed/w16-tcp-first.json` SHA-256:
+  `7bae4cc396c274f23ba741bb25ca5f1e8b0d4a448cf9bbdda690a7fcacf2ebb0`.
+- `data/processed/w16-tcp-repeat.json` SHA-256:
+  `db384fcce65320f8dc7c1c139a700253277775cd1480f54f4a666fae37882f69`.
+- `data/processed/w16-tcp-final-regression.json` SHA-256:
+  `4a4df5b5e38a5c7065c304a30619b2e4422bd6576d168317496fa1499fc201fc`.
+
+These runs used the verified original ZIP and available Docker layer cache;
+the Python venv and database volumes were new. Earlier rehearsal projects were
+stopped with volumes preserved. The final demo remains at `http://localhost:18025`.
+Later workflow-order and dependency-metadata changes do not alter frozen runtime;
+joint final-main CI and all reviews remain required before tag.
+
 ## CI blocker
 
 [PR #66](https://github.com/GOGSIM/freight-disruption-radar/pull/66) is draft.
@@ -131,6 +153,12 @@ and rerun all required workflows on the final candidate. No spending settings
 were changed and no repeated reruns were requested.
 
 ## Outstanding shared gates
+
+Participant 1's W16 DB freeze was found in open [#64](https://github.com/GOGSIM/freight-disruption-radar/pull/64),
+head `c248e5e4ecc59a1d2ef281604039ebe0f8ff8be6`. Both #63 and #64 are recorded
+as pending integrations. Its SQL/browser CI additions stay with participant 1;
+this branch places failure diagnostics after the original report upload to
+avoid the overlapping workflow insertion conflict, while retaining pre-cleanup logs.
 
 At initial implementation, #63 is draft at
 `874140e002b08a292cef9d7213a18105b0489cdb`. #61 is already merged; #63 still

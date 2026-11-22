@@ -5,7 +5,8 @@ Unchecked items block publication; a component integrity check alone cannot rele
 
 ## Integration and reviews
 
-- [ ] Participant 1 accepts W16 DB freeze, final SQL/PostGIS queries and demo analytics.
+- [ ] Participant 1 [#64](https://github.com/GOGSIM/freight-disruption-radar/pull/64)
+  accepted: DB freeze, final SQL/PostGIS queries and demo analytics.
 - [x] W15 #59 and #61 accepted in base main `3cafb9ea021b23abe7151f97e00616728fcd698e`.
 - [ ] Participant 2 #63 accepted; router inventory updated after #61 integration.
 - [ ] Participant 3 freeze changes reviewed and merged via PR.
