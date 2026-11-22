@@ -5,7 +5,7 @@ on:
     branches: [main]
 jobs:
   integrity-and-restore:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     services:
       postgis:
         image: postgis/postgis:18-3.6

@@ -7,7 +7,7 @@ on:
 
 jobs:
   repository-sanity:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Required files
@@ -44,9 +44,11 @@ jobs:
             echo 'Raw/processed data must not be tracked'
             exit 1
           fi
+      - name: Verify routing component candidate integrity
+        run: python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json
 
   python-bootstrap:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -79,7 +81,7 @@ jobs:
             --report /tmp/model-comparison.json
 
   cpp-bootstrap:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -97,7 +99,7 @@ jobs:
         run: ctest --test-dir build/cpp-router --output-on-failure
 
   cpp-pybind:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -152,7 +154,7 @@ jobs:
           python -m pytest backend/tests/test_week14_routing_checkpoint.py backend/tests/test_week14_routing_geometry.py -q
 
   docker-api-native:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Build API image with native router
@@ -210,7 +212,7 @@ jobs:
         run: docker exec freight-api-native python -m pytest backend/tests/test_week10_eu_routing.py -q
 
   frontend-bootstrap:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -232,7 +234,7 @@ jobs:
           npm run build
 
   db-bootstrap:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -359,7 +361,7 @@ jobs:
           alembic upgrade head
 
   week8-compose:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Build and start clean synthetic MVP
