@@ -5,7 +5,7 @@ on:
     branches: [main]
 jobs:
   windows-encoding:
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(vars.CI_WINDOWS_RUNNER || '["windows-latest"]') }}
     env:
       PYTHONUTF8: "0"
     steps:
@@ -20,7 +20,7 @@ jobs:
           python -m pytest etl/tests/test_week15_docs_encoding.py etl/tests/test_week16_freeze.py -q
           python -m scripts.verify_week16_db --files-only
   schema-and-sql:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     services:
       postgis:
         image: postgis/postgis:18-3.6
