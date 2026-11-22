@@ -5,7 +5,7 @@ on:
     branches: [main]
 jobs:
   windows-encoding:
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(vars.CI_WINDOWS_RUNNER || '["windows-latest"]') }}
     env:
       PYTHONUTF8: "0"
     steps:
@@ -18,7 +18,7 @@ jobs:
       - name: Check CLI file IO on Windows and cp1251
         run: python -m pytest etl/tests/test_week15_docs_encoding.py -q
   schema-and-sql:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     services:
       postgis:
         image: postgis/postgis:18-3.6
