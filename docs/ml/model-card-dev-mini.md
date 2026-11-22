@@ -40,6 +40,13 @@ data/processed/w15-model-features.jsonl --artifact-dir ml/artifacts/w15-check
 
 ## Limitations and review
 
+W16 reproduction confirmed a serialization distinction: the values above were
+generated on Windows with CRLF feature JSONL. The unchanged Linux image writes LF,
+giving dataset SHA-256 `9f02d6f7bd25c9a62b17c1cfa2e7b63603ca5017314b03d3d341841f7b4ce1ec`
+and model `logistic_regression-risk-features-v1-dcba55ddd2bb`. The normalized LF
+content is identical. See [freeze policy](../release/backend-freeze.md); reports
+record the actual byte identity rather than claiming one cross-platform model ID.
+
 The proxy label shares ingredients with some input features, and the tiny
 synthetic sample has narrow geography and hazard coverage. Scores must not be
 presented as validation on real freight operations. No EU model is approved:

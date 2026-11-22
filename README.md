@@ -6,6 +6,11 @@
 
 ## Содержание
 
+W16 участника №3: [Backend/ML freeze](docs/release/backend-freeze.md),
+[приёмка и выпуск v1.0.0-rc1](docs/release/week16-checklist.md),
+[отчёт и оставшиеся условия](docs/planning/week-16-participant3-report.md).
+Это подготовка релиз-кандидата; публикация требует совместной приёмки.
+
 Материалы W15 участника №1: [ER, словарь данных, SQL и DB performance](database/docs/week-15-database.md).
 Документация сверяется с чистой мигрированной PostGIS отдельным CI; общая clean-clone репетиция остаётся совместной приёмкой.
 

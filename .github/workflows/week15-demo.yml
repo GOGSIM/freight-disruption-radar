@@ -25,6 +25,20 @@ jobs:
           python -m scripts.bootstrap_demo
           cp data/processed/w15-rehearsal.json data/processed/w15-rehearsal-first.json
           python -m scripts.bootstrap_demo --skip-build
+      - name: Collect Compose diagnostics before cleanup
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p data/processed/w15-diagnostics
+          docker compose -p freight-w15-demo ps --all > data/processed/w15-diagnostics/compose-status.txt 2>&1 || true
+          docker compose -p freight-w15-demo logs --no-color --timestamps > data/processed/w15-diagnostics/compose.log 2>&1 || true
+      - name: Save failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week15-startup-diagnostics
+          path: data/processed/w15-diagnostics/
+          if-no-files-found: warn
       - name: Save rehearsal report
         if: always()
         uses: actions/upload-artifact@v4
