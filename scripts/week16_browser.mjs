@@ -28,6 +28,14 @@ try {
     p.period_start === q.period_start && p.period_end === q.period_end);
   assert.ok(period >= 0);
   const number = async selector => Number((await page.locator(selector).innerText()).replace(/[^\d.,-]/g, '').replace(',', '.'));
+  const assertNoOverflow = async name => {
+    const {scrollWidth, viewportWidth} = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+    }));
+    assert.ok(scrollWidth <= viewportWidth,
+      `${name}: page width ${scrollWidth}px exceeds viewport ${viewportWidth}px`);
+  };
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({width, height: 900});
     await page.goto(`${frontend}/mvp.html`);
@@ -43,6 +51,7 @@ try {
     assert.equal(await number('#affected-count'), report.mvp.affected_edges);
     assert.match(await page.locator('#map-data-note').innerText(), /синтетич/);
     assert.equal(await page.locator('#map canvas').count(), 1);
+    await assertNoOverflow('MVP');
     await page.screenshot({path: `${output}/mvp-${width}.png`, fullPage: true});
     await page.goto(`${frontend}/international.html`);
     await page.waitForFunction(() => document.querySelector('#eu-status').dataset.state === 'ready');
@@ -53,6 +62,7 @@ try {
     for (const id of Object.values(report.eu.release_ids)) {
       assert.ok((await page.locator('#eu-releases').innerText()).includes(String(id)));
     }
+    await assertNoOverflow('EU');
     await page.screenshot({path: `${output}/eu-${width}.png`, fullPage: true});
     results.push({width, mvp: 'ok', eu: 'ok'});
   }

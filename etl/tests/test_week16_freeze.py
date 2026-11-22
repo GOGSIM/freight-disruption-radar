@@ -16,11 +16,16 @@ def frozen(tmp_path):
     return tmp_path
 
 
-def test_checkout_line_endings_do_not_change_freeze(frozen):
+@pytest.mark.parametrize('checkout_newline', [b'\n', b'\r\n'])
+def test_checkout_line_endings_do_not_change_freeze(frozen, checkout_newline):
     manifest = check.verify_files(frozen)
     for name in manifest['files']:
         path = frozen / name
-        path.write_bytes(path.read_bytes().replace(b'\n', b'\r\n'))
+        # Simulate either Unix or Windows checkout before preparing the fixture.
+        source = path.read_text(encoding='utf-8').encode('utf-8')
+        path.write_bytes(source.replace(b'\n', checkout_newline))
+        normalized = path.read_text(encoding='utf-8').encode('utf-8')
+        path.write_bytes(normalized.replace(b'\n', b'\r\n'))
     assert check.verify_files(frozen) == manifest
 
 
