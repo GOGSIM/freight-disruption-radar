@@ -240,6 +240,12 @@ flowchart LR
 
 Геометрии API используют WGS84 (`EPSG:4326`); ID рёбер передаются строками для точности `bigint` в JavaScript. Схема БД меняется через Alembic; `database/ddl` — справочный слой. Контракты графа описаны в `contracts/graph-snapshot-v0.md` и `contracts/graph-loader-v0.md`.
 
+Документация маршрутизатора W15: [архитектура C++](docs/routing/cpp-architecture.md),
+[Dijkstra/A*/risk-aware](docs/routing/algorithms.md), [benchmark и raw samples](docs/benchmarks/week-15-router.md),
+[Scenario UX и репетиция](docs/routing/scenario-rehearsal.md). Сборка native-модуля:
+[cpp-router](cpp-router/README.md). Статус приёмки и открытые командные условия:
+[отчёт №2](docs/planning/week-15-participant-2-report.md).
+
 | Метод | Путь | Назначение |
 |---|---|---|
 | `GET` | `/health/live`, `/health/ready` | состояние процесса и готовность БД/API |
