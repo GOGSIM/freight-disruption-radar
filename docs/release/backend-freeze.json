@@ -1,0 +1,854 @@
+{
+  "accepted_main": "3cafb9ea021b23abe7151f97e00616728fcd698e",
+  "component_sha256": "9c4d2fd5638ada614968c8b5c4328405ef6b5d7c84cfe1559903dc9009947ad8",
+  "files": {
+    ".gitattributes": {
+      "bytes": 584,
+      "git_blob": "3faf1efee9670bf67ed306e86d4ec0ac3c4fa3a2",
+      "sha256": "bc61cf09d91952d040c768dc84760716a87b4d4a72b245b3e20dc0b5c2629d7f"
+    },
+    ".python-version": {
+      "bytes": 6,
+      "git_blob": "82920a35c561b1f0a68a39c5b6f982e088c12790",
+      "sha256": "820546ad7b6e74ec7055a089cd35d427e38e6032fa6439b596cae9262b7a8743"
+    },
+    "Dockerfile.api": {
+      "bytes": 1654,
+      "git_blob": "5677b636946ef46e8455b53ce3c73c003a452fca",
+      "sha256": "abd97c99b802d67cda060db445bb3ea639dc553c5a7f5a0165f23a50a2d84cd5"
+    },
+    "alembic.ini": {
+      "bytes": 639,
+      "git_blob": "d8d658c14155f789fbf715de5990ccc42a4892fa",
+      "sha256": "232b4827aededacd141efc95dd35cfb51f3fcd7b8617edf2241ff8ea1922565d"
+    },
+    "backend/app/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "backend/app/__init__.py": {
+      "bytes": 34,
+      "git_blob": "c6fe031ae38e9ac3ff57a0c6a2ad10d40714202c",
+      "sha256": "3b9ae9822355ab7f01f86ac3cff96f55cf6942a700b3d386cb5a0856202c7bd1"
+    },
+    "backend/app/api/__init__.py": {
+      "bytes": 20,
+      "git_blob": "b05dfd6323bde9e0934a9753cc97b5a893607945",
+      "sha256": "1b7f425aa86f0f313b2dcda0c4d3b3d505af9cad85a5adb5ff84e9f591659356"
+    },
+    "backend/app/api/v1/__init__.py": {
+      "bytes": 30,
+      "git_blob": "0a30387c57c5c2b50cd34af2ef284bb7ae83d7c0",
+      "sha256": "15633388a948585d1defa8eac1a8d18d032682631bc7cd02ff55a30934320d01"
+    },
+    "backend/app/api/v1/router.py": {
+      "bytes": 13799,
+      "git_blob": "694d6ed4afbb6c298528aea7dba11e67ce76d718",
+      "sha256": "49817484cbd0f7f9c4d788565f78441e6815ddb594f20c01269041ce0af1dab1"
+    },
+    "backend/app/db.py": {
+      "bytes": 19409,
+      "git_blob": "c1a678124e27c3063742fd4f0aa4535ad9a9298a",
+      "sha256": "c02e5a8a1372ee5f3e8958117dfa7e0ad8d4a34f64d2d96aeacab3a4d9d9a82d"
+    },
+    "backend/app/fixtures.py": {
+      "bytes": 383,
+      "git_blob": "520e26fbf83557e7ddf165848daa9266286fecc0",
+      "sha256": "84fd1a0a3f6d2d2c7141958526082fbcc98a0dc1a0cd47d7efab6a93a1fe38bd"
+    },
+    "backend/app/hazards.py": {
+      "bytes": 8712,
+      "git_blob": "106061e1368ad7724456d456d0b6cc68e9d26dcc",
+      "sha256": "779cd95f38abe95abe27c8ba17350d7bdd66f1ab7de903779f9e1362f94d576a"
+    },
+    "backend/app/international.py": {
+      "bytes": 9013,
+      "git_blob": "7f7519dba60fa625be6878d4c7537f919089495f",
+      "sha256": "1ee74cdd5916348cb67c9ebc42289618ba4a7933b83f269c033f8c5d30eb049b"
+    },
+    "backend/app/main.py": {
+      "bytes": 8878,
+      "git_blob": "d0d72053ff9eca815f06deb9ad769edf17fd711c",
+      "sha256": "5afe88946df40dcc9f632c146fe292a58b9bb0481c7b4aa409c7d33c6bc43949"
+    },
+    "backend/app/models.py": {
+      "bytes": 5260,
+      "git_blob": "1499430867ac42a229b4afec22ff4f9bc2bb5642",
+      "sha256": "212688c07151c79a9ddca977bd0c3ed425772f655f5a85373b8ce48b075d5b61"
+    },
+    "backend/app/mvp.py": {
+      "bytes": 10974,
+      "git_blob": "953428bd407ca8c2a4287e25eeba03895ad5bbf0",
+      "sha256": "2f60373eb4f544f6ab26d701cdab1fafe68edf9028552421e107932bd08576d7"
+    },
+    "backend/app/risk.py": {
+      "bytes": 3862,
+      "git_blob": "577cf65cd070928b337983fe87f989335313b875",
+      "sha256": "a4ce2f30370f190c5b97ce256d5bc074abd67957154b93b7b8c6eff4b37f90bd"
+    },
+    "backend/app/route_diagnostics.py": {
+      "bytes": 13520,
+      "git_blob": "33c26299456a5c8ef8c2488a8ebb5fe075c825f9",
+      "sha256": "4ea0fa5cea90712ecff557ec0f3dc994b1b3e6f1b8a34a126882f653a8492b08"
+    },
+    "backend/app/routing.py": {
+      "bytes": 20360,
+      "git_blob": "bb89ef0ba2dc64a086c796450b4a95c472cfbe2a",
+      "sha256": "6df2baf9a00ecfd32b9dde1fe0ad7a8bbd776a4ec9db4be4eb9382abd72b7b4b"
+    },
+    "backend/app/scenario_store.py": {
+      "bytes": 3607,
+      "git_blob": "dd0f72e60a8c47af55ad0c3974f62dbc3edbe2ae",
+      "sha256": "d68b5928e336b8b6818f4e637b77e9b6e5486b0aee44a764643c8dd04d0b7fdc"
+    },
+    "backend/app/scenarios.py": {
+      "bytes": 17335,
+      "git_blob": "c6c12b70c7d045c9d278c74060ff9e661a3e549a",
+      "sha256": "b88a4f01f868df74e1cc965e2221aaa1f947a87079657c8bd0e8ccf7a275b2b4"
+    },
+    "backend/app/schemas.py": {
+      "bytes": 13111,
+      "git_blob": "174fa1b3f05eea07022e54a513e834fc3b5373b0",
+      "sha256": "a4307c5cca1afe07f386cab7ff331903ef9f3b43f87a4ae1569a2a2ee4fa466e"
+    },
+    "backend/app/settings.py": {
+      "bytes": 2970,
+      "git_blob": "1233d1764c0ddf703d7fe661547dbf664cf40d18",
+      "sha256": "6f590359e79616a4f328d2d03e730220499cd4e7f27fff561a3188fb5f2e5bfb"
+    },
+    "backend/bootstrap.py": {
+      "bytes": 10738,
+      "git_blob": "6e4eeae4a5618dd03ede4b784652a796c5c8b443",
+      "sha256": "ef8e922b2083006068a4bd8f13a8133ce82d98bf3220de2f6146f9281b679bd0"
+    },
+    "compose.yml": {
+      "bytes": 2756,
+      "git_blob": "ca87870c51b03e7d7e5f4ba69b0af533335da6b0",
+      "sha256": "8604cc565af85c7f46a11a78ff8f658f59534e72745962e54f41274aef7916fe"
+    },
+    "contracts/README.md": {
+      "bytes": 4550,
+      "git_blob": "cdbe6ad7d586eee85238bd0fa02f2ff6e2e25510",
+      "sha256": "beeae2dbb301ffce955ee0da52f065d9dd9c00e9462124f20f18f711bde708f2"
+    },
+    "contracts/data-packs/eu-nl-de-be-2024/boundaries.json": {
+      "bytes": 585,
+      "git_blob": "347f059ad53e1e029e59c18da530751fd3259969",
+      "sha256": "32809a60d5200e4012aa81f80a562027a62a938ee8f85f425f63f58511ec0b38"
+    },
+    "contracts/data-packs/eu-nl-de-be-2024/demo-archive.json": {
+      "bytes": 417,
+      "git_blob": "4f9662c852f5d66f3e047a7cb67cd6fba7465ff2",
+      "sha256": "c757f156b52608af8ef2003080775b0dbef7dd8fad7b7fac0276aae0f3e81cd3"
+    },
+    "contracts/data-packs/eu-nl-de-be-2024/gdacs-manifest.yaml": {
+      "bytes": 693,
+      "git_blob": "7824699eb3436198eac043ea36a2cbbd0bbc5536",
+      "sha256": "90ac9486c37dac3e25081d9876e95dd3147f03cda359b2d3a87d69046cb80929"
+    },
+    "contracts/data-packs/eu-nl-de-be-2024/manifest.yaml": {
+      "bytes": 944,
+      "git_blob": "10e8467eb63f29783701098dfe7545f3c329203d",
+      "sha256": "328a7bb7ce6b2c2cc604fe5eb0115c60d8b189cf575915f03c1a945303c803f8"
+    },
+    "contracts/examples/api-error.json": {
+      "bytes": 219,
+      "git_blob": "6da93dd1ecf6490958755d8130c69373a95a46b9",
+      "sha256": "cae98bb352d4f6fef4d117c7a23a7664e79b54d2f941f927f46015890410929b"
+    },
+    "contracts/examples/data-packs.json": {
+      "bytes": 534,
+      "git_blob": "1fcea08c2bf469e0a746dcb80750f6e1ef71c931",
+      "sha256": "e447a9b8d7ab6a62a71580b185f852a9f7ec016252b22a6a06cc66660015d489"
+    },
+    "contracts/examples/demo-state.json": {
+      "bytes": 3953,
+      "git_blob": "639daf73eddae93ad592dfac41379595849d596f",
+      "sha256": "8671dd76768717c47f3cb9971964022df2077792ef7b60aa675d2a326ecdef39"
+    },
+    "contracts/examples/freight-flows-preview.json": {
+      "bytes": 507,
+      "git_blob": "a5eef152e85526aee5c8ec52d170e070317c05e4",
+      "sha256": "623ae7c399a80cfc345caeeeb750cfab4c4df2c84adde3ca5bd895baa2b9e08f"
+    },
+    "contracts/examples/freight-summary.json": {
+      "bytes": 308,
+      "git_blob": "5a861af16ef6ddcac821d6c9d216246a0f4d2850",
+      "sha256": "4aa38e41d541f1df0babb698abe461285ec5331c2c16d6786a1b9fe6a8657e88"
+    },
+    "contracts/examples/hazard-detail-preview.json": {
+      "bytes": 211,
+      "git_blob": "ee0cd006e4fd9adfbb6896a727020749b6b6feab",
+      "sha256": "1e0865a4b1806855fc8af1da5e5da536037c87e389e82ee7bab7885b6d323115"
+    },
+    "contracts/examples/hazard-detail.json": {
+      "bytes": 237,
+      "git_blob": "c9d1dc15394c04708886df427da90e5939170d50",
+      "sha256": "06b1aeae318b75473b4fa37f1970ec020db851ed8d4eecec26bbc7bff561d5ae"
+    },
+    "contracts/examples/hazard-exposure.json": {
+      "bytes": 360,
+      "git_blob": "1352e881db257baccaf216e22ac58a11c384ca86",
+      "sha256": "585704398968fd8086da08f7cb7c15b78966af34e86300940f8a0e5b653f0616"
+    },
+    "contracts/examples/hazards-preview.json": {
+      "bytes": 576,
+      "git_blob": "bac8a35f7ab03b2b91f0b461c928d0ea52fee420",
+      "sha256": "460c8bc8c9cf9ade51ef6b7870261ec2633a59988e1f3760c71b0bdc925067e5"
+    },
+    "contracts/examples/hazards.json": {
+      "bytes": 1179,
+      "git_blob": "706eed05f1c3a0b91b5d2688b0a40746614d3faf",
+      "sha256": "ab988037b35b4eaa018b59e4d4dba219f5313fdb285bd347bbfb491ef5476a97"
+    },
+    "contracts/examples/regions.json": {
+      "bytes": 163,
+      "git_blob": "ff68c2caee42b543eaa936f3c32a8fc34b64ae74",
+      "sha256": "4d2a57c49f0adb3dfbd5f48528861b95da9c082aec5dcf66bbc4c4768d1125a2"
+    },
+    "contracts/examples/risk-explanation.json": {
+      "bytes": 801,
+      "git_blob": "6c307034a5ddd912717d5add21317d7562608dd2",
+      "sha256": "2f90c67a3a8073ec4faac3c8a137116040fa5749ed124c0696f2a7ec0942236b"
+    },
+    "contracts/examples/risk-predict-request.json": {
+      "bytes": 124,
+      "git_blob": "55ae1dc8efe06080be68b7bab685cabddecb5779",
+      "sha256": "105bdd3acfcbde8ec7a264eb6358d0fde66c07e067bebb42527d8d631a4fa2da"
+    },
+    "contracts/examples/risk-predict-response.json": {
+      "bytes": 400,
+      "git_blob": "092ae58d119b61468c07c2824d3d751133ab906d",
+      "sha256": "5e79078c99ebbf7e964b7475709a79f2c3f10328907324d24f563effbabd9b7a"
+    },
+    "contracts/examples/risk-prediction.json": {
+      "bytes": 338,
+      "git_blob": "74a85279bcb7c426e4cc1716332aa718b5809536",
+      "sha256": "7b9ed3f7acddfa5912a374e0cab9ec43c45f7a737270611337568f7504115c61"
+    },
+    "contracts/examples/roads-preview.json": {
+      "bytes": 3828,
+      "git_blob": "2fa264516ad563726de6db56696b632ecd46191e",
+      "sha256": "e93186c53fe75a366d3779b8dfaf064e88b75b4b341af50a9a872dff8e5f8bd9"
+    },
+    "contracts/examples/route-comparison.json": {
+      "bytes": 1049,
+      "git_blob": "4c8e5698603a01ca08c623f6c52c0365826e97de",
+      "sha256": "d393a3bc74e9e47b370e6695d14a21c9b4c94174fea37447218b07df690294b8"
+    },
+    "contracts/examples/route-presets.json": {
+      "bytes": 322,
+      "git_blob": "9ff3bbe5633437d1a520da760dc5547d8a614520",
+      "sha256": "e2bae0971aa02d26a69b5331f44e3922fbf6e7066d8067fc07e0a6f0f13d706a"
+    },
+    "contracts/examples/route-request.json": {
+      "bytes": 311,
+      "git_blob": "eb74ac42969af4fb06258c4fbf36def227e59a35",
+      "sha256": "788088eee426fca8a305311d58f1f3380a9c788820fc723c9781892d281288ab"
+    },
+    "contracts/examples/route-result-v0.json": {
+      "bytes": 134,
+      "git_blob": "d2975752bb139db65a553a44caf018c94dd999e6",
+      "sha256": "ac13c89b5187ffcf0759a40ee24cdafbd9a05ad0c631c8e1565a0d2a162f5349"
+    },
+    "contracts/examples/route-result.json": {
+      "bytes": 221,
+      "git_blob": "9d7896a0ae71b2b98cc663085c60ec66be30325a",
+      "sha256": "4bb4a73c0c46a783402d15c18bad30f06de83806655bdab6a481c94071353150"
+    },
+    "contracts/examples/route-risk-diagnostics.json": {
+      "bytes": 12285,
+      "git_blob": "185b3316aec67bee794c8a0ac19265a7e3c73e97",
+      "sha256": "1e5a86e6c1507080916435b3a260fa7a48c667577d66b45079a2a89be955209a"
+    },
+    "contracts/examples/scenario-create.json": {
+      "bytes": 196,
+      "git_blob": "5cc72771c06754fa3ef80a7f0c9c44fcf649769a",
+      "sha256": "4024b25df65887a23d203c9ee33c9b3328b6d1c96da81e144fe81839ba6e6e13"
+    },
+    "contracts/examples/scenario-resolve-edges.json": {
+      "bytes": 87,
+      "git_blob": "a496d1b3f52dc261230da923007967f8052e15ac",
+      "sha256": "deed979cfc80994f0d7b460e35f4c2f03e0d16119e608006a5fa8084de2d54b1"
+    },
+    "contracts/examples/scenario-route-request.json": {
+      "bytes": 142,
+      "git_blob": "2f0b64eb1a32fa5103a62288668e1bfd974bd0ae",
+      "sha256": "bb46a355198478e2774d8d12c14db25ca6d49149737fe9e60728e484366121f6"
+    },
+    "contracts/freight-exposure-v1.md": {
+      "bytes": 2482,
+      "git_blob": "3c97d0092973ad9ccf85447c9e13a2d70af236c3",
+      "sha256": "c665f99744a205696c898ade64f766d85b3578943320c6464ccc0f3cbeada896"
+    },
+    "contracts/graph-loader-v0.md": {
+      "bytes": 5044,
+      "git_blob": "9264f50692e7085858fdfe2a78deadc99f33dc6d",
+      "sha256": "cf784dd8ae355ed0ab8a17814d1c883e8170ff5347eae25d2f12854b316436e3"
+    },
+    "contracts/graph-snapshot-v0.md": {
+      "bytes": 2239,
+      "git_blob": "400f01d47462e5d25195c499ee71eefe00abb424",
+      "sha256": "b7108c07b7ee49603617fa8b7b5b8ca0681f5dc15f2e5144ed128266b855b098"
+    },
+    "contracts/mvp-response-v1.json": {
+      "bytes": 6653,
+      "git_blob": "657d0e219f82ed861f8691c9cce6806b1bdebc29",
+      "sha256": "5ac5e327494ccebc11e5bbbdb87a865afefaceeb36478dbc2bf52e1abc95e88a"
+    },
+    "contracts/mvp-v1.md": {
+      "bytes": 2872,
+      "git_blob": "724cfd9bb5e4dba2ef9f7ca6f4de383c3506eec6",
+      "sha256": "199bf7cb021ee22cec46e12ed549d720d0e2bcc65f5166a0ff6126bb2b7b09ea"
+    },
+    "contracts/openapi-v1.json": {
+      "bytes": 127152,
+      "git_blob": "218a1ae362ee671935d6a7c5227f9b0996d4f60b",
+      "sha256": "e124819c55d885b91c676fcaa794e0af32ead5c47e3cb421f78eb0016b257b3f"
+    },
+    "contracts/risk-explanation-v1.md": {
+      "bytes": 1034,
+      "git_blob": "06992dd1d2ef3e6ce907d44f67194d77b29a2b64",
+      "sha256": "415bc4b29aa9004060ac2eb709c1781245a003184fb5b53601af7ea99e9e031f"
+    },
+    "contracts/risk-explanations-v1.md": {
+      "bytes": 1851,
+      "git_blob": "7d695b4f99a4db927f8c0cd47e649ec7586c522b",
+      "sha256": "daaad82e8bd9809c859144a0f5bce71893fba231b2e83adad3bccd30543b982c"
+    },
+    "contracts/risk-overlay-v1.md": {
+      "bytes": 1457,
+      "git_blob": "09beb8b5ba9225377f66957256fc9c5e654f810c",
+      "sha256": "db09d231c149386b2eb56cdd80c43bd94b0c0497010f47c17c0cd5120866556f"
+    },
+    "contracts/route-result-v0.md": {
+      "bytes": 3782,
+      "git_blob": "6ffc926bc54594b6120ce9e50ae654588a8cc3cb",
+      "sha256": "91c87b19532a0b21684eea01f5db8fb4abfb94ba897e1ae77f8fbe3898075ccc"
+    },
+    "contracts/route-result-v1.md": {
+      "bytes": 2308,
+      "git_blob": "2bd1d7581a4506f5b2c30912c65d9e49dedc21e9",
+      "sha256": "d5a1b1e28903fb79d0f204633c6e1878e973b9538ea86c7efd0e9b6cc57ffdc6"
+    },
+    "contracts/route-result-v2.md": {
+      "bytes": 8793,
+      "git_blob": "4f1271562671a05d780857f934fcd8832ea48aec",
+      "sha256": "2340630ea9ef9d90f03b9d2498bc61680d28bd24b52344fc83af0fc5684a1d29"
+    },
+    "contracts/route-risk-diagnostics-v1.md": {
+      "bytes": 3895,
+      "git_blob": "833fd6166b17e4f129c66fbc89b665de7e7fecff",
+      "sha256": "a32f2fe9cc2d3682e4a99fe368653edacf518b364ffd78546cb611c95eecb897"
+    },
+    "contracts/scenario-overlay-v1.md": {
+      "bytes": 1466,
+      "git_blob": "1955e62ed87a0eb62bbbac6129e50149ea3a0d4c",
+      "sha256": "eead1a04fb72eac4f6e0aecaf62c03195195ee5b168a8f1b0b4805cbf1ce62e2"
+    },
+    "contracts/scenario-routing-v1.md": {
+      "bytes": 2869,
+      "git_blob": "2729fa2821d37f0ce2a66ce5294e04df9cd728f5",
+      "sha256": "87e5c2af66acf0cd6471521ff2c38629102563dcbc0a5fa27cb0389afbcdad6f"
+    },
+    "contracts/scenario-v1.md": {
+      "bytes": 2412,
+      "git_blob": "2429479e6ac8572932fe12e275fefb5fe2f0aa04",
+      "sha256": "71f8c3f4fbf327f294074e27590e6dcf2b3f32080ff3343345fff9ed5c08c9cb"
+    },
+    "data/sample/dev-mini/README.md": {
+      "bytes": 321,
+      "git_blob": "aa7e857020c898fb1db29729e512b9588f596cf2",
+      "sha256": "071b5fd8b1f7469707fdd43f5231397a68a08704b993e7325c4fa1a7d5719539"
+    },
+    "data/sample/dev-mini/expected-routes.json": {
+      "bytes": 285,
+      "git_blob": "22292f0fc50e5e99cee03343948b6ee1ba234f70",
+      "sha256": "cb6766754ec934bad4dbbaa456039dca0699d3c16306bfd2654589754a93d22e"
+    },
+    "data/sample/dev-mini/fema_disasters.csv": {
+      "bytes": 206,
+      "git_blob": "e5f10c35f028081c1408c010fe1eb7360902888c",
+      "sha256": "2b4a1d84bc156320848bc14c9a3a2e4b87386b6d23afeb647570a6475ab688f8"
+    },
+    "data/sample/dev-mini/freight_flows.csv": {
+      "bytes": 160,
+      "git_blob": "3ac4ccd1ae568bc04e4dceade121f102f82d1564",
+      "sha256": "86caa9ad735669134f234e8f316af86d85ba92fa7f72ce0cb169da385f57a308"
+    },
+    "data/sample/dev-mini/freight_zones.geojson": {
+      "bytes": 1256,
+      "git_blob": "efa64f618a5abab19c7c6eeec403f34d79f98c42",
+      "sha256": "8df2b7365c780cbdbe71d86900f83e1c9ed7e84805ec1097b3ee8692416ef00d"
+    },
+    "data/sample/dev-mini/gdacs_alerts.json": {
+      "bytes": 412,
+      "git_blob": "6b47575b254ca538cbc4fb2cad5897e870314c2b",
+      "sha256": "8dec6e84c9503cce0387c203badda5ade73ed91649450dd6f39826a796d282c3"
+    },
+    "data/sample/dev-mini/hazards.geojson": {
+      "bytes": 760,
+      "git_blob": "4b95107990a34f2b348e1114cee462ae763eda5f",
+      "sha256": "4090f22ca0551e76978536fe7f3d883ea5ad60051ad2f691891a28081214912e"
+    },
+    "data/sample/dev-mini/manifest.yaml": {
+      "bytes": 289,
+      "git_blob": "d1557093e4588b0823b3ae8d1c71fe0713baf8b1",
+      "sha256": "867a2ff3c2e29b1b124672e760086ed18707b264958001218bbdd87ae4b58a2e"
+    },
+    "data/sample/dev-mini/ml/historical-source-v1.jsonl": {
+      "bytes": 10841,
+      "git_blob": "2309f8cf96b33f0796d25e6e42a649eca5191adc",
+      "sha256": "15ebdf7733ca294c851fa8da1bcbe2e069e2aa47f8d687cbd5e748d3a1e429c6"
+    },
+    "data/sample/dev-mini/ml/risk-features-v1.json": {
+      "bytes": 1794,
+      "git_blob": "7bf28baecfd9114b6b3278fe33ac91a55d608001",
+      "sha256": "01261b836b153d4318f38cc8f6706548a1bdefdba37f05bb6466a9c0f5b223f5"
+    },
+    "data/sample/dev-mini/noaa_hazards.csv": {
+      "bytes": 193,
+      "git_blob": "e877d495f33a8676db7d00639fc5033a4c3f2491",
+      "sha256": "46da114213e28d6db734bf60a29381367def5fc844f6be63fd03a2b5877485dd"
+    },
+    "data/sample/dev-mini/road_edges.csv": {
+      "bytes": 829,
+      "git_blob": "b02adbde5ca0e9d6d0a26d53d5187d620aaf959b",
+      "sha256": "7324331ce93cd5246356d6108f8893e08931f6f5f88901eec1bfaa04a0283b9e"
+    },
+    "data/sample/dev-mini/road_nodes.csv": {
+      "bytes": 105,
+      "git_blob": "68c2087bf4f49d4a243e87f1f048c383a530b403",
+      "sha256": "096ffe2802144c26b0d2f7739a51709e4ce349ede534024ad53f7140263fb201"
+    },
+    "etl/__init__.py": {
+      "bytes": 30,
+      "git_blob": "d5b1a6f3a29faa0f348d98f56207b7aa918657f7",
+      "sha256": "abcb4f1240431ca231514da8b347d09589d6e8b632aafa03c9888ddab8cbfd35"
+    },
+    "etl/cli.py": {
+      "bytes": 11847,
+      "git_blob": "838893b996609567ef27f7ee97f19bad94c62c03",
+      "sha256": "e03480a2773a9ad7487a407b64f145bbdfeed4fb532a717f290a81fea8d5b9fd"
+    },
+    "etl/data_packs.py": {
+      "bytes": 3583,
+      "git_blob": "9fc42acb5e4eb78a1df38a1d351a2985abf8cd6c",
+      "sha256": "2bade7430c9abd3b953331d479fab41d161f4316fbd80e719c0a39b0a0f529ec"
+    },
+    "etl/eu_routing.py": {
+      "bytes": 1535,
+      "git_blob": "50b15ab582c1218e4f94bda30ffb323f9ef0f8c3",
+      "sha256": "a71da706180d04231c54c2e0e80319b90368e1d1de9fbd9b321d469d2618f7a9"
+    },
+    "etl/manifest.py": {
+      "bytes": 4588,
+      "git_blob": "6fe99752316a10ac3bf2a9e9a4cd010040822e4a",
+      "sha256": "766c19ea05405c6d928fb91a61f4ec8cf0c00afd286299b57bfd4185616bd0ef"
+    },
+    "etl/providers/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "etl/providers/base.py": {
+      "bytes": 2557,
+      "git_blob": "ae19e97f330bab19a4149932ebc84654958689fe",
+      "sha256": "2fab6f9c2e86680ae538361ec77f50fd1facb888d7b1db8291b11fba3598dcb2"
+    },
+    "etl/providers/eurostat.py": {
+      "bytes": 9031,
+      "git_blob": "44b5b72e347fb4514eeb2c389fbd6bde03131d7e",
+      "sha256": "1612ce659a4f89ae6a7f69a3e1376c0bda0997dbc9929183877edec298c257be"
+    },
+    "etl/providers/faf.py": {
+      "bytes": 8281,
+      "git_blob": "c7ea6a8d217d1b99c165afed0797c266bd5f7155",
+      "sha256": "138bba24446162fdd5dccaa79d43a7a37dfe8b69f5f232f20382d816fc64aad7"
+    },
+    "etl/providers/freight.py": {
+      "bytes": 11233,
+      "git_blob": "5331cfde0fd53e8f3e0409a6f43930661e59f9f7",
+      "sha256": "9238ae928f7e6c644136aaba821148b24275c5a90e18f2907eb2cea596c43c55"
+    },
+    "etl/providers/gdacs_geojson.py": {
+      "bytes": 7298,
+      "git_blob": "145e69821c84a1d8a18d3e9dc04d52d3c00e00a3",
+      "sha256": "b398d4f8bbad4e06b9637b80006905e22d7b6eea766a939fbb24acd33a01fa40"
+    },
+    "etl/providers/hazards.py": {
+      "bytes": 18707,
+      "git_blob": "56e1fa0aabfe4e32c334d1b703fce422486c2c00",
+      "sha256": "ea493f764a9311b8c541e66531d0bb037c59bfd2d27ccb14ce15f2394d8af3de"
+    },
+    "etl/providers/postgres_freight.py": {
+      "bytes": 9371,
+      "git_blob": "f383d91eb22ebd36080764dd9d76c4aa4d7fdb9b",
+      "sha256": "1c7190bb62157a73e46eef38122c284f19b9e16051bd6662f212e8c128ef659d"
+    },
+    "etl/providers/postgres_gdacs.py": {
+      "bytes": 5699,
+      "git_blob": "193e689d83a1688384ad94796975ad991a118d23",
+      "sha256": "321ee6f4aab098cefe3781e399f1a5a7eb445b9c9f4aa8e20043013e1cd9e34c"
+    },
+    "etl/providers/road_graph.py": {
+      "bytes": 22224,
+      "git_blob": "c57de130c36aff76086502fcff9382efccb4ec8c",
+      "sha256": "121794590dfee945257584224b8c5d1a91e34311ee2fbc9ba3fd1cb44a79ecb6"
+    },
+    "etl/tests/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "etl/tests/test_eu_ambiguous_turns.py": {
+      "bytes": 2874,
+      "git_blob": "5b0335566e3e0e5173d9eb8c17ecdf46b77353ac",
+      "sha256": "bcc8af24255f12983d1e8d5b55d779dc268bce94dd118298aedbc26fc10595ed"
+    },
+    "etl/tests/test_eu_road_graph.py": {
+      "bytes": 4238,
+      "git_blob": "5ee117dee8fb5398d790d939dc8cc88240854068",
+      "sha256": "78fdea6a01e9fd2c5f7011fac0ffa34efefc3542c766ded5b81d4e920b14e4fa"
+    },
+    "etl/tests/test_eu_turn_endpoints.py": {
+      "bytes": 11426,
+      "git_blob": "45b08ad9cf01c38481534b795e0acc1b940cc247",
+      "sha256": "02743516a9c826af3647f9da465119689989322f5f0f69b20ed25f62537620dd"
+    },
+    "etl/tests/test_eurostat_provider.py": {
+      "bytes": 5418,
+      "git_blob": "9a11641e4966fc0b13be5b5aaebc2d4e33f5d509",
+      "sha256": "f9066f0b1fd94a336d36afaf50d9a0e5e0d04243c699fb6b60e067d60dfea5b9"
+    },
+    "etl/tests/test_faf_provider.py": {
+      "bytes": 4187,
+      "git_blob": "273e383f85001a0324f6ab6e5bb44e21cb5817f7",
+      "sha256": "330fa539090eda57a434f877c01b5da2011b5e08cba4d56d2f15e995987379d4"
+    },
+    "etl/tests/test_hazard_provider.py": {
+      "bytes": 5655,
+      "git_blob": "62a714b42f1806e8e7b7e847ff575ead4492e7e0",
+      "sha256": "56192c0914f97aadcd74a55f4d04c3b76b3a8f0c5db6d12fe900f6b30abb9473"
+    },
+    "etl/tests/test_manifest.py": {
+      "bytes": 1576,
+      "git_blob": "d03a9b061e959b3dedc5614c669a4213a4852f49",
+      "sha256": "2df1024e2ad3d8069557a829816c424e962a89aeea0a6f6ae3172312f3ea15c3"
+    },
+    "etl/tests/test_provider_base.py": {
+      "bytes": 1391,
+      "git_blob": "dbb8aac6440e2f2de5e0005d244d478fca6aa28d",
+      "sha256": "684216b60ccf688238dcb490cbbb1d87c88465c80e9a3e7022781866f2dc00da"
+    },
+    "etl/tests/test_road_graph_provider.py": {
+      "bytes": 3293,
+      "git_blob": "a7e1b1aa94082cff5eee384c6dcaaedcd2ba6e49",
+      "sha256": "c904827fb918b5a91cbcb8d0324c4f0c694e29254c95f1050c4a15586b9c619a"
+    },
+    "etl/tests/test_week10_international.py": {
+      "bytes": 3838,
+      "git_blob": "70abaa517070d58f5341b7a8b20bf29ddfc7486a",
+      "sha256": "0a4316ca7aba21af54f0ced3e7e00754029bbad9c4f08d23ab3faa33a12b8370"
+    },
+    "etl/tests/test_week10_postgres_db.py": {
+      "bytes": 7254,
+      "git_blob": "ad853e301128f3d57261f57b7b8e98c980db9c2b",
+      "sha256": "d882d63645fb346839a2af78db24f2550d85323047fb8b619da5bbc5db788805"
+    },
+    "etl/tests/test_week15_demo.py": {
+      "bytes": 5349,
+      "git_blob": "a5cf298876cd6ac78dd4d6a89bd7d096cf813a06",
+      "sha256": "7aec477458d47c90495e92e4ee045cab4f3374c776c6ecdab2cc0013974c7769"
+    },
+    "etl/tests/test_week15_docs_encoding.py": {
+      "bytes": 2125,
+      "git_blob": "812fe015b0bdd7e5b2cd8b6ec3a31e002f2bd612",
+      "sha256": "1d0c0d43d242fad374ad8ba9ab75d385c02e32ff5aa7e2a629df3f8d4d53b208"
+    },
+    "etl/transforms/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "etl/validators/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "migrations/env.py": {
+      "bytes": 1385,
+      "git_blob": "ca86740e1ab28ec73d1eec1e140617972ca4f354",
+      "sha256": "96f744f3605459abce117165f23e0a10d7303baeafb075e4d309566c318c1a7c"
+    },
+    "migrations/script.py.mako": {
+      "bytes": 506,
+      "git_blob": "c39cb684112b0aeec32ef8cbdeb143d1ec859991",
+      "sha256": "5b494aea903f6926cb1bdf7ece48dcee621696cc21920772641ef6e0ba56980e"
+    },
+    "migrations/versions/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "migrations/versions/202609250001_week2_foundation.py": {
+      "bytes": 7104,
+      "git_blob": "d3196ec88c72ee0131008926f3a0c34530b8cec6",
+      "sha256": "6dffe9755a81d96d51ee2e0703b7fba71f2b14b79f3c9aa50ed3c81b28b194a4"
+    },
+    "migrations/versions/202610120001_week4_postgis_roads.py": {
+      "bytes": 6058,
+      "git_blob": "d9678bfe14d9bc502a3ee1c876b13b65d9b2ed89",
+      "sha256": "21679bca885eb957fea4e641adb29f3ecbff82cfca179d8cb8a614dba026803a"
+    },
+    "migrations/versions/202610140001_week5_hazards.py": {
+      "bytes": 4281,
+      "git_blob": "a101cb7c782171765f07618e7799103c3d985583",
+      "sha256": "160c2ca9c877c177fdf896034d152b08337fb7c69c79fd95d518a3acacfb03ec"
+    },
+    "migrations/versions/202610150001_week6_impacts.py": {
+      "bytes": 6196,
+      "git_blob": "0b7b58d8944b1def2088d6496abc04cbe9467ab5",
+      "sha256": "adb5016836ec25f618862f9f74f5ab2458adac1c965f18b6dac33a8a7eacfd14"
+    },
+    "migrations/versions/202610200001_week7_od_routes.py": {
+      "bytes": 13085,
+      "git_blob": "5603e0c0564ea003ef19c31ef85f3317680b45c6",
+      "sha256": "c5c333d8877bf35b16fceabb313ee5671ba86614f2a3ee85e56c5b3c47eaaa6c"
+    },
+    "migrations/versions/202610220001_route_immutability.py": {
+      "bytes": 7975,
+      "git_blob": "4ef4d8040fb15853f5d4d8195e216072a9bf668d",
+      "sha256": "ae0a9544bfaa0653e7c5cd293e7f39b9bcb39c19f0af69741218bf389512be02"
+    },
+    "migrations/versions/202610230001_week8_integrity.py": {
+      "bytes": 3070,
+      "git_blob": "dfddf39df38dbefcd70dbbe3fc9dc0a44da0dd99",
+      "sha256": "5e20f8f638ae3175313f156a106aa821d2b206ecffac178c5aafc3cf3000dfab"
+    },
+    "migrations/versions/202611090001_week11_scenarios.py": {
+      "bytes": 4200,
+      "git_blob": "c02455967c530686ed41c09fc76c93768b9d4c15",
+      "sha256": "63b4d99f0f6ba26d4687ff7e85c4aeca56d30dc987af0dfdf09506585cc12a30"
+    },
+    "migrations/versions/202611100001_week12_model_registry.py": {
+      "bytes": 4359,
+      "git_blob": "753588f6c0be7d8f0a52330a7dfc0ba3f0f60d8d",
+      "sha256": "89216ff4fc1f8b9894069466afdfdb92dc401fa221d84249f3b91b6948177fc5"
+    },
+    "migrations/versions/202611160001_week14_scenario_guard.py": {
+      "bytes": 2097,
+      "git_blob": "b8a90957512b3e9be34e129311dc61ad711c139c",
+      "sha256": "5ed78ec8fdfb2a10e675801e0e88ee76485eeb76e5586104dcc0972cac68e3b6"
+    },
+    "ml/cli.py": {
+      "bytes": 7798,
+      "git_blob": "e35943ca32d13c289e0d98fdb385aea6b17cabe4",
+      "sha256": "9aa93c04ee4063e659fa5b2fc1a5042917f238796695e2244291df774403f0e6"
+    },
+    "ml/configs/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ml/configs/week-6-7-v1.json": {
+      "bytes": 609,
+      "git_blob": "23cabb377958124fa315d8dd2ac3d589267605f7",
+      "sha256": "11dd3ee6ad489715ede337cdb02798cf0ac13de2b68db0a03b572f8d38058532"
+    },
+    "ml/evaluation/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ml/evaluation/__init__.py": {
+      "bytes": 40,
+      "git_blob": "7e2e4d178fd7f470549b45146b7791688701c047",
+      "sha256": "2cac1933e44e74f6bce97a2b9d90d44fb4b4dd7ada34af6dd72e66815a38d9d3"
+    },
+    "ml/evaluation/week13.py": {
+      "bytes": 3084,
+      "git_blob": "d669caacc11576dd4144999dfa0a8b9a9bb38152",
+      "sha256": "53ca0085f929a884995f0f67c5c5ff581b00d9d21f318e02d5e42a86a9137848"
+    },
+    "ml/features/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ml/features/__init__.py": {
+      "bytes": 467,
+      "git_blob": "455660049d3a27cb0ed54d0c16586f99879c12de",
+      "sha256": "95715049e24b8be0c450f9de8d08cedfa05a0eadb2e3df504673221f2cc27d3e"
+    },
+    "ml/features/builder.py": {
+      "bytes": 2532,
+      "git_blob": "b07e5c205db253f0e0e8eff2f13e97e2a0a89310",
+      "sha256": "132b5f52622ce19765fb98eef13e7e176c4f00e93ccaf35220a85246dde44acc"
+    },
+    "ml/features/io.py": {
+      "bytes": 1195,
+      "git_blob": "006e5084548197dcd0547c47b892446b035cfa2f",
+      "sha256": "6eb0c6e948b085d4c1e37bdbd825012478ddf6d27da11b3dc786124391f2456d"
+    },
+    "ml/features/leakage.py": {
+      "bytes": 2024,
+      "git_blob": "3972a4b35a8ef14a50875467cd6711af406bcda9",
+      "sha256": "85589ec8559f92d412bf19685748c77576a743bfe9ea470f59202a5f9333dff9"
+    },
+    "ml/features/schema.py": {
+      "bytes": 6150,
+      "git_blob": "94be3fcb3356dfe164b65a79f1a60c1f6c57950d",
+      "sha256": "3815b987f7be2e0e5b9c7665a1e14e9c59488750947e312d132429fce8cbeb33"
+    },
+    "ml/features/split.py": {
+      "bytes": 3160,
+      "git_blob": "3cca484b2a88879d9c42e655dd69d0e0b426c501",
+      "sha256": "2c33f55e2881d427ac76a09ff5c1aafbccc254d0a5d5f5248a8765d88bf54466"
+    },
+    "ml/inference/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ml/inference/__init__.py": {
+      "bytes": 39,
+      "git_blob": "4324ea9334f4bba4bc5b03d2d90f5789312ea471",
+      "sha256": "ab55dd2ef5890e2b7ce6f932ce33bc45a9b0e18131cac5d52e81d53633104d7f"
+    },
+    "ml/inference/baseline.py": {
+      "bytes": 251,
+      "git_blob": "37ca540f8398998a92ab5035afc4e8e44cf54aec",
+      "sha256": "4ef6e684d3d4ce03138278b570d31236b3472680d105ffc0eca46fb68bda2bbc"
+    },
+    "ml/inference/explanations.py": {
+      "bytes": 2802,
+      "git_blob": "8e942e6e0104fea4ee7c8e0085538c12aae3846b",
+      "sha256": "f6213d8c5dace4fec96f9cd9c2292c4a108fbbb7cb899021e5fe4b5ae9993004"
+    },
+    "ml/inference/identity.py": {
+      "bytes": 566,
+      "git_blob": "34e9941a2d26c1d1d645480e3a6912d876fe1948",
+      "sha256": "3899a72502470e1626578eaa6917fdf2988a2a1049717a11c2663ebfc135c200"
+    },
+    "ml/inference/postgres.py": {
+      "bytes": 12341,
+      "git_blob": "ceafbfebba55e89828a46cdda2033cbf004bf090",
+      "sha256": "70b509b3614a394dad418fdcd775b5acbe969e1e132c4b489a3032e687c577df"
+    },
+    "ml/inference/service.py": {
+      "bytes": 16054,
+      "git_blob": "7607cb4ec1839cf21eab71d88739847129030729",
+      "sha256": "060d991db0a563287e86bd0ccf1bf5dd6fdf5630c9461ce0a1303b236f8ec292"
+    },
+    "ml/inference/store.py": {
+      "bytes": 11086,
+      "git_blob": "2521b72e85fd59efed358da9b2c4e4cf09f04abb",
+      "sha256": "3252b8716a3d32b7120c63fa3567f143a62b9e1e3edc6ae3371ecf10dc436627"
+    },
+    "ml/training/.gitkeep": {
+      "bytes": 0,
+      "git_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ml/training/__init__.py": {
+      "bytes": 59,
+      "git_blob": "c59268d384dd5b9ca821f78cd33bae38cd9bd8c0",
+      "sha256": "dcdf37cf79a2aa6b2c3b0c1902d3770ac3c2f6ed8a32dc5614831a88272e1973"
+    },
+    "ml/training/pipeline.py": {
+      "bytes": 14965,
+      "git_blob": "9be7bcb98c194a4b4fa00e2809c768a3e55ef856",
+      "sha256": "a7bdb4588f07b03bd37fcfbc7efc0712f1389ad34f56831289aa851a3ceed309"
+    },
+    "ml/training/week12.py": {
+      "bytes": 10952,
+      "git_blob": "a0071fc92eddb5703a381aeca7e0ffeb514f7497",
+      "sha256": "2138ee7b9ad791f6cb9050a2b4faf6a8b9f56666eb4c73768eb42ba5ee21f2ba"
+    },
+    "pyproject.toml": {
+      "bytes": 742,
+      "git_blob": "ea4cb914313f4bdef4944f23345976af247942df",
+      "sha256": "909544041a9ffa5f980bd4daa8e1dd1218c487c80a9efa1eb8823da032ae7a7f"
+    },
+    "scripts/bootstrap_demo.py": {
+      "bytes": 8842,
+      "git_blob": "aef4f02523ab471fe084945cc33ab2de681f8753",
+      "sha256": "f7a5117c94b22bb8242f4cf78497031201ad44c063e1b5db2fafe3cf3e31ca5e"
+    },
+    "scripts/export_openapi.py": {
+      "bytes": 610,
+      "git_blob": "8202c764146650525b588b52a87f3a7207d7a59d",
+      "sha256": "5a4493fc352aa230be9e8c3acadc080f7ef5bd6ff21665cb439b45cab11baa71"
+    },
+    "scripts/load_week15_eu.py": {
+      "bytes": 1836,
+      "git_blob": "45304bab1dbffa1ecb495abe68013356d3418ff7",
+      "sha256": "ef4e4d2f8a39100bbee9542b85e6395f312fa80ae4b13192b21fb114f6baa399"
+    },
+    "scripts/verify_backend_freeze.py": {
+      "bytes": 6933,
+      "git_blob": "0b1ed486776c0a5dbb671eed896aaa4c748bc018",
+      "sha256": "3c44b6f63c857499277b4ab24a360dcd5deb97116840205c6ce301aa36a2087e"
+    },
+    "scripts/verify_compose_mvp.py": {
+      "bytes": 3067,
+      "git_blob": "3f1bf0c9a80b71aba88c0581c54f8fa105bbb422",
+      "sha256": "29ac03cbe608182e7b06223fc1d555a86b24b0b6dcc93011ab56b433007ef078"
+    },
+    "scripts/verify_week16_backend.py": {
+      "bytes": 5465,
+      "git_blob": "7f4e483e7e0acdaa5ccd875ace084057fd6b822a",
+      "sha256": "a25b855fb73fdfe1ba2fe507c8d9f9d38e6f3fe6fcad4953cb9353d7e7fe6cf8"
+    },
+    "scripts/week15_sources.py": {
+      "bytes": 6571,
+      "git_blob": "de5db40cd8ac24fd0b4e1043dbb5ead2207a951a",
+      "sha256": "b4f17e45ba7f49662e9d89c2f1388a95b134ba56897a3e1ce9ce3f5a90b34434"
+    },
+    "uv.lock": {
+      "bytes": 238100,
+      "git_blob": "66eb0bbd7d15bd24269b27ae2195fe9c44afdf0a",
+      "sha256": "b033c9943987b7d9a17ccc32a22655a795f8bea32563aa49c67b22f6df83140c"
+    }
+  },
+  "format": "backend-ml-component-freeze-v1",
+  "pending_integrations": [
+    {
+      "head_sha": "874140e002b08a292cef9d7213a18105b0489cdb",
+      "pr": 63
+    }
+  ],
+  "scopes": [
+    ".gitattributes",
+    "backend/app",
+    "backend/bootstrap.py",
+    "etl",
+    "ml/features",
+    "ml/training",
+    "ml/inference",
+    "ml/evaluation",
+    "ml/configs",
+    "ml/cli.py",
+    "migrations",
+    "alembic.ini",
+    "contracts",
+    "data/sample/dev-mini",
+    "scripts/bootstrap_demo.py",
+    "scripts/load_week15_eu.py",
+    "scripts/week15_sources.py",
+    "scripts/verify_compose_mvp.py",
+    "scripts/export_openapi.py",
+    "scripts/verify_backend_freeze.py",
+    "scripts/verify_week16_backend.py",
+    "pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    "Dockerfile.api",
+    "compose.yml"
+  ],
+  "source_commit": "a46cb0c1ffeff5d066afd091c5028fbbddbec844",
+  "source_tree": "a3c1a6caf0ae512de4072e069bcd441a4efd55a7",
+  "status": "component-candidate"
+}
