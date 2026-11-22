@@ -10,6 +10,13 @@ const bindings = [];
 let diagnosticIdentity = null, selectedSegment = null;
 const diagnosticNumber = value => typeof value === "number"
   ? new Intl.NumberFormat(undefined, {maximumFractionDigits: 6}).format(value) : String(value);
+const distanceLabel = metres => `${new Intl.NumberFormat(undefined, {maximumFractionDigits: 2}).format(metres)} m`;
+const phaseMessages = {
+  loading: "Loading roads and baseline… Previous results are cleared.",
+  saving: "Saving an immutable scenario copy…",
+  computing: "Calculating baseline and scenario on the same context…",
+  "loading-scenario": "Loading saved scenario edits…",
+};
 function renderDiagnostics(state) {
   const envelope = state.diagnostics;
   const variant = field("diagnostic-variant").value || "baseline:shortest";
@@ -60,6 +67,8 @@ function render(state) {
   latest = state;
   renderDiagnostics(state);
   const ready = !!state.baseline, busy = ["loading", "saving", "computing", "loading-scenario"].includes(state.phase);
+  field("baseline").setAttribute("aria-busy", String(busy));
+  field("map").setAttribute("aria-busy", String(busy));
   for (const id of ["edge", "blocked", "edit", "reset", "open"]) field(id).disabled = !ready || (busy && id !== "reset");
   field("risk-override").disabled = !ready || busy || state.request?.data_pack !== "dev-mini" || !state.request?.risk_context;
   field("apply").disabled = !ready || busy || !state.overrides.length;
@@ -71,8 +80,9 @@ function render(state) {
   const completeMessage = state.diagnostics
     ? `Scenario calculated. Baseline and scenario share the same ${state.diagnostics.context.batch_fingerprint ? "prediction batch" : "graph snapshot"}.`
     : "Scenario calculated. Baseline is unchanged.";
-  field("status").textContent = state.unreachable ? `${state.error} Saved result is unreachable; no scenario geometry is shown.`
-    : state.error ?? (busy ? `${state.phase}…` : state.comparison ? completeMessage
+  field("status").textContent = state.unreachable ? `${state.error}. Baseline remains available. Change the blocks or reset; no scenario geometry is shown.`
+    : state.error ?? (busy ? phaseMessages[state.phase] : state.comparison ? completeMessage
+      : ready && state.scenario ? "Saved scenario edits loaded. Calculate to compare with this baseline."
       : ready ? `${state.roads.graph_version} · baseline loaded. Edit or load a scenario.` : "Load a baseline.");
   field("results").replaceChildren();
   for (const [name, comparison] of [["Baseline", state.baseline], ["Scenario", state.comparison]]) {
@@ -80,10 +90,15 @@ function render(state) {
       const result = comparison?.[variant];
       if (!result) continue;
       const row = document.createElement("tr");
-      for (const value of [`${name} ${variant}`, ...["distance_m", "weighted_risk", "max_edge_risk"].map(key =>
-        result.status === "ok" ? String(result[key]) : result.reason ?? "Unavailable")]) {
+      const zero = result.status === "ok" && result.distance_m === 0;
+      const label = `${name} ${variant}${zero ? " · zero route" : ""}`;
+      const values = result.status === "ok"
+        ? [label, distanceLabel(result.distance_m), diagnosticNumber(result.weighted_risk), diagnosticNumber(result.max_edge_risk)]
+        : [`${label} · unavailable`, result.reason ?? "Unavailable"];
+      for (const value of values) {
         const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
       }
+      if (result.status !== "ok") row.children[1].colSpan = 3;
       field("results").append(row);
     }
   }
@@ -188,9 +203,9 @@ async function boot() {
     for (const id of ["origin", "destination", "hazard", "impact", "model", "lambda"]) {
       listen(field(id), "input", () => { clearLink(); controller.invalidateBaseline(); });
     }
-    listen(field("edge"), "change", () => selectEdge(field("edge").value));
+    listen(field("edge"), "input", () => selectEdge(field("edge").value));
     listen(field("edit"), "click", reportError(() => controller.edit(field("edge").value, field("blocked").checked, field("risk-override").value)));
-    listen(field("reset"), "click", () => { clearLink(); controller.reset(); selectEdge(field("edge").value); });
+    listen(field("reset"), "click", () => { clearLink(); controller.reset(); selectEdge(field("edge").value); field("edge").focus(); });
     listen(field("apply"), "click", reportError(async () => {
       await controller.apply(field("name").value);
       const saved = controller.getState().scenario;
