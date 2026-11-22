@@ -30,7 +30,8 @@ On 22 November 2026:
   regression passed. Full-suite Git fixtures now explicitly isolate host-injected
   Git config after older tests clear/restore process environment on Windows.
 - Docker PostGIS/native/ML E2E: **9 passed, 1 skipped** on the disposable source.
-  Skips are not counted as acceptance of their optional coverage.
+  The skipped precision-write case was then run separately with
+  `WEEK8_DISPOSABLE_TEST_DB=1`: **1 passed**. All ten selected cases executed.
 - Original source ZIP repackaged: **2,051,487 bytes**, exact published SHA-256
   `6b8da34385e84571c8edf83710b407e918ec47b6629cd2795cf6dffcf713a9b4`.
 - Two separate training processes reproduced all 15 probabilities on Windows
@@ -50,11 +51,44 @@ On 22 November 2026:
   protected retention remains a release gate. Later E2E writes are not compared
   to the earlier backup's counts.
 
-The committed component source is `a46cb0c1ffeff5d066afd091c5028fbbddbec844`;
-inventory commit `2bb18841d862ef1906bddb17feb5a3e347187595` records **162 files**,
+The initial committed component source is `a46cb0c1ffeff5d066afd091c5028fbbddbec844`;
+inventory commit `2bb18841d862ef1906bddb17feb5a3e347187595` recorded **162 files**,
 fingerprint `9c4d2fd5638ada614968c8b5c4328405ef6b5d7c84cfe1559903dc9009947ad8`.
-Subsequent fixture/report changes do not change frozen runtime bytes.
+The dependency startup exception below supersedes that initial inventory;
+the active `docs/release/backend-freeze.json` records its final source and fingerprint.
 Reports, originals, model artifacts, build output and dumps stay outside Git.
+
+## Clean-clone and dependency acceptance
+
+Clean clone `e41af720666291edf2f2b7ac32c3a2bd478c30a6` started on new volumes
+without a personal `.env`, project `freight-w16-p3-clean-20261122`, ports
+18020/18021/15420. Both first and repeat reports have `status: ok`, the exact
+commit and `tracked_or_untracked_changes: false`. Repeat retained all EU values
+and used verified local inputs. SHA-256:
+
+- `data/processed/w16-clean-first.json`:
+  `17367f91c823aa3fc08bdb660a194221ee5618878d9ff52250e10971dacfe38a`.
+- `data/processed/w16-clean-repeat.json`:
+  `b8aada0883589821d28046cf04968a7ef4d6b15546d9daa6d073785d7b970798`.
+
+These bootstrap commands reused the host Python environment for the orchestration
+script and the Docker build cache; they are not a new-machine uv installation proof.
+
+A separate full `uv sync --frozen --all-extras` on Python 3.11.7 reproduced an
+existing lock defect: llvmlite 0.36.0 supports Python <3.10 and refused installation.
+W16 adds `numba>=0.61` to ML requirements and refreshes only the affected resolution:
+Numba 0.68.1 / llvmlite 0.50.0, removal of their old setuptools requirement and
+a SHAP fallback for Intel macOS. NumPy and scikit-learn resolutions are unchanged.
+Full installation, including SHAP, succeeded in the isolated clone after this fix.
+The new workflow retains full all-extras installation; no packages are excluded.
+This reproduced startup fix is a proposed freeze exception, pending participant 2
+review of overlapping pyproject/lock bytes and recapture of router inventory.
+Historical measured revisions/timings are not rewritten.
+
+Read-only merge-tree check against #63 `874140e` produced conflict-free tree
+`07eaced6f0fe5b0467e6f1e9f3b5d6fc18b1d5cd` **before** the dependency exception;
+no Backend/ETL/ML/contract/Compose delta came from #63. The new lock change needs
+a fresh integration check and component reconciliation, not automatic sign-off.
 
 ## CI blocker
 

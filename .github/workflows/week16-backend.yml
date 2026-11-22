@@ -21,12 +21,12 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Check Backend/ML component integrity
         run: python -m scripts.verify_backend_freeze --check docs/release/backend-freeze.json
-      - name: Install locked Python environment
+      - name: Install locked Python environment including ML explanations
         run: uv sync --frozen --all-extras
       - name: Check freeze regressions and OpenAPI
-        run: uv run --frozen python -m pytest backend/tests/test_backend_freeze.py backend/tests/test_week16_backend.py backend/tests/test_openapi_snapshot.py -q
+        run: uv run --frozen --no-sync python -m pytest backend/tests/test_backend_freeze.py backend/tests/test_week16_backend.py backend/tests/test_openapi_snapshot.py -q
       - name: Reproduce synthetic model in independent processes
-        run: uv run --frozen python -m scripts.verify_week16_backend
+        run: uv run --frozen --no-sync python -m scripts.verify_week16_backend
       - name: Save candidate-specific model evidence
         if: always()
         uses: actions/upload-artifact@v4

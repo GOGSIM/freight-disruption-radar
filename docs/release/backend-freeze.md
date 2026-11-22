@@ -49,6 +49,15 @@ across environments is not a scientific reproducibility requirement. Optionally
 pass `--archive data/processed/w15-eu-sources.zip` to validate the original ZIP too.
 Output is ignored `data/processed/week16-backend.json`; dirty checkouts are marked.
 
+W16 found and fixes a startup exception: the old lock selected llvmlite 0.36.0,
+which refuses Python 3.11. An explicit `numba>=0.61` ML requirement lets the lock
+resolve to Numba 0.68.1 / llvmlite 0.50.0; NumPy and scikit-learn stay unchanged.
+The full `uv sync --frozen --all-extras` now installs in the isolated Windows
+Python 3.11 environment. CI installs all extras, then uses `uv run --frozen --no-sync`.
+This lock delta requires participant 2 review and router inventory reconciliation
+before integration. Historical benchmarks keep their original environment/SHA.
+Docker retains its existing pip installation path.
+
 After dependencies are accepted, review the actual integration delta, rerun affected
 checks and recapture from committed runtime using the current full main SHA:
 

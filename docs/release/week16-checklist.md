@@ -17,6 +17,9 @@ Unchecked items block publication; a component integrity check alone cannot rele
 - [ ] Record final main commit and all CI run/checkout SHAs. Required jobs green;
   enumerate skips and ensure native/PostGIS E2E actually executed in their jobs.
 - [ ] `week16-backend` passes locked-environment model reproduction and OpenAPI.
+- [ ] Participant 2 reviews the W16 Numba/llvmlite lock startup fix and reconciles
+  router inventory. Full locked installation passes locally on Windows Python 3.11;
+  verify it in CI too. Preserve historical benchmark environment identities.
 - [ ] Fresh Docker startup and repeat import pass on the candidate; preserve both JSONs.
 - [ ] Restore the backup into an empty template0 target with existing W14 checks.
   Preserve original checkpoint before W16 calculations; record dump SHA-256,
