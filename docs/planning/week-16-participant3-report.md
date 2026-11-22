@@ -56,6 +56,8 @@ inventory commit `2bb18841d862ef1906bddb17feb5a3e347187595` recorded **162 files
 fingerprint `9c4d2fd5638ada614968c8b5c4328405ef6b5d7c84cfe1559903dc9009947ad8`.
 The dependency startup exception below supersedes that initial inventory;
 the active `docs/release/backend-freeze.json` records its final source and fingerprint.
+Active source: `c63897f6` (see the inventory for the full SHA), 162 files,
+fingerprint `6c675deb9cb9177b9465c2857316e664262388935248158bba09eb2fa530bcbc`.
 Reports, originals, model artifacts, build output and dumps stay outside Git.
 
 ## Clean-clone and dependency acceptance
@@ -80,6 +82,9 @@ W16 adds `numba>=0.61` to ML requirements and refreshes only the affected resolu
 Numba 0.68.1 / llvmlite 0.50.0, removal of their old setuptools requirement and
 a SHAP fallback for Intel macOS. NumPy and scikit-learn resolutions are unchanged.
 Full installation, including SHAP, succeeded in the isolated clone after this fix.
+The complete unit suite in that fresh locked environment also passed:
+**339 passed, 142 skipped, 44 subtests passed**. This is separate from the earlier
+managed-environment run and from Docker DB/native E2E.
 The new workflow retains full all-extras installation; no packages are excluded.
 This reproduced startup fix is a proposed freeze exception, pending participant 2
 review of overlapping pyproject/lock bytes and recapture of router inventory.
@@ -89,6 +94,9 @@ Read-only merge-tree check against #63 `874140e` produced conflict-free tree
 `07eaced6f0fe5b0467e6f1e9f3b5d6fc18b1d5cd` **before** the dependency exception;
 no Backend/ETL/ML/contract/Compose delta came from #63. The new lock change needs
 a fresh integration check and component reconciliation, not automatic sign-off.
+After dependency fix commit `c63897f`, merge-tree against the same #63 head is
+also conflict-free, tree `cafe27b63ef6a9a987cbf11938f033a86885f785`.
+Component reconciliation/review is still required despite textual merge success.
 
 ## CI blocker
 

@@ -1,6 +1,6 @@
 {
   "accepted_main": "3cafb9ea021b23abe7151f97e00616728fcd698e",
-  "component_sha256": "9c4d2fd5638ada614968c8b5c4328405ef6b5d7c84cfe1559903dc9009947ad8",
+  "component_sha256": "6c675deb9cb9177b9465c2857316e664262388935248158bba09eb2fa530bcbc",
   "files": {
     ".gitattributes": {
       "bytes": 584,
@@ -768,9 +768,9 @@
       "sha256": "2138ee7b9ad791f6cb9050a2b4faf6a8b9f56666eb4c73768eb42ba5ee21f2ba"
     },
     "pyproject.toml": {
-      "bytes": 742,
-      "git_blob": "ea4cb914313f4bdef4944f23345976af247942df",
-      "sha256": "909544041a9ffa5f980bd4daa8e1dd1218c487c80a9efa1eb8823da032ae7a7f"
+      "bytes": 834,
+      "git_blob": "62d13ed26fd296201ea9d46aa6718d156f90bf50",
+      "sha256": "ace9598d6df3e43392d4d6457e72266baf232b64504d57703587ceb55fd6f032"
     },
     "scripts/bootstrap_demo.py": {
       "bytes": 8842,
@@ -808,9 +808,9 @@
       "sha256": "b4f17e45ba7f49662e9d89c2f1388a95b134ba56897a3e1ce9ce3f5a90b34434"
     },
     "uv.lock": {
-      "bytes": 238100,
-      "git_blob": "66eb0bbd7d15bd24269b27ae2195fe9c44afdf0a",
-      "sha256": "b033c9943987b7d9a17ccc32a22655a795f8bea32563aa49c67b22f6df83140c"
+      "bytes": 248748,
+      "git_blob": "31d38322ca5b20d0e5cdbf1d7ad212450ca8cac2",
+      "sha256": "4fe5ebb6d57f4830829f08f06181d06fbf09f7f863925a6b652a7f1e0ff122cd"
     }
   },
   "format": "backend-ml-component-freeze-v1",
@@ -848,7 +848,7 @@
     "Dockerfile.api",
     "compose.yml"
   ],
-  "source_commit": "a46cb0c1ffeff5d066afd091c5028fbbddbec844",
-  "source_tree": "a3c1a6caf0ae512de4072e069bcd441a4efd55a7",
+  "source_commit": "c63897f0d310d987f638ce2c91f899cfc4c913e8",
+  "source_tree": "a99da876261a41796bce12bf9f60b67bf5e0927e",
   "status": "component-candidate"
 }
