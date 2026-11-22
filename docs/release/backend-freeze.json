@@ -821,11 +821,11 @@
   "format": "backend-ml-component-freeze-v1",
   "pending_integrations": [
     {
-      "head_sha": "874140e002b08a292cef9d7213a18105b0489cdb",
+      "head_sha": "5368beda87e73359bbd93ea2054d5a32df60d4d8",
       "pr": 63
     },
     {
-      "head_sha": "c248e5e4ecc59a1d2ef281604039ebe0f8ff8be6",
+      "head_sha": "871289027b600bf4288371f4a324094df08fb085",
       "pr": 64
     }
   ],

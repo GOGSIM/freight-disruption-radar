@@ -143,13 +143,25 @@ joint final-main CI and all reviews remain required before tag.
 
 ## CI blocker
 
+The billing diagnosis below is historical. The owner subsequently selected
+self-hosted compute. Dedicated repository-only Linux and Windows runners were
+registered on the owner's PC; `CI_LINUX_RUNNER` / `CI_WINDOWS_RUNNER` now select
+them through workflow expressions with the original hosted OS as fallback.
+All 41 jobs across #63/#64/#66 retain their original steps; only runner selection
+changes. Linux has an isolated Docker-in-Docker engine, separate work/temp/tool
+volumes and no host Docker socket or personal directory mounts. Windows uses
+an ignored dedicated runner work directory. GitHub spending settings remain $0.
+See `ops/self-hosted/README.md` for operation and recovery. Live check results
+are on PR #66; registration alone is not a passing CI claim.
+
 [PR #66](https://github.com/GOGSIM/freight-disruption-radar/pull/66) is draft.
 At head `2bb18841d862ef1906bddb17feb5a3e347187595`, all 14 Actions jobs ended
 before any steps started. The [new workflow run](https://github.com/GOGSIM/freight-disruption-radar/actions/runs/45034006393)
 annotation explicitly reports failed recent account payments or a spending limit
 that needs increasing. Job logs do not exist. This is an account-side blocker;
 none of these runs constitute code validation. Resolve GitHub Billing & plans
-and rerun all required workflows on the final candidate. No spending settings
+or use the configured self-hosted runners, and rerun all required workflows on
+the final candidate. No spending settings
 were changed and no repeated reruns were requested.
 
 ## Outstanding shared gates
