@@ -1,0 +1,53 @@
+name: week16-backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-startup-gate:
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Reject init-only server before allowing bootstrap
+        run: python -m scripts.verify_postgres_startup
+      - name: Save PostgreSQL readiness regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week16-postgres-startup-evidence
+          path: data/processed/week16-postgres-startup.*
+          if-no-files-found: warn
+  freeze-and-reproduction:
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v6
+      - name: Check Backend/ML component integrity
+        run: python -m scripts.verify_backend_freeze --check docs/release/backend-freeze.json
+      - name: Install locked Python environment including ML explanations
+        run: uv sync --frozen --all-extras
+      - name: Check freeze regressions and OpenAPI
+        run: uv run --frozen --no-sync python -m pytest backend/tests/test_backend_freeze.py backend/tests/test_week16_backend.py backend/tests/test_openapi_snapshot.py -q
+      - name: Reproduce synthetic model in independent processes
+        run: uv run --frozen --no-sync python -m scripts.verify_week16_backend
+      - name: Save candidate-specific model evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week16-backend-evidence
+          path: data/processed/week16-backend.json
+          if-no-files-found: warn

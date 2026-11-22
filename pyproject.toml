@@ -27,6 +27,8 @@ ml = [
     "scikit-learn>=1.7",
     "xgboost>=3.0",
     "shap>=0.49",
+    # Older Numba metadata permits unsupported llvmlite on Python 3.11+.
+    "numba>=0.61",
 ]
 test = [
     "pytest>=8.0",

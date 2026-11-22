@@ -1,0 +1,43 @@
+name: freight-selfhosted
+services:
+  engine:
+    image: docker:29-dind
+    privileged: true
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    command:
+      - dockerd
+      - --host=unix:///var/run/docker.sock
+      - --host=tcp://127.0.0.1:2375
+      - --tls=false
+    volumes:
+      - engine-data:/var/lib/docker
+      - work:/home/runner/_work
+      - temporary:/tmp
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  runner:
+    image: freight-selfhosted-runner:2.338.2
+    build: .
+    restart: unless-stopped
+    network_mode: service:engine
+    depends_on:
+      engine:
+        condition: service_healthy
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+    volumes:
+      - runner-home:/home/runner
+      - work:/home/runner/_work
+      - temporary:/tmp
+      - tools:/opt/hostedtoolcache
+volumes:
+  engine-data:
+  runner-home:
+  work:
+  temporary:
+  tools:

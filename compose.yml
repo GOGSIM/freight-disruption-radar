@@ -11,7 +11,8 @@ services:
       # PostgreSQL 18+ image uses /var/lib/postgresql as the volume path.
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-freight} -d ${POSTGRES_DB:-freight}"]
+      # The init-only server accepts Unix sockets before the final TCP server starts.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-freight} -d ${POSTGRES_DB:-freight}"]
       interval: 5s
       timeout: 5s
       retries: 12

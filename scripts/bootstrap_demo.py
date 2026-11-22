@@ -104,6 +104,10 @@ def verify(api: str) -> dict[str, object]:
     saved, _ = expect(base, f"/scenarios/{scenario['id']}/results/{result_id}",
                       200, "saved scenario result")
     assert saved["status"] == "ok"
+    saved_again, _ = expect(base, f"/scenarios/{scenario['id']}/results/{result_id}",
+                            200, "immutable scenario result reread")
+    if saved != saved_again or saved["response"] != changed or saved["id"] != result_id:
+        raise RuntimeError("Saved scenario result changed during immutable reads")
 
     eu, _ = expect(base, "/international", 200, "EU analytics")
     assert eu["data_pack"] == "eu-nl-de-be-2024"
@@ -129,6 +133,7 @@ def verify(api: str) -> dict[str, object]:
     assert status == 503, f"EU risk inference must be unavailable, got HTTP {status}"
     return {
         "dev_mini": {"prediction_edges": len(prediction["edge_risks"]),
+                     "model_version": prediction["model_version"],
                      "shortest_edges": route["shortest"]["edge_ids"],
                      "safest_edges": route["safest"]["edge_ids"],
                      "scenario_id": scenario["id"], "result_id": result_id},
@@ -141,10 +146,16 @@ def verify(api: str) -> dict[str, object]:
 
 
 def main() -> int:
+    global PROJECT, REPORT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, help="Use a local verified archive")
     parser.add_argument("--skip-build", action="store_true", help="Reuse existing images")
+    parser.add_argument("--project", default=PROJECT, help="Isolated Compose project name")
+    parser.add_argument("--report", type=Path, default=REPORT, help="Rehearsal JSON output")
     args = parser.parse_args()
+    PROJECT, REPORT = args.project, args.report
+    # A failed rerun must not leave an old success at the selected report path.
+    REPORT.unlink(missing_ok=True)
     source = acquire(archive_path=args.archive)
     compose("up", "-d", *([] if args.skip_build else ["--build"]))
     api_port = port("api", "8000")
@@ -166,7 +177,10 @@ def main() -> int:
         raise RuntimeError("Repeated EU load changed published release IDs")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
                             capture_output=True, text=True, check=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
+                           capture_output=True, text=True, check=True).stdout
     report = {"status": "ok", "checked_at": datetime.now(UTC).isoformat(),
+              "tracked_or_untracked_changes": bool(dirty),
               "commit": commit, "archive": source, "project": PROJECT,
               "api": api, "frontend": f"http://127.0.0.1:{frontend_port}", **result}
     REPORT.parent.mkdir(parents=True, exist_ok=True)

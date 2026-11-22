@@ -1,6 +1,6 @@
 {
-  "accepted_main": "3719ae76f0c25089a953f6b848839e10fe28d495",
-  "component_sha256": "25db4b2d55602fc4763187c82cfa973a6cf4906f9b4fa19e6f0b35aebd207ff7",
+  "accepted_main": "75ccb6c2557b0f7cd1c84f78ff4a280d3a38ffbc",
+  "component_sha256": "a7e288e4e630860c3de19b4c21e8719db9f14ddef97a00c43e2372281178823c",
   "files": {
     ".gitattributes": {
       "bytes": 584,
@@ -38,9 +38,9 @@
       "sha256": "a4307c5cca1afe07f386cab7ff331903ef9f3b43f87a4ae1569a2a2ee4fa466e"
     },
     "compose.yml": {
-      "bytes": 2756,
-      "git_blob": "ca87870c51b03e7d7e5f4ba69b0af533335da6b0",
-      "sha256": "8604cc565af85c7f46a11a78ff8f658f59534e72745962e54f41274aef7916fe"
+      "bytes": 2855,
+      "git_blob": "1c9ab9a680f47414223b77a6ed912fb0ceebc406",
+      "sha256": "4bdd4c40416141368dbe893b2962e0e61650744b0ba9ef2ff6ef58a7075dd94a"
     },
     "contracts/graph-loader-v0.md": {
       "bytes": 5044,
@@ -398,9 +398,9 @@
       "sha256": "b430136983dfc3f3405a5d7c8329ee1cdfab0562acb7c2e5211cd62aa2c26f64"
     },
     "pyproject.toml": {
-      "bytes": 742,
-      "git_blob": "ea4cb914313f4bdef4944f23345976af247942df",
-      "sha256": "909544041a9ffa5f980bd4daa8e1dd1218c487c80a9efa1eb8823da032ae7a7f"
+      "bytes": 834,
+      "git_blob": "62d13ed26fd296201ea9d46aa6718d156f90bf50",
+      "sha256": "ace9598d6df3e43392d4d6457e72266baf232b64504d57703587ceb55fd6f032"
     },
     "scripts/benchmark_router.py": {
       "bytes": 18349,
@@ -428,16 +428,16 @@
       "sha256": "995960dc88d0c740589548d594e12aec93065fcb8916e18b58fdcbaf0a6d166c"
     },
     "uv.lock": {
-      "bytes": 238100,
-      "git_blob": "66eb0bbd7d15bd24269b27ae2195fe9c44afdf0a",
-      "sha256": "b033c9943987b7d9a17ccc32a22655a795f8bea32563aa49c67b22f6df83140c"
+      "bytes": 248748,
+      "git_blob": "31d38322ca5b20d0e5cdbf1d7ad212450ca8cac2",
+      "sha256": "4fe5ebb6d57f4830829f08f06181d06fbf09f7f863925a6b652a7f1e0ff122cd"
     }
   },
   "format": "router-component-freeze-v1",
   "pending_integrations": [
     {
-      "head_sha": "8360f06cc5a590129ab0d7365271aee21891ce83",
-      "pr": 61
+      "head_sha": "14a2433001f466bbcc37702be561cd29d28bf2d0",
+      "pr": 66
     }
   ],
   "scopes": [
@@ -496,7 +496,7 @@
     "Dockerfile.api",
     "compose.yml"
   ],
-  "source_commit": "8ab14d5a57d592562c4c67b11c521dc680beac35",
-  "source_tree": "f66028890074cf5611b736423ce83140e88b6042",
+  "source_commit": "14a2433001f466bbcc37702be561cd29d28bf2d0",
+  "source_tree": "784918b54d45ea43d0e5c70c2bbda50e7811fd47",
   "status": "component-candidate"
 }

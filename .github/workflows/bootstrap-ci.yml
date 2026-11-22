@@ -157,6 +157,13 @@ jobs:
     runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
+      - name: Remove API container left by an interrupted run
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker container inspect freight-api-native >/dev/null 2>&1; then
+            docker rm --force freight-api-native
+          fi
       - name: Build API image with native router
         run: docker build -f Dockerfile.api -t freight-api-native .
       - name: Start API image
@@ -204,12 +211,19 @@ jobs:
           assert rows["eu-nl-de-be-2024"]["status"] == "planned"
           assert rows["dev-mini"]["status"] == "ready"
           PY
+      - name: Verify packaged EU release through the same API/native boundary
+        run: docker exec freight-api-native python -m pytest backend/tests/test_week10_eu_routing.py -q
       - name: Show API logs on failure
         if: failure()
         run: docker logs freight-api-native
-
-      - name: Verify packaged EU release through the same API/native boundary
-        run: docker exec freight-api-native python -m pytest backend/tests/test_week10_eu_routing.py -q
+      - name: Remove disposable API container
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker container inspect freight-api-native >/dev/null 2>&1; then
+            docker rm --force freight-api-native
+          fi
 
   frontend-bootstrap:
     runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
