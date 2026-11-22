@@ -56,7 +56,7 @@ inventory commit `2bb18841d862ef1906bddb17feb5a3e347187595` recorded **162 files
 fingerprint `9c4d2fd5638ada614968c8b5c4328405ef6b5d7c84cfe1559903dc9009947ad8`.
 The dependency startup exception below supersedes that initial inventory;
 the active `docs/release/backend-freeze.json` records its final source and fingerprint.
-Active source: `c63897f6` (see the inventory for the full SHA), 162 files,
+Active source: `c63897f0d310d987f638ce2c91f899cfc4c913e8`, 162 files,
 fingerprint `6c675deb9cb9177b9465c2857316e664262388935248158bba09eb2fa530bcbc`.
 Reports, originals, model artifacts, build output and dumps stay outside Git.
 
@@ -97,6 +97,26 @@ a fresh integration check and component reconciliation, not automatic sign-off.
 After dependency fix commit `c63897f`, merge-tree against the same #63 head is
 also conflict-free, tree `cafe27b63ef6a9a987cbf11938f033a86885f785`.
 Component reconciliation/review is still required despite textual merge success.
+
+## Reproduced clean-start race and fix
+
+The next clean clone (`c93854d`) with full locked dependencies reproduced
+bootstrap exit 1. Logs are preserved in ignored
+`data/processed/w16-startup-failure/compose.log`. At 15:01:22 UTC Alembic's
+TCP connection was refused; the initialization-only Unix socket server was still
+shutting down. The final PostgreSQL TCP listener became ready at 15:01:23 UTC.
+The old default-socket `pg_isready` had incorrectly released Compose's health gate.
+This establishes the local failure's cause; it does not establish the cause of
+the historical #63 CI attempt whose container logs were not preserved.
+
+The Compose DB healthcheck now explicitly uses TCP `-h 127.0.0.1`.
+`scripts.verify_postgres_startup` uses the production Compose probe against a real
+PostGIS container with delayed initialization. It confirms the temporary Unix
+server is ready while the TCP health gate rejects it, then waits for final health.
+The old probe was run as a counterexample and correctly rejected; the corrected
+probe passed. Its CI job saves JSON or failure logs before removing only its
+randomly named test container. This Compose change is another explicit freeze
+exception requiring participant 2 review and router inventory reconciliation.
 
 ## CI blocker
 

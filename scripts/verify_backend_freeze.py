@@ -20,6 +20,7 @@ SCOPES = (
     "scripts/week15_sources.py", "scripts/verify_compose_mvp.py",
     "scripts/export_openapi.py", "scripts/verify_backend_freeze.py",
     "scripts/verify_week16_backend.py",
+    "scripts/verify_postgres_startup.py",
     "pyproject.toml", "uv.lock", ".python-version",
     "Dockerfile.api", "compose.yml",
 )

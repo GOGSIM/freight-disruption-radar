@@ -10,6 +10,23 @@ permissions:
   contents: read
 
 jobs:
+  postgres-startup-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Reject init-only server before allowing bootstrap
+        run: python -m scripts.verify_postgres_startup
+      - name: Save PostgreSQL readiness regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: week16-postgres-startup-evidence
+          path: data/processed/week16-postgres-startup.*
+          if-no-files-found: warn
   freeze-and-reproduction:
     runs-on: ubuntu-latest
     timeout-minutes: 20

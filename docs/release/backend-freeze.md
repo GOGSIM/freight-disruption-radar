@@ -58,6 +58,16 @@ This lock delta requires participant 2 review and router inventory reconciliatio
 before integration. Historical benchmarks keep their original environment/SHA.
 Docker retains its existing pip installation path.
 
+The clean Docker rehearsal also reproduced premature DB readiness: `pg_isready`
+over the temporary initialization Unix socket passed before the final TCP server
+started, so Alembic received connection refused. W16 changes the Compose DB probe
+to `-h 127.0.0.1`. The new real-PostGIS startup regression delays initialization,
+proves Unix readiness while the production healthcheck rejects the temporary
+server, then waits for final healthy TCP startup. It rejects the old probe.
+Run `python -m scripts.verify_postgres_startup`; its disposable container has no
+published ports and is removed after evidence/log capture. Compose is an overlapping
+router freeze input and requires participant 2 review alongside the lock change.
+
 After dependencies are accepted, review the actual integration delta, rerun affected
 checks and recapture from committed runtime using the current full main SHA:
 

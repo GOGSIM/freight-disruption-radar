@@ -20,6 +20,8 @@ Unchecked items block publication; a component integrity check alone cannot rele
 - [ ] Participant 2 reviews the W16 Numba/llvmlite lock startup fix and reconciles
   router inventory. Full locked installation passes locally on Windows Python 3.11;
   verify it in CI too. Preserve historical benchmark environment identities.
+- [ ] PostgreSQL init-only server regression passes with the TCP Compose probe;
+  participant 2 reviews this overlapping Compose freeze exception.
 - [ ] Fresh Docker startup and repeat import pass on the candidate; preserve both JSONs.
 - [ ] Restore the backup into an empty template0 target with existing W14 checks.
   Preserve original checkpoint before W16 calculations; record dump SHA-256,
