@@ -7,7 +7,7 @@ on:
 jobs:
   routing-clean-restore:
     # Match the pinned Chromium/Playwright support matrix; latest is Ubuntu 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-24.04"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
