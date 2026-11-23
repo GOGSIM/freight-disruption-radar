@@ -10,7 +10,7 @@
     "dev-mini": {
       "pack": "dev-mini",
       "graph_version": "dev-mini-v1",
-      "network_release_id": null,
+      "network_release_id": "1",
       "bbox": [
         -95.4,
         29.75,
@@ -245,6 +245,7 @@
       "lon": 6.768793,
       "address_source": "https://www.duisburg.de/tourismus/stadt_erleben/industriekultur/duisburger-innenhafen",
       "coordinate_source": "https://adresse.dastelefonbuch.de/Duisburg/2-H%C3%A4fen-Innenhafen-Duisburg-Entwicklungsges-mbH-Duisburg-Philosophenweg.html",
+      "note": "Coordinate read from indexed directory text on 2026-11-23; direct recheck returned HTTP 403. Secondary POI coordinate, not a live geocoder observation.",
       "measurement": {
         "lat": 51.440165,
         "lon": 6.768793,
@@ -259,6 +260,30 @@
         "snapped_lon": 6.7626424,
         "snap_distance_m": 458.487742
       }
+    },
+    "hou-smith": {
+      "id": "hou-smith",
+      "pack": "osm-houston-downtown",
+      "label": "1600 Smith Street",
+      "address": "1600 Smith Street, Houston, TX 77002",
+      "lat": 29.754534,
+      "lon": -95.372836,
+      "address_source": "https://www.tdlr.texas.gov/TABS/Projects/TABS2027001947",
+      "coordinate_source": "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Houston",
+      "note": "Building location; not a surveyed entrance. Added during part 1 review.",
+      "measurement": {
+        "lat": 29.754534,
+        "lon": -95.372836,
+        "inside_bbox": true,
+        "physical_node_id": "152781777",
+        "origin_node_id": "152781777",
+        "target_node_ids": [
+          "152781777"
+        ],
+        "snapped_lat": 29.754475,
+        "snapped_lon": -95.373319,
+        "snap_distance_m": 47.085669
+      }
     }
   },
   "pairs": [
@@ -266,20 +291,26 @@
       "id": "hou-1",
       "origin": "hou-hyatt",
       "destination": "hou-cathedral",
+      "purpose": "nonzero_route",
+      "same_physical_endpoint": false,
       "directed_reachable": true,
       "reverse_reachable": false
     },
     {
       "id": "hou-2",
       "origin": "hou-ymca",
-      "destination": "hou-main",
+      "destination": "hou-smith",
+      "purpose": "nonzero_route",
+      "same_physical_endpoint": false,
       "directed_reachable": true,
-      "reverse_reachable": true
+      "reverse_reachable": false
     },
     {
       "id": "eu-1",
       "origin": "eu-blijdorp",
       "destination": "eu-museum",
+      "purpose": "nonzero_route",
+      "same_physical_endpoint": false,
       "directed_reachable": true,
       "reverse_reachable": false
     },
@@ -287,6 +318,17 @@
       "id": "eu-2",
       "origin": "eu-archive",
       "destination": "eu-innenhafen",
+      "purpose": "nonzero_route",
+      "same_physical_endpoint": false,
+      "directed_reachable": true,
+      "reverse_reachable": true
+    },
+    {
+      "id": "hou-zero",
+      "origin": "hou-ymca",
+      "destination": "hou-main",
+      "purpose": "zero_length_regression",
+      "same_physical_endpoint": true,
       "directed_reachable": true,
       "reverse_reachable": true
     }
