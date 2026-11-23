@@ -15,6 +15,9 @@ All application endpoints below use `/api/v1`, except the readiness endpoint
 | Compare routes | `POST /api/v1/routes/compare` | Shortest and, when a supported risk context is supplied, safest route. |
 | Create a local scenario | `POST /api/v1/scenarios/resolve-edges`, then `POST /api/v1/scenarios` | Snapshot-bound immutable scenario; write access is enabled only in local development Compose. |
 | Reopen a result | `GET /api/v1/scenarios/{id}/results/{result_id}` | Persisted route and associated result identity. |
+| Search an address | `GET /api/v1/geocoding/search` | Explicit candidates; Photon opt-in, demo catalog local. |
+| Validate route points | `POST /api/v1/route-endpoints/resolve` | Identity/coverage/snap validation under explicit operator policy. |
+| Inspect one pack | `GET /api/v1/data-packs/{id}/capabilities` | Independent states and reasons for partial environments. |
 
 Example dev-mini risk-aware route:
 
@@ -50,3 +53,9 @@ After changing a public request or response, update the Pydantic model first,
 regenerate with `python -m scripts.export_openapi`, review the diff with all
 contract owners, and run `python -m pytest backend/tests/test_openapi_snapshot.py`.
 Documentation-only W15 work should leave the JSON schema unchanged.
+
+W17 Day 2 adds the three discovery endpoints, optional routing identity headers and
+429 mapping. Existing component schemas/route response shapes are preserved; coordinate
+validation now rejects boolean/string values. Coordinate requests require explicit
+snap-policy configuration, including from older forms; ID-only routing is retained.
+See [search, policy and capabilities](geocoding.md) for defaults, setup and limitations.

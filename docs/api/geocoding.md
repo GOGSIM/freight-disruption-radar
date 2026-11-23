@@ -1,0 +1,178 @@
+# W17 endpoint discovery: search, resolve and capabilities
+
+Implementation candidate in the cumulative Draft PR. Public schemas are in
+[OpenAPI](../../contracts/openapi-v1.json). The [D1 drafts](../../contracts/drafts/README.md)
+remain the design history; team acceptance, real address pairs and production snap
+thresholds are still pending. This document describes the implemented behavior.
+
+## Configuration and lifecycle
+
+`GEOCODING_PROVIDER=off` is the default. `dev-mini` uses a local, explicitly synthetic
+catalog with nodes 1 and 6 even when Photon is off. Enable real-pack search explicitly
+with `GEOCODING_PROVIDER=photon`. `GEOCODING_PROVIDER_URL` is a server origin, default
+`https://photon.komoot.io`; only HTTPS or loopback HTTP are allowed. Credentials,
+path/query/fragment and redirects are rejected. URL configuration never comes from
+the browser. No Nominatim fallback is installed.
+
+Defaults: total deadline 5 seconds (configurable up to 10), connect at most 1 second;
+response 256 KiB / 50 raw features; at most 5 candidates. Cache: 256 entries, positive
+TTL 300 seconds, empty TTL min(30, configured TTL). Single-flight and a process-wide
+1 request/second limiter use one service per event loop/worker; no automatic retries.
+429 cooldown uses Retry-After seconds/date, bounded to 1–60 seconds (invalid →2).
+These are application settings, not an official provider quota. See [.env.example](../../.env.example).
+
+One async service is created in FastAPI lifespan and closed at shutdown. Import,
+`create_app` and capabilities do not perform public searches. The client ignores
+environment proxy configuration. Invalid geocoder settings disable real search with
+a sanitized 503 while liveness, demo catalog and independent routing remain available.
+An explicit settings mapping/factory can be injected into `create_app` for offline tests.
+
+[Photon demo terms](https://github.com/komoot/photon#demo-server), checked 23 November
+2026, allow moderate use, permit throttling and do not promise availability. For a
+multiworker/public deployment a shared quota or a separately configured provider is
+required. Automatic suites use MockTransport, not repeated public requests.
+
+## Search
+
+`GET /api/v1/geocoding/search?data_pack=dev-mini&q=terminal%20a&lang=en&limit=5`
+
+- Required `data_pack`: known pack, nonempty, up to 100 characters. Unknown →404.
+- Required `q`: NFKC, trim/collapse spaces, 3–200 characters after normalization,
+  no control characters. Invalid →422 before any provider request.
+- Optional `limit`: 1–5, default 5; `lang`: en/ru/de/nl/fr, default en.
+- Response has `data_pack`, normalized `query`, `provider` and `candidates`.
+  Candidates have opaque `id`, plain-text `label`, `lat`, `lon`, `source` with
+  provider/object ID/attribution, bbox `coverage` and `synthetic`.
+
+```json
+{
+  "data_pack": "dev-mini",
+  "query": "terminal a",
+  "provider": "demo-catalog",
+  "candidates": [{
+    "id": "demo:dev-mini:1",
+    "label": "Учебный терминал A · синтетический объект",
+    "lat": 29.75,
+    "lon": -95.4,
+    "source": {"provider":"demo-catalog","object_id":"1","attribution":"Freight Disruption Radar synthetic fixture","attribution_url":null},
+    "coverage": "inside",
+    "synthetic": true
+  }]
+}
+```
+
+The server chooses coverage and sends a bbox to Photon, then post-filters returned
+coordinates. Search can work without DB/native using trusted pack metadata; it does
+not promise a route or a valid snap. An empty result is 200 `candidates:[]`.
+The client must explicitly choose a candidate; a candidate ID is not a router ID.
+Changing text/pack invalidates selection/resolve; swapping endpoints requires a new
+directed route calculation. Labels must be rendered as plain text.
+
+## Explicit endpoint policy
+
+**There are no built-in approved snap thresholds, including for demo.** Coordinate
+requests through resolve, baseline, scenario or diagnostics require a matching
+operator policy in `ROUTING_ENDPOINT_POLICIES_JSON`. An empty list, the default,
+returns 503 `endpoint_policy_unavailable` for coordinate requests. Existing ID-only
+routes continue to validate membership without a snap threshold. This also means
+older frontend forms that submit coordinates require explicit policy configuration.
+
+The JSON value is a list of trusted policies with exactly `data_pack`, `graph_version`,
+canonical positive string `network_release_id`, `version`, WGS84 bbox
+`[minLon,minLat,maxLon,maxLat]` and positive finite `max_snap_distance_m`.
+Duplicate packs or invalid configuration fail closed for coordinates. Policy identity
+must match the loaded graph; no fallback to CONNECTOR_MAX_DISTANCE_M is used.
+
+Example **synthetic test configuration**, not an approved production threshold:
+
+```powershell
+$env:ROUTING_ENDPOINT_POLICIES_JSON = '[{"data_pack":"dev-mini","graph_version":"dev-mini-v1","network_release_id":"1","version":"test-snap-v1","bbox":[-95.41,29.74,-95.33,29.78],"max_snap_distance_m":100}]'
+```
+
+Set it in the dedicated API process environment before startup, or supply the reviewed
+value to Compose. Do not overwrite a personal `.env` or shared database. Houston 500 m
+and EU 1000 m remain hypotheses; EU Duisburg control already requires 508.337 m.
+Real activation requires participant 1's coverage/address measurements and review
+with participant 2. New policy version/coverage forms a separate cache identity.
+
+## Resolve and routing boundary
+
+`POST /api/v1/route-endpoints/resolve` requires the selected pack, expected
+`graph_version`, string `network_release_id`, `endpoint_policy_version` and two
+coordinates. Coordinates must be JSON numbers, finite and in WGS84 ranges; booleans
+and numeric strings are rejected on both the new API and existing route requests.
+
+```json
+{
+  "data_pack":"dev-mini",
+  "graph_version":"dev-mini-v1",
+  "network_release_id":"1",
+  "endpoint_policy_version":"test-snap-v1",
+  "origin":{"lat":29.75,"lon":-95.4},
+  "destination":{"lat":29.75,"lon":-95.34}
+}
+```
+
+The result includes the same identity, `valid` and both endpoint resolutions:
+input, snapped coordinate, unrounded Haversine distance, configured maximum,
+physical node ID, all permitted `node_ids`, mode and nullable reason. Bbox is an
+inclusive preliminary filter. The nearest endpoint uses the existing deterministic
+tie rule. Distance equal to the limit is accepted; a greater distance is rejected.
+The server does not search for a farther endpoint to manufacture a connected route.
+
+EU origin is a neutral start; destination includes the complete arrival-state set,
+including neutral. Preserve string IDs without converting them to JS Number. Send
+original coordinates to the current `/routes/compare`, not just `node_ids[0]`.
+The existing Scenario and Diagnostic network-release integer fields are unchanged.
+
+The same pure validation protects baseline, scenario and diagnostics before inference,
+native calls or result persistence. Rejected input creates no result. Valid endpoints
+with no directed path retain existing unreachable semantics; scenario 404 keeps its
+saved result and X-Scenario-Result-ID. Zero routes retain zero metrics/null geometry.
+Saved result GET is historical and is not recalculated under a new snap policy.
+
+Optional headers on `/routes/compare` and `/routes/compare-diagnostics`:
+`If-Routing-Graph-Version`, `If-Routing-Network-Release`,
+`If-Endpoint-Policy-Version`. Supplied stale identity is 409; malformed values are
+422. Without headers legacy ID requests retain their behavior; coordinates still
+require the current policy. These additive preconditions are implemented as a
+reviewable candidate; external contract acceptance is not implied.
+
+## Capabilities and errors
+
+`GET /api/v1/data-packs/{id}/capabilities` uses the D1 shape: `id`, routing-only
+`ready`, `graph`, `coverage`, nullable `endpoint_policy` and independent capabilities
+for routing, analytics, ML, scenario read/write/blocking/manual_risk and geocoding.
+Known partial environments return 200; unknown pack returns 404.
+
+No inference, training, import, public address probe or dummy scenario write occurs.
+Native self-checks use an already loaded graph and are cached per graph identity.
+DB observation is read-only with a 1-second response budget and 10-second cache.
+DB metadata alone does not prove an analytics context, EU release completeness,
+PostGIS geometry compatibility or successful scenario write: these remain `unknown`
+until separately verified. Houston/EU ML guards remain in effect.
+
+Photon configured but not recently observed is `unknown`; success/empty marks it
+available for 60 seconds, errors/cooldown explain unavailability. Cache hits do not
+renew network evidence. Missing policy is null and called out in coverage.note.
+
+| Outcome | Status / reason |
+|---|---|
+| Empty valid search | 200, empty candidates |
+| Unknown pack | 404 unknown_data_pack |
+| Known missing resolve graph | 503 graph_not_loaded |
+| No active policy | 503 endpoint_policy_unavailable |
+| Stale graph/network/policy | 409 graph_identity_mismatch or endpoint_policy_identity_mismatch |
+| Bad query / strict coordinate / extra fields | 422 invalid_request |
+| Outside bbox / excessive snap | 422 endpoint_rejected with both sides in details.resolution |
+| Local or upstream throttle | 429 rate_limited with Retry-After |
+| Timeout/connect/5xx/malformed/oversized | 503 geocoder_timeout/geocoder_unavailable/geocoder_bad_response |
+
+All errors use ApiErrorEnvelope and X-Request-ID. X-Scenario-Result-ID and Retry-After
+are exposed for cross-origin development. Provider INFO URL logs and API access logs
+for the search path (including trailing-slash redirects) omit query strings. No full
+addresses or provider response bodies are written by the adapter.
+
+The frontend origin/proxy change is Day 3. The current frontend is not redesigned by
+this backend change. See the [Day 2 plan](../planning/week-17-participant-3-day-2-plan.md)
+for ownership, acceptance and manual live prerequisites.

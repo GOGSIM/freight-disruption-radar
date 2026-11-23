@@ -4,6 +4,8 @@
 
 **Запуск одной командой:** `docker compose up -d --build` → [открыть приложение](http://localhost:8080/).
 
+**W17, backend Д2:** добавлены search/resolve/capabilities. Photon выключен по умолчанию. Координатные запросы, включая старые формы, требуют явной `ROUTING_ENDPOINT_POLICIES_JSON`; без неё API возвращает `endpoint_policy_unavailable`. Утверждённых порогов по умолчанию нет, ID-only маршруты доступны. Настройка, тестовый synthetic пример и открытые условия приёмки — в [руководстве API](docs/api/geocoding.md).
+
 `Python >=3.11,<3.14` · `C++20` · `FastAPI` · `PostgreSQL/PostGIS` · `MapLibre GL` · `Node.js 24`
 
 ## Быстрый запуск

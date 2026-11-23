@@ -15,6 +15,18 @@ ROOT = Path(__file__).resolve().parents[2]
 NATIVE = importlib.util.find_spec("freight_router_py") is not None
 
 
+def configure_test_snap_policy(app):
+    """Explicit native-test threshold, never an approved runtime EU default."""
+    from backend.app.endpoint_policy import EndpointPolicy
+
+    snapshot = app.state.router_registry.entry_for("eu-nl-de-be-2024").snapshot
+    app.state.router_registry.endpoint_policies = {snapshot.data_pack_id: EndpointPolicy(
+        data_pack=snapshot.data_pack_id, graph_version=snapshot.graph_version,
+        network_release_id=str(snapshot.network_release_id), version="test-eu-snap-v1",
+        bbox=(4.3,49.9,8.9,52.0), max_snap_distance_m=1000,
+    )}
+
+
 def test_optional_graph_and_corrupt_configuration_fail_explicitly(monkeypatch, tmp_path):
     monkeypatch.delenv("ROUTING_EU_GRAPH_MANIFEST", raising=False)
     assert configured_manifest() is None
@@ -48,6 +60,8 @@ def test_eu_offline_sample_runs_through_existing_rest(monkeypatch):
     expected = json.loads(
         (ROOT / "data/sample/eu-osm-offline/expected-route.json").read_text(encoding="utf-8")
     )
+    app = create_app()
+    configure_test_snap_policy(app)
     with (
         patch(
             "backend.app.db.road_features", side_effect=AssertionError("EU file pack queried DB")
@@ -56,7 +70,7 @@ def test_eu_offline_sample_runs_through_existing_rest(monkeypatch):
             "backend.app.db.route_edge_geometries",
             side_effect=AssertionError("EU file pack queried DB"),
         ),
-        TestClient(create_app()) as client,
+        TestClient(app) as client,
     ):
         roads = client.get("/api/v1/roads?data_pack=eu-nl-de-be-2024")
         assert roads.status_code == 200, roads.text
@@ -78,7 +92,9 @@ def test_full_eu_release_six_routes_versions_and_risk_guard(monkeypatch, tmp_pat
     from scripts.verify_eu_routes import audit_restrictions, verify_path
 
     controls = json.loads((RELEASE / "control-routes.json").read_text(encoding="utf-8"))
-    with TestClient(create_app()) as client:
+    app = create_app()
+    configure_test_snap_policy(app)
+    with TestClient(app) as client:
         pack = next(
             row
             for row in client.get("/api/v1/data-packs").json()

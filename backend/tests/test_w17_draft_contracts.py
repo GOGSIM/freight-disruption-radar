@@ -1,4 +1,5 @@
 """Validate handoff data against source identities and current error/ID conventions."""
+
 import json
 import re
 from pathlib import Path
@@ -6,6 +7,12 @@ from pathlib import Path
 import pytest
 import yaml
 
+from backend.app.geocoding_schemas import (
+    PackCapabilitiesResponse,
+    ResolveRequest,
+    ResolveResponse,
+    SearchResponse,
+)
 from backend.app.schemas import ApiErrorEnvelope
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,7 +72,9 @@ def test_draft_example_wire_invariants(path):
 
 
 def test_eu_resolve_preserves_control_identity_and_all_arrival_states():
-    controls = json.loads((ROOT / "data/packs/eu-nl-de-be-2024/routing/control-routes.json").read_text())
+    controls = json.loads(
+        (ROOT / "data/packs/eu-nl-de-be-2024/routing/control-routes.json").read_text()
+    )
     resolved = read("w17-route-endpoints-eu-resolved.json")
     request = read("w17-route-endpoints-request.json")
     assert resolved["graph_version"] == controls["graph_version"] == request["graph_version"]
@@ -83,7 +92,9 @@ def test_eu_resolve_preserves_control_identity_and_all_arrival_states():
 @pytest.mark.parametrize("pack", ["dev-mini", "osm-houston-downtown"])
 def test_pack_drafts_use_actual_manifest_identity_and_preserve_ml_guards(pack):
     fixture = read(f"w17-capabilities-{pack}.json")
-    manifest = yaml.safe_load((ROOT / f"data/sample/{pack}/manifest.yaml").read_text(encoding="utf-8"))
+    manifest = yaml.safe_load(
+        (ROOT / f"data/sample/{pack}/manifest.yaml").read_text(encoding="utf-8")
+    )
     assert fixture["graph"]["graph_version"] == manifest["graph_version"]
     if "network_release_id" in manifest:
         assert fixture["graph"]["network_release_id"] == str(manifest["network_release_id"])
@@ -99,3 +110,19 @@ def test_eu_and_missing_dependencies_never_imply_full_readiness():
     missing = read("w17-capabilities-native-missing.json")
     assert missing["ready"] is False
     assert missing["capabilities"]["scenarios"]["blocking"]["state"] == "unavailable"
+
+
+@pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.json")), ids=lambda p: p.stem)
+def test_draft_fixtures_remain_compatible_with_implemented_candidate_models(path):
+    obj = json.loads(path.read_text(encoding="utf-8"))
+    if "error" in obj:
+        model = ApiErrorEnvelope
+    elif "capabilities" in obj:
+        model = PackCapabilitiesResponse
+    elif "candidates" in obj:
+        model = SearchResponse
+    elif "valid" in obj:
+        model = ResolveResponse
+    else:
+        model = ResolveRequest
+    model.model_validate(obj)

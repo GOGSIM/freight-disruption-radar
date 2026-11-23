@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from contextlib import asynccontextmanager
 from typing import Any
 
 from backend.app.schemas import ApiErrorEnvelope, HealthLiveResponse
@@ -16,6 +17,7 @@ ERROR_RESPONSES = {
     404: {"model": ApiErrorEnvelope, "description": "Resource not found"},
     409: {"model": ApiErrorEnvelope, "description": "Version or context conflict"},
     422: {"model": ApiErrorEnvelope, "description": "Invalid request"},
+    429: {"model": ApiErrorEnvelope, "description": "Address search rate limited"},
     500: {"model": ApiErrorEnvelope, "description": "Internal server error"},
     503: {"model": ApiErrorEnvelope, "description": "Required service unavailable"},
 }
@@ -47,7 +49,28 @@ class RequestIdMiddleware:
         await self.app(scope, receive, send_with_request_id)
 
 
-def create_app():
+class SearchAccessPrivacyFilter(logging.Filter):
+    def filter(self, record):
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                value.split("?", 1)[0]
+                if isinstance(value, str)
+                and value.split("?", 1)[0].rstrip("/") == "/api/v1/geocoding/search"
+                else value
+                for value in record.args
+            )
+        return True
+
+
+def create_app(
+    *,
+    router_registry=None,
+    risk_service=None,
+    geocoding_options=None,
+    geocoding_service_factory=None,
+    endpoint_policies=None,
+    capability_probe=None,
+):
     """Create the API app once backend dependencies are installed."""
     try:
         from fastapi import FastAPI
@@ -65,21 +88,75 @@ def create_app():
 
     from backend.app import db
     from backend.app.api.v1.router import router as v1_router
+    from backend.app.capabilities import CapabilityService
+    from backend.app.endpoint_policy import EndpointError, PackCatalog, load_policies
+    from backend.app.geocoding import GeocodingError, GeocodingRateLimited, GeocodingService
     from backend.app.risk import build_risk_service
     from backend.app.routing import build_router_registry
-    from backend.app.settings import env_value
+    from backend.app.settings import GeocodingSettings, env_value, geocoding_settings
+
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.geocoding_error = False
+        try:
+            options = geocoding_options if geocoding_options is not None else geocoding_settings()
+            if geocoding_service_factory:
+                service = geocoding_service_factory(options)
+            else:
+                provider = None
+                if options.provider == "photon":
+                    from backend.app.geocoding_providers.photon import PhotonProvider
+
+                    provider = PhotonProvider(options)
+                service = GeocodingService(options, provider)
+        except Exception as exc:
+            logger.warning("Geocoder initialization unavailable: %s", type(exc).__name__)
+            app.state.geocoding_error = True
+            service = GeocodingService(GeocodingSettings())
+        app.state.geocoding_service = service
+        try:
+            yield
+        finally:
+            try:
+                await service.aclose()
+            finally:
+                await app.state.capability_service.aclose()
 
     app = FastAPI(
         title="Freight Disruption Radar",
         version="1.0.0",
         responses=ERROR_RESPONSES,
+        lifespan=lifespan,
     )
-    app.state.router_registry = build_router_registry()
-    app.state.risk_service = build_risk_service()
+    app.state.router_registry = (
+        router_registry if router_registry is not None else build_router_registry()
+    )
+    app.state.risk_service = risk_service if risk_service is not None else build_risk_service()
+    app.state.geocoding_service = None
+    app.state.geocoding_error = False
+    app.state.endpoint_policy_error = False
+    try:
+        app.state.router_registry.endpoint_policies = (
+            dict(endpoint_policies)
+            if endpoint_policies is not None
+            else load_policies(env_value("ROUTING_ENDPOINT_POLICIES_JSON"))
+        )
+    except (ValueError, TypeError):
+        app.state.router_registry.endpoint_policies = {}
+        app.state.endpoint_policy_error = True
+        logger.warning("Endpoint policies unavailable: invalid server configuration")
+    app.state.pack_catalog = PackCatalog(app.state.router_registry)
+    app.state.capability_service = CapabilityService(
+        app.state.pack_catalog,
+        **({"probe": capability_probe} if capability_probe is not None else {}),
+    )
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, SearchAccessPrivacyFilter) for f in access_logger.filters):
+        access_logger.addFilter(SearchAccessPrivacyFilter())
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
-        expose_headers=["X-Scenario-Result-ID"],
+        expose_headers=["X-Scenario-Result-ID", "X-Request-ID", "Retry-After"],
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -133,6 +210,7 @@ def create_app():
             404: "not_found",
             409: "context_conflict",
             422: "invalid_request",
+            429: "rate_limited",
             503: "service_unavailable",
         }.get(exc.status_code, "http_error")
         if isinstance(exc.detail, dict):
@@ -140,6 +218,7 @@ def create_app():
                 404: "Resource not found",
                 409: "Requested versions are incompatible",
                 422: "Request validation failed",
+                429: "Address search is temporarily rate limited",
                 503: "Required service is unavailable",
             }.get(exc.status_code, "Request failed")
             details = exc.detail
@@ -153,6 +232,39 @@ def create_app():
             message=message,
             details=details,
             headers=dict(exc.headers or {}),
+        )
+
+    @app.exception_handler(EndpointError)
+    async def endpoint_exception_handler(request: Request, exc: EndpointError):
+        return error_response(
+            request,
+            status_code=exc.status,
+            code={404: "not_found", 409: "context_conflict", 422: "invalid_request"}.get(
+                exc.status, "service_unavailable"
+            ),
+            message="Route endpoints are unavailable or invalid",
+            details=exc.details,
+        )
+
+    @app.exception_handler(GeocodingError)
+    async def geocoding_exception_handler(request: Request, exc: GeocodingError):
+        limited = isinstance(exc, GeocodingRateLimited)
+        details = {
+            "reason_code": exc.code,
+            "provider": "photon",
+            "retryable": exc.code != "geocoder_not_configured",
+        }
+        headers = None
+        if limited:
+            details["retry_after_seconds"] = exc.retry_after_seconds
+            headers = {"Retry-After": str(exc.retry_after_seconds)}
+        return error_response(
+            request,
+            status_code=429 if limited else 503,
+            code="rate_limited" if limited else "service_unavailable",
+            message="Address search is temporarily unavailable; use coordinates or retry",
+            details=details,
+            headers=headers,
         )
 
     @app.exception_handler(db.DatabaseUnavailable)
@@ -226,6 +338,7 @@ def create_app():
             )
         return readiness
 
+    from backend.app.geocoding_api import router as geocoding_router
     from backend.app.international import router as international_router
     from backend.app.mvp import router as mvp_router
     from backend.app.route_diagnostics import router as diagnostics_router
@@ -236,6 +349,7 @@ def create_app():
     app.include_router(scenarios_router)
     app.include_router(diagnostics_router)
     app.include_router(v1_router)
+    app.include_router(geocoding_router)
 
     return app
 

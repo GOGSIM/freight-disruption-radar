@@ -1,4 +1,5 @@
 """Offline-testable W17 geocoding foundation. No API handlers or route calculation."""
+
 from __future__ import annotations
 
 import asyncio
@@ -76,18 +77,27 @@ class SearchResult:
 @dataclass(frozen=True)
 class GeocodingContext:
     """Trusted registry/coverage input, never constructed from a client URL or bbox."""
+
     data_pack: str
     graph_version: str
     coverage_version: str
     bbox: BBox
 
     def __post_init__(self) -> None:
-        if not all(isinstance(v, str) and v.strip() for v in (
-            self.data_pack, self.graph_version, self.coverage_version,
-        )):
+        if not all(
+            isinstance(v, str) and v.strip()
+            for v in (
+                self.data_pack,
+                self.graph_version,
+                self.coverage_version,
+            )
+        ):
             raise ValueError("Missing geocoding context identity")
-        if (not isinstance(self.bbox, tuple) or len(self.bbox) != 4
-                or any(type(v) not in (float, int) for v in self.bbox)):
+        if (
+            not isinstance(self.bbox, tuple)
+            or len(self.bbox) != 4
+            or any(type(v) not in (float, int) for v in self.bbox)
+        ):
             raise ValueError("Invalid coverage bbox")
         a, b, c, d = self.bbox
         if not (-180 <= a <= c <= 180 and -90 <= b <= d <= 90):
@@ -96,7 +106,11 @@ class GeocodingContext:
 
 class GeocodingProvider(Protocol):
     async def search(
-        self, query: str, language: str, limit: int, bbox: BBox,
+        self,
+        query: str,
+        language: str,
+        limit: int,
+        bbox: BBox,
     ) -> tuple[Candidate, ...]: ...
 
     async def aclose(self) -> None: ...
@@ -113,21 +127,33 @@ def normalize_query(query: str) -> str:
 
 class DemoCatalogProvider:
     """Two explicitly synthetic places bound to existing dev-mini-v1 nodes."""
+
     _entries = (
         ("1", "Учебный терминал A", 29.75, -95.4, ("terminal a", "терминал а")),
         ("6", "Учебный терминал Б", 29.75, -95.34, ("terminal b", "терминал б")),
     )
 
-    async def search(self, query: str, language: str, limit: int, bbox: BBox) -> tuple[Candidate, ...]:
+    async def search(
+        self, query: str, language: str, limit: int, bbox: BBox
+    ) -> tuple[Candidate, ...]:
         matches = []
         for node_id, label, lat, lon, aliases in self._entries:
             if any(query.casefold() in text.casefold() for text in (label, *aliases)):
-                matches.append(Candidate(
-                    id=f"demo:dev-mini:{node_id}", label=label + " · синтетический объект",
-                    lat=lat, lon=lon, synthetic=True,
-                    source=CandidateSource("demo-catalog", node_id,
-                                           "Freight Disruption Radar synthetic fixture", None),
-                ))
+                matches.append(
+                    Candidate(
+                        id=f"demo:dev-mini:{node_id}",
+                        label=label + " · синтетический объект",
+                        lat=lat,
+                        lon=lon,
+                        synthetic=True,
+                        source=CandidateSource(
+                            "demo-catalog",
+                            node_id,
+                            "Freight Disruption Radar synthetic fixture",
+                            None,
+                        ),
+                    )
+                )
         return tuple(matches[:limit])
 
     async def aclose(self) -> None:
@@ -136,9 +162,13 @@ class DemoCatalogProvider:
 
 class GeocodingService:
     """Single-event-loop, single-worker cache/limiter; explicit lifecycle ownership."""
+
     def __init__(
-        self, settings: GeocodingSettings, provider: GeocodingProvider | None = None,
-        *, clock: Callable[[], float] = time.monotonic,
+        self,
+        settings: GeocodingSettings,
+        provider: GeocodingProvider | None = None,
+        *,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.settings = settings
         self.provider = provider
@@ -148,9 +178,15 @@ class GeocodingService:
         self._inflight: dict[tuple, asyncio.Task] = {}
         self._next_attempt = 0.0
         self._closed = False
+        self._observed_at: float | None = None
+        self._provider_reason: str | None = None
 
     async def search(
-        self, context: GeocodingContext, query: str, language: str = "en", limit: int = 5,
+        self,
+        context: GeocodingContext,
+        query: str,
+        language: str = "en",
+        limit: int = 5,
     ) -> SearchResult:
         if self._closed:
             raise GeocodingUnavailable()
@@ -183,7 +219,9 @@ class GeocodingService:
                     if now < self._next_attempt:
                         raise GeocodingRateLimited(self._next_attempt - now)
                     self._next_attempt = now + 1 / self.settings.rate_limit_rps
-                task = asyncio.create_task(self._search(key, provider, context, query, language, limit))
+                task = asyncio.create_task(
+                    self._search(key, provider, context, query, language, limit)
+                )
                 self._inflight[key] = task
                 # Consume abandoned waiter exceptions; cancellation of one caller must not
                 # cancel a shared upstream request or leave an unobserved task exception.
@@ -191,27 +229,55 @@ class GeocodingService:
             candidates = await asyncio.shield(task)
         return SearchResult(context.data_pack, query, provider_name, candidates)
 
-    async def _search(self, key, provider, context, query, language, limit) -> tuple[Candidate, ...]:
+    async def _search(
+        self, key, provider, context, query, language, limit
+    ) -> tuple[Candidate, ...]:
         try:
             try:
                 async with asyncio.timeout(self.settings.timeout_seconds):
                     candidates = await provider.search(query, language, limit, context.bbox)
             except TimeoutError:
                 raise GeocodingTimeout() from None
+            if provider is not self.demo:
+                self._observed_at, self._provider_reason = self.clock(), None
             a, b, c, d = context.bbox
-            candidates = tuple(replace(v, coverage="inside") for v in candidates
-                               if a <= v.lon <= c and b <= v.lat <= d)[:limit]
-            ttl = self.settings.cache_ttl_seconds if candidates else min(30, self.settings.cache_ttl_seconds)
+            candidates = tuple(
+                replace(v, coverage="inside")
+                for v in candidates
+                if a <= v.lon <= c and b <= v.lat <= d
+            )[:limit]
+            ttl = (
+                self.settings.cache_ttl_seconds
+                if candidates
+                else min(30, self.settings.cache_ttl_seconds)
+            )
             self._cache[key] = (self.clock() + ttl, candidates)
             self._cache.move_to_end(key)
             while len(self._cache) > self.settings.cache_max_entries:
                 self._cache.popitem(last=False)
             return candidates
-        except GeocodingRateLimited as exc:
-            self._next_attempt = max(self._next_attempt, self.clock() + min(60, exc.retry_after_seconds))
+        except GeocodingError as exc:
+            if provider is not self.demo:
+                self._observed_at, self._provider_reason = self.clock(), exc.code
+            if isinstance(exc, GeocodingRateLimited):
+                self._next_attempt = max(
+                    self._next_attempt, self.clock() + min(60, exc.retry_after_seconds)
+                )
             raise
         finally:
             self._inflight.pop(key, None)
+
+    def observation(self) -> tuple[str, str | None]:
+        """No network probe. Cached answers do not renew live-provider evidence."""
+        if self._closed:
+            return "unavailable", "geocoder_unavailable"
+        if self.settings.provider == "off" or self.provider is None:
+            return "unavailable", "geocoder_not_configured"
+        if self._observed_at is None or self.clock() - self._observed_at >= 60:
+            return "unknown", "provider_not_probed"
+        if self._provider_reason == "provider_rate_limited" and self.clock() >= self._next_attempt:
+            return "unknown", "provider_not_probed"
+        return ("unavailable", self._provider_reason) if self._provider_reason else ("ready", None)
 
     async def aclose(self) -> None:
         if self._closed:

@@ -146,6 +146,12 @@ class RoutingAdapterTests(unittest.TestCase):
     def test_coordinates_resolve_to_nearest_road_nodes(self) -> None:
         router = fake_router_module()
         registry = fake_registry(router)
+        from backend.app.endpoint_policy import EndpointPolicy
+
+        registry.endpoint_policies = {"dev-mini": EndpointPolicy(
+            data_pack="dev-mini", graph_version="dev-mini-v1", network_release_id="1",
+            version="test-snap-v1", bbox=(-95.41,29.74,-95.33,29.78), max_snap_distance_m=100,
+        )}
 
         response = compare_shortest_route(
             RouteCompareRequest(

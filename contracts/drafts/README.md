@@ -2,6 +2,8 @@
 
 Статус: **draft, не согласовано**. Эти файлы не добавляют endpoints и не меняют текущий OpenAPI. Все ответы — fixtures, не наблюдение live среды.
 
+После Д1 подготовлена реализация-кандидат Д2: [текущее поведение API](../../docs/api/geocoding.md) и Pydantic → OpenAPI. Данный каталог сохраняет историю предложений; он не подтверждает согласование участниками или принятие thresholds. Координатные policies включаются только явной server config.
+
 - [Capabilities](w17-capabilities.md)
 - [Search](w17-geocoding.md)
 - [Resolve и совместимость](w17-route-endpoints.md)

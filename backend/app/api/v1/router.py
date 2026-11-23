@@ -8,9 +8,9 @@ import re
 import secrets
 from collections.abc import Callable
 from datetime import date, datetime
-from typing import TypeVar
+from typing import Annotated, TypeVar
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 
 from backend.app import db
 from backend.app.fixtures import load_example
@@ -22,6 +22,7 @@ from backend.app.routing import (
     compare_shortest_route,
     road_feature_collection,
 )
+from backend.app.routing_preconditions import routing_preconditions
 from backend.app.schemas import (
     ApiErrorEnvelope,
     DataPackResponse,
@@ -202,17 +203,21 @@ def hazard_exposure(hazard_id: str) -> HazardExposureResponse:
 
 @router.post("/routes/compare", response_model=RouteComparisonResponse)
 def compare_routes(
-    payload: RouteCompareRequest, request: Request, response: Response
+    payload: RouteCompareRequest,
+    request: Request,
+    response: Response,
+    expected: Annotated[dict | None, Depends(routing_preconditions)] = None,
 ) -> RouteComparisonResponse:
     if payload.scenario_id is not None:
         from backend.app.scenarios import run_scenario_route
 
-        return run_scenario_route(payload, request, response)
+        return run_scenario_route(payload, request, response, expected_identity=expected)
     try:
         return compare_shortest_route(
             payload,
             registry=request.app.state.router_registry,
             risk_service=request.app.state.risk_service,
+            expected_identity=expected,
         )
     except RouterBindingUnavailable as exc:
         raise HTTPException(
