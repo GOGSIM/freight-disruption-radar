@@ -1,0 +1,437 @@
+{
+  "baseline_sha": "f9881b4c6a031ec51d0422aeae129f4c806259c5",
+  "checked_on": "2026-11-23",
+  "verified_source_files": 34,
+  "method": "Haversine R=6371000; nearest physical endpoint + integer ID tie-break; directed BFS connectivity only",
+  "live_geocoding": "not_verified_transport_unavailable",
+  "native_route": "not_run",
+  "agreement": "pending_participants_2_and_3",
+  "graphs": {
+    "dev-mini": {
+      "pack": "dev-mini",
+      "graph_version": "dev-mini-v1",
+      "network_release_id": null,
+      "bbox": [
+        -95.4,
+        29.75,
+        -95.34,
+        29.77
+      ],
+      "extent": [
+        -95.4,
+        29.75,
+        -95.34,
+        29.77
+      ],
+      "node_count": 6,
+      "edge_count": 12,
+      "endpoint_count": 6
+    },
+    "osm-houston-downtown": {
+      "pack": "osm-houston-downtown",
+      "graph_version": "osm-houston-downtown-20261012",
+      "network_release_id": "2026101201",
+      "bbox": [
+        -95.377,
+        29.748,
+        -95.365,
+        29.758
+      ],
+      "extent": [
+        -95.3769861,
+        29.7488091,
+        -95.371525,
+        29.7570474
+      ],
+      "node_count": 350,
+      "edge_count": 529,
+      "endpoint_count": 350
+    },
+    "eu-nl-de-be-2024": {
+      "pack": "eu-nl-de-be-2024",
+      "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+      "network_release_id": "2026110803",
+      "bbox": [
+        4.3,
+        49.9,
+        8.9,
+        52.0
+      ],
+      "extent": [
+        4.2762374,
+        49.8909661,
+        8.9137193,
+        52.0055037
+      ],
+      "node_count": 148844,
+      "edge_count": 162787,
+      "endpoint_count": 71257
+    }
+  },
+  "points": {
+    "hou-hyatt": {
+      "id": "hou-hyatt",
+      "pack": "osm-houston-downtown",
+      "label": "Hyatt Regency Houston Downtown",
+      "address": "1200 Louisiana Street, Houston, TX 77002",
+      "lat": 29.756924,
+      "lon": -95.369507,
+      "address_source": "https://www.hyatt.com/hyatt-regency/en-US/hourh-hyatt-regency-houston-downtown/hotel-info",
+      "coordinate_source": "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Houston",
+      "measurement": {
+        "lat": 29.756924,
+        "lon": -95.369507,
+        "inside_bbox": true,
+        "physical_node_id": "151973254",
+        "origin_node_id": "151973254",
+        "target_node_ids": [
+          "151973254"
+        ],
+        "snapped_lat": 29.755068,
+        "snapped_lon": -95.371525,
+        "snap_distance_m": 283.796839
+      }
+    },
+    "hou-cathedral": {
+      "id": "hou-cathedral",
+      "pack": "osm-houston-downtown",
+      "label": "Co-Cathedral of the Sacred Heart",
+      "address": "1111 Saint Joseph Parkway, Houston, TX 77002",
+      "lat": 29.74989,
+      "lon": -95.36868,
+      "address_source": "https://www.sacredhearthouston.org/contactus",
+      "coordinate_source": "https://mapcarta.com/W182189009",
+      "measurement": {
+        "lat": 29.74989,
+        "lon": -95.36868,
+        "inside_bbox": true,
+        "physical_node_id": "152700521",
+        "origin_node_id": "152700521",
+        "target_node_ids": [
+          "152700521"
+        ],
+        "snapped_lat": 29.750021,
+        "snapped_lon": -95.371713,
+        "snap_distance_m": 293.165945
+      }
+    },
+    "hou-ymca": {
+      "id": "hou-ymca",
+      "pack": "osm-houston-downtown",
+      "label": "Tellepsen Family Downtown YMCA",
+      "address": "808 Pease Street, Houston, TX 77002",
+      "lat": 29.75229,
+      "lon": -95.37058,
+      "address_source": "https://ymcahouston.org/locations/tellepsen-family-downtown-ymca",
+      "coordinate_source": "https://mapcarta.com/W308817163",
+      "measurement": {
+        "lat": 29.75229,
+        "lon": -95.37058,
+        "inside_bbox": true,
+        "physical_node_id": "6905285054",
+        "origin_node_id": "6905285054",
+        "target_node_ids": [
+          "6905285054"
+        ],
+        "snapped_lat": 29.7517216,
+        "snapped_lon": -95.3716316,
+        "snap_distance_m": 119.585495
+      }
+    },
+    "hou-main": {
+      "id": "hou-main",
+      "pack": "osm-houston-downtown",
+      "label": "Hotel building, 1616 Main Street (OSM label Holiday Inn)",
+      "address": "1616 Main Street, Houston, TX 77002",
+      "lat": 29.75207,
+      "lon": -95.36923,
+      "address_source": "https://www.ihgplc.com/news-and-media/news-releases/2016/holiday-inn-hotel-opens-in-downtown-houston",
+      "coordinate_source": "https://mapcarta.com/32841118",
+      "note": "Historical operator source; search by street address. Current hotel brand is not asserted.",
+      "measurement": {
+        "lat": 29.75207,
+        "lon": -95.36923,
+        "inside_bbox": true,
+        "physical_node_id": "6905285054",
+        "origin_node_id": "6905285054",
+        "target_node_ids": [
+          "6905285054"
+        ],
+        "snapped_lat": 29.7517216,
+        "snapped_lon": -95.3716316,
+        "snap_distance_m": 235.058803
+      }
+    },
+    "eu-blijdorp": {
+      "id": "eu-blijdorp",
+      "pack": "eu-nl-de-be-2024",
+      "label": "Van der Valk Hotel Rotterdam-Blijdorp",
+      "address": "Energieweg 2, 3041 JC Rotterdam, Netherlands",
+      "lat": 51.92702,
+      "lon": 4.44172,
+      "address_source": "https://www.hotel-rotterdam-blijdorp.nl/en/contact",
+      "coordinate_source": "https://mapcarta.com/W274488205",
+      "measurement": {
+        "lat": 51.92702,
+        "lon": 4.44172,
+        "inside_bbox": true,
+        "physical_node_id": "11067069074",
+        "origin_node_id": "4517686306046318218",
+        "target_node_ids": [
+          "4314211966807169575",
+          "4517686306046318218"
+        ],
+        "snapped_lat": 51.9296861,
+        "snapped_lon": 4.4443089,
+        "snap_distance_m": 345.540744
+      }
+    },
+    "eu-museum": {
+      "id": "eu-museum",
+      "pack": "eu-nl-de-be-2024",
+      "label": "Museum Küppersmühle",
+      "address": "Philosophenweg 55, 47051 Duisburg, Germany",
+      "lat": 51.44106,
+      "lon": 6.77405,
+      "address_source": "https://museum-kueppersmuehle.de/kontakt/",
+      "coordinate_source": "https://www.kuladig.de/Objektansicht/Drucken/KLD-264175",
+      "note": "Coordinates represent the historical complex Philosophenweg 51–55, not a surveyed entrance.",
+      "measurement": {
+        "lat": 51.44106,
+        "lon": 6.77405,
+        "inside_bbox": true,
+        "physical_node_id": "2199409894",
+        "origin_node_id": "2973331728751804936",
+        "target_node_ids": [
+          "-1644367627201059095",
+          "2973331728751804936"
+        ],
+        "snapped_lat": 51.4406503,
+        "snapped_lon": 6.775868,
+        "snap_distance_m": 133.988533
+      }
+    },
+    "eu-archive": {
+      "id": "eu-archive",
+      "pack": "eu-nl-de-be-2024",
+      "label": "Landesarchiv NRW, Abteilung Rheinland",
+      "address": "Schifferstraße 30, 47059 Duisburg, Germany",
+      "lat": 51.43738055555555,
+      "lon": 6.758066666666667,
+      "address_source": "https://www.archive.nrw.de/landesarchiv-nrw/abteilung-rheinland-duisburg",
+      "coordinate_source": "https://commons.wikimedia.org/wiki/Category:Landesarchiv_Nordrhein-Westfalen_(Duisburg)",
+      "note": "Building coordinates 51°26′14.57″N 6°45′29.04″E; not photographer coordinates.",
+      "measurement": {
+        "lat": 51.43738055555555,
+        "lon": 6.758066666666667,
+        "inside_bbox": true,
+        "physical_node_id": "1271750724",
+        "origin_node_id": "8753526813132870881",
+        "target_node_ids": [
+          "-2658209475706813741",
+          "8753526813132870881"
+        ],
+        "snapped_lat": 51.4377331,
+        "snapped_lon": 6.7574668,
+        "snap_distance_m": 57.145604
+      }
+    },
+    "eu-innenhafen": {
+      "id": "eu-innenhafen",
+      "pack": "eu-nl-de-be-2024",
+      "label": "Duisburger Innenhafen",
+      "address": "Philosophenweg 19, 47051 Duisburg, Germany",
+      "lat": 51.440165,
+      "lon": 6.768793,
+      "address_source": "https://www.duisburg.de/tourismus/stadt_erleben/industriekultur/duisburger-innenhafen",
+      "coordinate_source": "https://adresse.dastelefonbuch.de/Duisburg/2-H%C3%A4fen-Innenhafen-Duisburg-Entwicklungsges-mbH-Duisburg-Philosophenweg.html",
+      "measurement": {
+        "lat": 51.440165,
+        "lon": 6.768793,
+        "inside_bbox": true,
+        "physical_node_id": "642178",
+        "origin_node_id": "-4533448562345943061",
+        "target_node_ids": [
+          "-4533448562345943061",
+          "234506603438329640"
+        ],
+        "snapped_lat": 51.4416827,
+        "snapped_lon": 6.7626424,
+        "snap_distance_m": 458.487742
+      }
+    }
+  },
+  "pairs": [
+    {
+      "id": "hou-1",
+      "origin": "hou-hyatt",
+      "destination": "hou-cathedral",
+      "directed_reachable": true,
+      "reverse_reachable": false
+    },
+    {
+      "id": "hou-2",
+      "origin": "hou-ymca",
+      "destination": "hou-main",
+      "directed_reachable": true,
+      "reverse_reachable": true
+    },
+    {
+      "id": "eu-1",
+      "origin": "eu-blijdorp",
+      "destination": "eu-museum",
+      "directed_reachable": true,
+      "reverse_reachable": false
+    },
+    {
+      "id": "eu-2",
+      "origin": "eu-archive",
+      "destination": "eu-innenhafen",
+      "directed_reachable": true,
+      "reverse_reachable": true
+    }
+  ],
+  "probes": {
+    "osm-houston-downtown": [
+      {
+        "lat": 29.76018,
+        "lon": -95.36937,
+        "inside_bbox": false,
+        "physical_node_id": "151973254",
+        "origin_node_id": "151973254",
+        "target_node_ids": [
+          "151973254"
+        ],
+        "snapped_lat": 29.755068,
+        "snapped_lon": -95.371525,
+        "snap_distance_m": 605.298185
+      },
+      {
+        "lat": 29.748,
+        "lon": -95.377,
+        "inside_bbox": true,
+        "physical_node_id": "7130586833",
+        "origin_node_id": "7130586833",
+        "target_node_ids": [
+          "7130586833"
+        ],
+        "snapped_lat": 29.7488091,
+        "snapped_lon": -95.376468,
+        "snap_distance_m": 103.595508
+      },
+      {
+        "lat": 29.758,
+        "lon": -95.365,
+        "inside_bbox": true,
+        "physical_node_id": "151973254",
+        "origin_node_id": "151973254",
+        "target_node_ids": [
+          "151973254"
+        ],
+        "snapped_lat": 29.755068,
+        "snapped_lon": -95.371525,
+        "snap_distance_m": 709.251365
+      },
+      {
+        "lat": 29.753,
+        "lon": -95.371,
+        "inside_bbox": true,
+        "physical_node_id": "13142189085",
+        "origin_node_id": "13142189085",
+        "target_node_ids": [
+          "13142189085"
+        ],
+        "snapped_lat": 29.7532054,
+        "snapped_lon": -95.3717324,
+        "snap_distance_m": 74.300619
+      }
+    ],
+    "eu-nl-de-be-2024": [
+      {
+        "lat": 51.5,
+        "lon": 5.5,
+        "inside_bbox": true,
+        "physical_node_id": "42785038",
+        "origin_node_id": "4737756520500617092",
+        "target_node_ids": [
+          "1418871785020334874",
+          "4737756520500617092"
+        ],
+        "snapped_lat": 51.4932399,
+        "snapped_lon": 5.4831613,
+        "snap_distance_m": 1387.018624
+      },
+      {
+        "lat": 50.0,
+        "lon": 4.4,
+        "inside_bbox": true,
+        "physical_node_id": "1099903922",
+        "origin_node_id": "-4526933902130853421",
+        "target_node_ids": [
+          "-4526933902130853421",
+          "86788717576837490"
+        ],
+        "snapped_lat": 50.0349035,
+        "snapped_lon": 4.5056331,
+        "snap_distance_m": 8486.779725
+      },
+      {
+        "lat": 52.000001,
+        "lon": 6.0,
+        "inside_bbox": false,
+        "physical_node_id": "44790898",
+        "origin_node_id": "-9209160596059382366",
+        "target_node_ids": [
+          "-9209160596059382366",
+          "4573649351658750213"
+        ],
+        "snapped_lat": 51.9983106,
+        "snapped_lon": 6.0059543,
+        "snap_distance_m": 448.879079
+      },
+      {
+        "lat": 51.4546,
+        "lon": 6.7803,
+        "inside_bbox": true,
+        "physical_node_id": "79526894",
+        "origin_node_id": "7904885825345580306",
+        "target_node_ids": [
+          "5583644712853929487",
+          "7904885825345580306"
+        ],
+        "snapped_lat": 51.4501297,
+        "snapped_lon": 6.7787643,
+        "snap_distance_m": 508.33744
+      }
+    ],
+    "dev-mini": [
+      {
+        "lat": 29.75,
+        "lon": -95.4,
+        "inside_bbox": true,
+        "physical_node_id": "1",
+        "origin_node_id": "1",
+        "target_node_ids": [
+          "1"
+        ],
+        "snapped_lat": 29.75,
+        "snapped_lon": -95.4,
+        "snap_distance_m": 0.0
+      },
+      {
+        "lat": 29.76,
+        "lon": -95.37,
+        "inside_bbox": true,
+        "physical_node_id": "4",
+        "origin_node_id": "4",
+        "target_node_ids": [
+          "4"
+        ],
+        "snapped_lat": 29.77,
+        "snapped_lon": -95.38,
+        "snap_distance_m": 1472.459143
+      }
+    ]
+  },
+  "eu_controls_reproduced": true
+}
