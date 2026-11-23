@@ -11,6 +11,43 @@ import verify
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_backend_handoff_matches_measured_identity_and_coordinates(self):
+        read = lambda name: json.loads((verify.HERE / name).read_text(encoding="utf-8"))
+        measured = read("measurements.json")
+        policies = read("endpoint-policies.test.json")
+        self.assertEqual(len(policies), 3)
+        by_pack = {p["data_pack"]: p for p in policies}
+        self.assertEqual(set(by_pack), set(measured["graphs"]))
+        for pack, policy in by_pack.items():
+            self.assertEqual(set(policy), {"data_pack", "graph_version", "network_release_id",
+                                          "version", "bbox", "max_snap_distance_m"})
+            graph = measured["graphs"][pack]
+            for key in ("graph_version", "network_release_id", "bbox"):
+                self.assertEqual(policy[key], graph[key])
+            self.assertEqual(policy["max_snap_distance_m"], 1000 if pack == "eu-nl-de-be-2024" else 500)
+        cases = read("resolve-cases.json")
+        self.assertEqual(len(cases), len(measured["pairs"]))
+        for case, pair in zip(cases, measured["pairs"]):
+            self.assertEqual(case["id"], pair["id"])
+            request = case["resolve_request"]
+            policy = by_pack[request["data_pack"]]
+            self.assertEqual(set(request), {"data_pack", "graph_version", "network_release_id",
+                                          "endpoint_policy_version", "origin", "destination"})
+            self.assertEqual(request["endpoint_policy_version"], policy["version"])
+            for key in ("graph_version", "network_release_id"):
+                self.assertEqual(request[key], policy[key])
+            for side in ("origin", "destination"):
+                point = measured["points"][pair[side]]
+                self.assertEqual(request[side], {k: point[k] for k in ("lat", "lon")})
+                self.assertTrue(point["measurement"]["inside_bbox"])
+                self.assertLessEqual(point["measurement"]["snap_distance_m"], policy["max_snap_distance_m"])
+            self.assertEqual(case["optional_route_headers"], {
+                "If-Routing-Graph-Version": policy["graph_version"],
+                "If-Routing-Network-Release": policy["network_release_id"],
+                "If-Endpoint-Policy-Version": policy["version"]})
+            for key in ("same_physical_endpoint", "directed_reachable", "reverse_reachable"):
+                self.assertEqual(case["offline_expectation"][key], pair[key])
+
     def setUp(self):
         self.catalog = json.loads((verify.HERE / "address-inputs.json").read_text(encoding="utf-8"))
 
