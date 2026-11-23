@@ -18,6 +18,8 @@
 
 ## Текущий статус
 
-Добавлен только план. Реализация не начата, тесты не запускались. PR остаётся Draft до завершения работ и приёмки.
+Часть 1: проверены данные и покрытие, подготовлены 8 адресных точек (4 пары), измерения и проект интерфейса карты. Offline-проверки пройдены. Согласование с №2/№3 и live Photon/native-проверка остаются открытыми. Карта и UI пока не изменены.
+
+[Отчёт и материалы части 1](https://github.com/GOGSIM/freight-disruption-radar/tree/docs/week17-participant1/docs/planning/week-17-participant-1-part1). PR остаётся Draft.
 
 Основание: [общий план W17](https://github.com/GOGSIM/freight-disruption-radar/blob/main/docs/planning/week-17-unified-product-plan.md). Связанная работа №3: #68.
