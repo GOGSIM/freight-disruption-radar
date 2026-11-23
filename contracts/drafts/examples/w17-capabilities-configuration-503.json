@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "service_unavailable",
+    "message": "Capabilities are temporarily unavailable",
+    "details": {
+      "reason_code": "capability_configuration_invalid",
+      "data_pack": "dev-mini"
+    },
+    "request_id": "w17-cap-503"
+  }
+}

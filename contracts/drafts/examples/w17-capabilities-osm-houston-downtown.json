@@ -1,0 +1,94 @@
+{
+  "id": "osm-houston-downtown",
+  "ready": true,
+  "graph": {
+    "graph_version": "osm-houston-downtown-20261012",
+    "network_release_id": "2026101201",
+    "policy_version": null
+  },
+  "coverage": {
+    "bbox": [
+      -95.377,
+      29.748,
+      -95.365,
+      29.758
+    ],
+    "kind": "extract",
+    "synthetic": false,
+    "note": "Fixture coverage; actual boundaries pending participant 1"
+  },
+  "endpoint_policy": null,
+  "capabilities": {
+    "routing": {
+      "state": "ready",
+      "reasons": []
+    },
+    "analytics": {
+      "state": "unavailable",
+      "reasons": [
+        {
+          "code": "analytics_context_missing",
+          "message": "analytics_context_missing"
+        }
+      ]
+    },
+    "ml": {
+      "state": "unsupported",
+      "reasons": [
+        {
+          "code": "houston_model_not_approved",
+          "message": "Fixture, not live model admission"
+        }
+      ]
+    },
+    "scenarios": {
+      "read": {
+        "state": "unavailable",
+        "reasons": [
+          {
+            "code": "scenario_disabled",
+            "message": "scenario_disabled"
+          }
+        ]
+      },
+      "write": {
+        "state": "unavailable",
+        "reasons": [
+          {
+            "code": "scenario_disabled",
+            "message": "scenario_disabled"
+          }
+        ]
+      },
+      "blocking": {
+        "state": "unavailable",
+        "reasons": [
+          {
+            "code": "scenario_disabled",
+            "message": "scenario_disabled"
+          }
+        ]
+      },
+      "manual_risk": {
+        "state": "unavailable",
+        "reasons": [
+          {
+            "code": "scenario_disabled",
+            "message": "scenario_disabled"
+          }
+        ]
+      }
+    },
+    "geocoding": {
+      "state": "unavailable",
+      "reasons": [
+        {
+          "code": "geocoder_not_configured",
+          "message": "Provider disabled"
+        }
+      ],
+      "provider": null,
+      "mode": "explicit-search"
+    }
+  }
+}

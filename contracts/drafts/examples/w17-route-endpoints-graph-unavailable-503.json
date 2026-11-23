@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "service_unavailable",
+    "message": "Routing snapshot is not loaded",
+    "details": {
+      "reason_code": "graph_not_loaded",
+      "data_pack": "eu-nl-de-be-2024",
+      "retryable": false
+    },
+    "request_id": "w17-resolve-503"
+  }
+}

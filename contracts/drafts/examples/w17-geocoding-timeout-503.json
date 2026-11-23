@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "service_unavailable",
+    "message": "Address service is unavailable; use coordinates or retry",
+    "details": {
+      "reason_code": "geocoder_timeout",
+      "provider": "photon",
+      "retryable": true
+    },
+    "request_id": "w17-search-503"
+  }
+}

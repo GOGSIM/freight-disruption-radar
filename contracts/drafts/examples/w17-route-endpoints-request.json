@@ -1,0 +1,14 @@
+{
+  "data_pack": "eu-nl-de-be-2024",
+  "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+  "network_release_id": "2026110803",
+  "endpoint_policy_version": "w17-eu-draft-1",
+  "origin": {
+    "lat": 51.94,
+    "lon": 4.435
+  },
+  "destination": {
+    "lat": 51.4546,
+    "lon": 6.7803
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "id": "dev-mini",
+  "ready": true,
+  "graph": {
+    "graph_version": "dev-mini-v1",
+    "network_release_id": "1",
+    "policy_version": null
+  },
+  "coverage": {
+    "bbox": [
+      -95.4,
+      29.75,
+      -95.34,
+      29.77
+    ],
+    "kind": "synthetic",
+    "synthetic": true,
+    "note": "Fixture coverage; actual boundaries pending participant 1"
+  },
+  "endpoint_policy": null,
+  "capabilities": {
+    "routing": {
+      "state": "ready",
+      "reasons": []
+    },
+    "analytics": {
+      "state": "unavailable",
+      "reasons": [
+        {
+          "code": "analytics_context_missing",
+          "message": "analytics_context_missing"
+        }
+      ]
+    },
+    "ml": {
+      "state": "unknown",
+      "reasons": [
+        {
+          "code": "risk_context_required",
+          "message": "Fixture, not live model admission"
+        }
+      ]
+    },
+    "scenarios": {
+      "read": {
+        "state": "unavailable",
+        "reasons": [
+          {
+            "code": "scenario_disabled",
+            "message": "scenario_disabled"
+          }
+        ]
+      },
+      "write": {
+        "state": "unavailable",
+        "reasons": [
+          {
+            "code": "scenario_disabled",
+            "message": "scenario_disabled"
+          }
+        ]
+      },
+      "blocking": {
+        "state": "unavailable",
+        "reasons": [
+          {
+            "code": "scenario_disabled",
+            "message": "scenario_disabled"
+          }
+        ]
+      },
+      "manual_risk": {
+        "state": "unavailable",
+        "reasons": [
+          {
+            "code": "scenario_disabled",
+            "message": "scenario_disabled"
+          }
+        ]
+      }
+    },
+    "geocoding": {
+      "state": "ready",
+      "reasons": [],
+      "provider": "demo-catalog",
+      "mode": "explicit-search"
+    }
+  }
+}

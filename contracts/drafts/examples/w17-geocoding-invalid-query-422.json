@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "Query must contain 3 to 200 characters",
+    "details": {
+      "reason_code": "invalid_query",
+      "field": "q"
+    },
+    "request_id": "w17-search-422"
+  }
+}
