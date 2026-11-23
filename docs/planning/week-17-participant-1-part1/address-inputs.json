@@ -1,0 +1,20 @@
+{
+  "checked_on": "2026-11-23",
+  "coordinate_note": "Public POI coordinates, approximate building/complex positions; not surveyed entrances or live Photon candidates.",
+  "points": [
+    {"id":"hou-hyatt","pack":"osm-houston-downtown","label":"Hyatt Regency Houston Downtown","address":"1200 Louisiana Street, Houston, TX 77002","lat":29.756924,"lon":-95.369507,"address_source":"https://www.hyatt.com/hyatt-regency/en-US/hourh-hyatt-regency-houston-downtown/hotel-info","coordinate_source":"https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Houston"},
+    {"id":"hou-cathedral","pack":"osm-houston-downtown","label":"Co-Cathedral of the Sacred Heart","address":"1111 Saint Joseph Parkway, Houston, TX 77002","lat":29.74989,"lon":-95.36868,"address_source":"https://www.sacredhearthouston.org/contactus","coordinate_source":"https://mapcarta.com/W182189009"},
+    {"id":"hou-ymca","pack":"osm-houston-downtown","label":"Tellepsen Family Downtown YMCA","address":"808 Pease Street, Houston, TX 77002","lat":29.75229,"lon":-95.37058,"address_source":"https://ymcahouston.org/locations/tellepsen-family-downtown-ymca","coordinate_source":"https://mapcarta.com/W308817163"},
+    {"id":"hou-main","pack":"osm-houston-downtown","label":"Hotel building, 1616 Main Street (OSM label Holiday Inn)","address":"1616 Main Street, Houston, TX 77002","lat":29.75207,"lon":-95.36923,"address_source":"https://www.ihgplc.com/news-and-media/news-releases/2016/holiday-inn-hotel-opens-in-downtown-houston","coordinate_source":"https://mapcarta.com/32841118","note":"Historical operator source; search by street address. Current hotel brand is not asserted."},
+    {"id":"eu-blijdorp","pack":"eu-nl-de-be-2024","label":"Van der Valk Hotel Rotterdam-Blijdorp","address":"Energieweg 2, 3041 JC Rotterdam, Netherlands","lat":51.92702,"lon":4.44172,"address_source":"https://www.hotel-rotterdam-blijdorp.nl/en/contact","coordinate_source":"https://mapcarta.com/W274488205"},
+    {"id":"eu-museum","pack":"eu-nl-de-be-2024","label":"Museum Küppersmühle","address":"Philosophenweg 55, 47051 Duisburg, Germany","lat":51.44106,"lon":6.77405,"address_source":"https://museum-kueppersmuehle.de/kontakt/","coordinate_source":"https://www.kuladig.de/Objektansicht/Drucken/KLD-264175","note":"Coordinates represent the historical complex Philosophenweg 51–55, not a surveyed entrance."},
+    {"id":"eu-archive","pack":"eu-nl-de-be-2024","label":"Landesarchiv NRW, Abteilung Rheinland","address":"Schifferstraße 30, 47059 Duisburg, Germany","lat":51.43738055555555,"lon":6.758066666666667,"address_source":"https://www.archive.nrw.de/landesarchiv-nrw/abteilung-rheinland-duisburg","coordinate_source":"https://commons.wikimedia.org/wiki/Category:Landesarchiv_Nordrhein-Westfalen_(Duisburg)","note":"Building coordinates 51°26′14.57″N 6°45′29.04″E; not photographer coordinates."},
+    {"id":"eu-innenhafen","pack":"eu-nl-de-be-2024","label":"Duisburger Innenhafen","address":"Philosophenweg 19, 47051 Duisburg, Germany","lat":51.440165,"lon":6.768793,"address_source":"https://www.duisburg.de/tourismus/stadt_erleben/industriekultur/duisburger-innenhafen","coordinate_source":"https://adresse.dastelefonbuch.de/Duisburg/2-H%C3%A4fen-Innenhafen-Duisburg-Entwicklungsges-mbH-Duisburg-Philosophenweg.html"}
+  ],
+  "pairs":[
+    {"id":"hou-1","origin":"hou-hyatt","destination":"hou-cathedral"},
+    {"id":"hou-2","origin":"hou-ymca","destination":"hou-main"},
+    {"id":"eu-1","origin":"eu-blijdorp","destination":"eu-museum"},
+    {"id":"eu-2","origin":"eu-archive","destination":"eu-innenhafen"}
+  ]
+}
