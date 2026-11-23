@@ -18,7 +18,7 @@
 
 | Набор | Граф и территория | Аналитика и ограничения |
 |---|---|---|
-| Демо | `dev-mini-v1`, 6 узлов, 12 directed edges; extent lat 29.75…29.77, lon −95.40…−95.34 | Учебные потоки и угрозы. ML только в доверенном synthetic routing context; DB MVP не включает ML автоматически |
+| Демо | `dev-mini-v1`, effective routing release `1` (fallback на manifest.version), 6 узлов, 12 directed edges; extent lat 29.75…29.77, lon −95.40…−95.34 | Учебные потоки и угрозы. ML только в доверенном synthetic routing context; DB MVP не включает ML автоматически |
 | Houston | `osm-houston-downtown-20261012`, release `2026101201`; 350 узлов, 529 directed edges; OSM 2026-10-12 | Реальная ограниченная топология. Готовность реальной аналитики не доказана, модель Houston не принята |
 | EU | `eu-osm-corridor-20261108-56f41ba47f7c-v2`, release `2026110803`; 148844 states, 162787 transitions, 71257 physical endpoints; OSM 2026-11-08 | Eurostat: 2024, NL→DE перевозки, сообщённые BE, GT01/GT04, а не весь поток NL→DE. Полный analytics bootstrap отдельно; monetary value неизвестна; EU ML недоступен |
 
@@ -58,14 +58,14 @@ Houston имеет дороги только в части заявленног�
 
 ## Две адресные пары на территорию
 
-Все восемь исходных точек находятся внутри заявленного bbox.
+Восемь точек основных пар и дополнительная точка нулевого случая находятся внутри заявленного bbox.
 Источники адресов, координат и оговорки записаны отдельно в [address-inputs.json](address-inputs.json).
 Это координаты зданий/объектов, не измеренные въезды и не ответы Photon.
 
 | Пара | A → Б | Snap A / Б | Связность A→Б / Б→A |
 |---|---|---|---|
 | Houston 1 | 1200 Louisiana Street → 1111 Saint Joseph Parkway | 283.80 / 293.17 м | да / нет |
-| Houston 2 | 808 Pease Street → 1616 Main Street | 119.59 / 235.06 м | да / да |
+| Houston 2 | 808 Pease Street → 1600 Smith Street | 119.59 / 47.09 м | да / нет |
 | EU 1 | Energieweg 2, Rotterdam → Philosophenweg 55, Duisburg | 345.54 / 133.99 м | да / нет |
 | EU 2 | Schifferstraße 30 → Philosophenweg 19, Duisburg | 57.15 / 458.49 м | да / да |
 
@@ -74,12 +74,17 @@ Houston имеет дороги только в части заявленног�
 При новом выборе candidate нужно заново измерять snap и вычислять маршрут:
 геокодер может вернуть другую точку того же объекта. Обратные недостижимые пары полезны
 для проверки swap: старую линию нельзя показывать как новый результат.
+При повторной проверке исправлена первоначальная пара 808 Pease → 1616 Main:
+оба адреса привязывались к одному узлу `6905285054`. Она сохранена отдельно как
+`hou-zero` для zero-length regression (нулевой путь, без выдуманной LineString),
+а не как один из четырёх основных примеров маршрута. Все основные пары теперь
+имеют разные physical endpoints и достижимое прямое направление; скрипт это проверяет.
 Для 1616 Main используется адрес: источник названия Holiday Inn исторический,
 актуальный бренд не утверждается.
 
 ## Предложение №3: endpoint policy
 
-- Houston: начать с 500 м. Все четыре выбранных POI проходят, отрицательная проба 709 м — нет.
+- Houston: начать с 500 м. Все четыре POI основных пар проходят, отрицательная проба 709 м — нет.
 - EU: начать с 1000 м. Помимо POI сохраняется контроль Duisburg 508.337 м;
   общий порог 500 м нарушает существующий control. Пробы 1387/8487 м не проходят.
 - Демо: предложить 500 м вокруг учебных узлов и явные labels
@@ -105,7 +110,7 @@ Houston имеет дороги только в части заявленног�
 | Операция будущего adapter | Ответственность |
 |---|---|
 | `createMap({container, config, onStatus})` → adapter с `ready` | Одно создание, конфигурация basemap, наблюдаемая готовность/ошибка |
-| `setContext({pack, graphVersion, generation})` | Очистить несовместимые overlays/selection; отклонять устаревшие обновления |
+| `setContext({pack, graphVersion, generation, analyticsIdentity})` | Очистить несовместимые overlays/selection; отклонять устаревшие обновления |
 | `installLayers()` | Идемпотентно установить sources/layers после загрузки стиля |
 | `updateLayers({context, collections})` | GeoJSON [lon,lat], строковые IDs; route должен совпадать по graph version |
 | `clearLayers()`, `setLayerVisibility(name, visible)` | Очистка без нового canvas; выключение не уничтожает данные |
@@ -115,7 +120,10 @@ Houston имеет дороги только в части заявленног�
 Порядок: basemap → analytic polygons → roads → hazards/closures → baseline/current route
 → endpoints/selection. Точные IDs не переименовывать до consumer review.
 View subscriptions и fetch отменяет №2; №1 дополнительно проверяет context/generation
-при применении данных. После style reload восстанавливаются данные и visibility.
+при применении данных. Для аналитических слоёв одной graphVersion недостаточно:
+`analyticsIdentity` включает run/release IDs, assignment version, период и фильтры;
+№2 задаёт её из аналитического state. Отсутствие/смена identity очищает старые KPI и слои.
+После style reload восстанавливаются данные и visibility.
 Tile failure сохраняет overlays/таблицы; WebGL failure — отдельное состояние.
 Tiles не идут через API proxy. Конфигурация: enabled, tiles/style URL, attribution,
 min/max zoom, initial camera; источник общего config согласовать с №2/№3.
@@ -126,13 +134,23 @@ min/max zoom, initial camera; источник общего config соглас�
 Из корня репозитория:
 
 ```sh
-python3 docs/planning/week-17-participant-1-part1/verify.py --repo . --output /tmp/w17-p1-measurements.json
+python3 docs/planning/week-17-participant-1-part1/verify.py --repo . --check
+python3 -m unittest discover -s docs/planning/week-17-participant-1-part1 -p test_verify.py -v
+
+# Необязательно: воспроизвести оба артефакта в отдельных временных файлах
+python3 docs/planning/week-17-participant-1-part1/verify.py --repo . --output /tmp/w17-p1-measurements.json --coverage-output /tmp/w17-p1-coverage.geojson
 ```
 
 Скрипт использует только стандартную библиотеку Python, не сеть, не .env и не БД.
 Он отказывает при несовпадении исходных blobs, чтобы новые данные не выдавались за старое evidence.
+Проверки действуют и с `python -O`; все текстовые файлы читаются/пишутся в UTF-8.
+`--check` сверяет вычисленные measurements и coverage с сохранёнными JSON, ничего не записывает.
+Это структурное сравнение JSON; разница форматирования не считается ошибкой.
 Проверены 34 source blobs, archive/member SHA-256, три EU control endpoint и
-направленная связность четырёх адресных пар в обоих направлениях.
+направленная связность четырёх основных адресных пар в обоих направлениях и отдельный нулевой случай.
+После правок успешно выполнены полный `--check` под `python -O` и 5 regression tests:
+некорректные координаты/duplicate IDs, cross-pack пара, подмена основного пути нулевым,
+расхождение сохранённого evidence, отказ при source drift в оптимизированном Python.
 Результаты и числовые пробы записаны в measurements.json; source inputs отделены от результатов.
 
 ## Открытые пункты и передача
@@ -150,3 +168,15 @@ Native/DB/Docker/frontend проверки не запускались: runtime 
 Три дизайн-референса в данном чате не предоставлены, визуальное совпадение не проверялось.
 Материалы публикуются в MR #69; отдельные сообщения участникам не отправлялись.
 Первая часть подготовлена со стороны №1, но командное согласование пока не завершено.
+
+## Исправления после повторной проверки
+
+- У Демо исправлен effective routing release: `1` вместо `null`, как в `etl/providers/road_graph.py`.
+- Houston 2 больше не сводится к одному узлу; прежний случай сохранён отдельно.
+- Устранён обход проверок через `-O`; добавлены UTF-8, валидация каталога,
+  воспроизведение coverage и сверка сохранённых результатов.
+- Источники адресов и координат различаются по качеству: часть — вторичные каталоги.
+  Страница координат Philosophenweg 19 повторно вернула 403; прежнее значение было
+  получено из индексированного текста, оно не считается повторно подтверждённым live.
+- Контуры остаются bbox/extent, а не точным полигоном пригодной дорожной сети.
+  Предложения policy и map API по-прежнему требуют подтверждения №2/№3.
