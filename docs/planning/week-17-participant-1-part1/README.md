@@ -98,7 +98,7 @@ Houston имеет дороги только в части заявленног�
   весь набор состояний, включая neutral. Tie-break — physical ID; ID передаются строками.
 - Проверять pack/version, конечность координат, bbox и расстояние также в прямых
   route/scenario/diagnostics запросах. Не менять прежнюю принадлежность node-ID графу.
-- Отделять `outside_coverage`, `snap_too_far` и недостижимый путь после успешного resolve.
+- Отделять `outside_coverage`, `snap_distance_exceeded` и недостижимый путь после успешного resolve.
   Точные имена публичных error codes согласуются с существующими drafts №3.
 
 ## Предложение №2: интерфейс общей карты
@@ -148,9 +148,10 @@ python3 docs/planning/week-17-participant-1-part1/verify.py --repo . --output /t
 Это структурное сравнение JSON; разница форматирования не считается ошибкой.
 Проверены 34 source blobs, archive/member SHA-256, три EU control endpoint и
 направленная связность четырёх основных адресных пар в обоих направлениях и отдельный нулевой случай.
-После правок успешно выполнены полный `--check` под `python -O` и 5 regression tests:
+После правок успешно выполнены полный `--check` под `python -O` и 6 regression tests:
 некорректные координаты/duplicate IDs, cross-pack пара, подмена основного пути нулевым,
-расхождение сохранённого evidence, отказ при source drift в оптимизированном Python.
+расхождение сохранённого evidence, отказ при source drift в оптимизированном Python,
+соответствие backend handoff измеренным identities/coordinates и policy.
 Результаты и числовые пробы записаны в measurements.json; source inputs отделены от результатов.
 
 ## Открытые пункты и передача
@@ -180,3 +181,47 @@ Native/DB/Docker/frontend проверки не запускались: runtime 
   получено из индексированного текста, оно не считается повторно подтверждённым live.
 - Контуры остаются bbox/extent, а не точным полигоном пригодной дорожной сети.
   Предложения policy и map API по-прежнему требуют подтверждения №2/№3.
+
+## Передача backend-кандидату Д2 (24 ноября 2026)
+
+Сверено с PR #68 на SHA `4c5fe27de15602c606a90cefc5f3c0e38ed62703`:
+`docs/api/geocoding.md` и `backend/app/endpoint_policy.py`.
+Это сверка формата по исходному коду, не запуск кандидата и не подтверждение его тестов.
+
+Со стороны данных №1 поддерживаются **500 м Houston / 1000 м EU для изолированного теста**.
+Для Демо в тестовом примере — 500 м. Совместное принятие/активация остаётся за №2/№3.
+Готовый JSON для `ROUTING_ENDPOINT_POLICIES_JSON` —
+[endpoint-policies.test.json](endpoint-policies.test.json). Файл сам ничего не включает;
+личный .env, Compose и backend здесь не меняются.
+
+Для тестовой версии `w17-p1-test-bbox-v1` выбираем **строгий включительный source bbox**,
+совпадающий с catalog кандидата, затем nearest-endpoint distance. Это консервативная
+тестовая граница, не полное покрытие snapshot. EU-узлы за source bbox остаются в графе,
+но координатный вход за bbox должен отклоняться даже при snap меньше 1000 м.
+ID-only API сохраняет прежнее поведение. Расширение bbox требует отдельного решения
+и новой policy version. Все четыре основные пары лежат внутри выбранного bbox.
+
+[resolve-cases.json](resolve-cases.json) содержит четыре основных запроса и отдельный
+нулевой случай, optional identity headers и **offline** ожидания. Это входные примеры,
+не записанные HTTP-ответы. Для route после resolve передавать исходные coordinates;
+не заменять EU destination первым `node_ids`. Payload route остаётся по действующему
+контракту №3/№2. Заголовки взяты из кандидата, их принятие UI не утверждается.
+
+Уточнён код ошибки: превышение расстояния — `snap_distance_exceeded`, а не ранее
+предложенный `snap_too_far`. Общая оболочка кандидата — HTTP 422 `endpoint_rejected`,
+обе стороны в `details.resolution`. Для `outside_coverage` кандидат возвращает null
+snap/physical ID; расстояния внешних точек в measurements — только диагностические
+offline-измерения, их нельзя сравнивать с HTTP body как ожидаемый response.
+
+Нужно выполнить в отдельной среде №3:
+1. Установить явную тестовую policy и включить Photon; проверить identities через capabilities.
+2. Найти каждый адрес и явно выбрать candidate. Записать реальные candidate coordinates
+   и источники: они могут отличаться от исходных POI в материалах №1.
+3. Выполнить resolve и C++ route, затем обратное направление и нулевой случай.
+   Ожидания связности относятся к нашим исходным координатам, не ко всем будущим candidates.
+4. Проверить отказ Houston 29.758,−95.365 (`snap_distance_exceeded`),
+   EU 51.5,5.5 (`snap_distance_exceeded`) и EU 52.000001,6.0 (`outside_coverage`).
+5. Зафиксировать SHA, policy version, выбранные coordinates и фактические HTTP outcomes.
+   До этого live acceptance остаётся pending.
+
+Отдельное сообщение в PR #68 или участникам не отправлялось. Материалы доступны в MR #69.
