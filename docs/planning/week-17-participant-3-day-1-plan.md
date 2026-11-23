@@ -25,6 +25,7 @@
 | Начальная ветка | `main` |
 | Начальный HEAD и обновлённый `origin/main` | **`63d666eea08aade32011625c3a0af88de64f2a2e`** |
 | Созданная новая ветка | **`codex/week17-participant3-day1-plan`** |
+| Постоянная ветка общего draft PR | **`codex/week17-participant3`**, создана позднее по отдельному запросу пользователя из plan commit `6e143598747fd8e98f8c3cbcdcc0f164fe8d86d0` |
 | Основание ветки | Обновлённый `origin/main`, тот же полный SHA; имя было свободно |
 | Начальное дерево | `git status --porcelain=v1` пуст; чужих tracked/untracked изменений не обнаружено, отдельный worktree не потребовался |
 | Инструкции | Применимых `AGENTS.md` в родительских каталогах и репозитории не найдено; прочитаны README, CONTRIBUTING, CODEOWNERS, PR template |
@@ -38,20 +39,25 @@
 
 ```text
 origin/main@63d666eea08aade32011625c3a0af88de64f2a2e
-  └─ codex/week17-participant3-day1-plan          [создана сейчас: только план]
-      └─ codex/week17-participant3-day1-foundation [создать при начале выполнения Д1]
-          └─ codex/week17-participant3-day2-geocoding-resolve
-              └─ codex/week17-participant3-day3-proxy-boundary
-                  └─ codex/week17-participant3-day4-integration
-                      └─ codex/week17-participant3-day5-acceptance
-                          └─ codex/week17-participant3-reserve [только при необходимости]
+  └─ codex/week17-participant3-day1-plan          [опубликованный план]
+      └─ codex/week17-participant3                [постоянный head общего draft PR]
+          └─ codex/week17-participant3-day1-foundation [создать при начале выполнения Д1]
+              └─ codex/week17-participant3-day2-geocoding-resolve
+                  └─ codex/week17-participant3-day3-proxy-boundary
+                      └─ codex/week17-participant3-day4-integration
+                          └─ codex/week17-participant3-day5-acceptance
+                              └─ codex/week17-participant3-reserve [только при необходимости]
 ```
 
-Последующие имена — предложенная схема для будущей работы. Не создавать заранее пустые ветки из `main`: это не обеспечит наследование ещё не существующих коммитов. Каждая новая ветка создаётся **после commit/push предыдущего этапа из его проверенного HEAD**, сохраняет все предыдущие коммиты и становится следующей вершиной общего MR. Д6–Д7 — резерв, новые ветки нужны только при фактических изменениях. Сейчас создана только требуемая ветка плана; будущая реализация не начата.
+Последующие дневные имена — предложенная схема для будущей работы. Не создавать заранее пустые ветки из `main`: это не обеспечит наследование ещё не существующих коммитов. Каждая новая ветка создаётся **после commit/push предыдущего этапа из его проверенного HEAD** и сохраняет все предыдущие коммиты. Постоянная ветка `codex/week17-participant3` продвигается к завершённым дневным вершинам через fast-forward, поэтому номер и head branch общего PR не меняются. Д6–Д7 — резерв, новые ветки нужны только при фактических изменениях. Созданы ветка плана и постоянная интеграционная ветка; будущая реализация не начата.
 
 Перед каждым переходом: чистый `git status`, fetch, проверка local/remote имени (`git branch --list`, `git ls-remote --heads origin <name>`), `git log`, затем `git switch -c <next> <previous>` и обычный `git push -u origin <next>`. При занятом имени исследовать `git log --left-right <previous>...<existing>` и ancestry; не пересоздавать, не reset, выбрать свободный суффикс. Проверка цепочки: `git merge-base --is-ancestor <previous> <next>` должна вернуть 0. Нельзя заново начинать каждый день из `main` или cherry-pick предыдущий день в независимую ветку.
 
-Финальный MR будет из последней фактической ветки в `main` и включит весь cumulative diff. Промежуточные ветки не мержатся отдельными MR. Если нужен актуальный main, безопасно merge `origin/main` в текущую вершину с повтором затронутых проверок; published историю не переписывать и force push не использовать. MR сейчас не создаётся. CONTRIBUTING требует Issue для существенной реализации: отдельного W17 Issue на момент проверки нет; подготовить его содержание в пакете передачи и завести при начале реализации/командной организации, не считать #65 задачей W17.
+По отдельному последующему запросу пользователя общий PR создаётся уже сейчас **как draft**, из `codex/week17-participant3` в `main`. Он остаётся draft до полного выполнения всего плана, не переводится в ready for review и не получает запросов ревью до этого момента. Страница PR в браузере не открывается. Это указание заменяет прежнее намерение создать PR только в конце.
+
+После завершения очередного этапа: проверить ancestry, переключиться на чистую `codex/week17-participant3`, выполнить `git merge --ff-only <completed-day-branch>` и обычный push этой постоянной ветки; PR обновится автоматически. При расхождении истории остановиться и исследовать commits, без reset/force. Следующую дневную ветку создавать из обновлённой интеграционной вершины либо идентичной завершённой дневной вершины. Финальный MR включает весь cumulative diff; отдельные MR по дням не создаются. Если нужен актуальный main, безопасно merge `origin/main` в текущую дневную вершину с повтором затронутых проверок, затем fast-forward постоянной ветки; не вносить конкурирующие runtime commits непосредственно в неё.
+
+CONTRIBUTING требует Issue для существенной реализации: отдельного W17 Issue на момент проверки нет; подготовить его содержание в пакете передачи и завести при начале реализации/командной организации, не считать #65 задачей W17.
 
 ## 3. Реестр источников и их актуальность
 
@@ -822,11 +828,11 @@ Readiness path `/health/ready` остаётся вне `/api/v1`; предлаг
 - [ ] C++ search, ID precision, route result shape, immutable scenarios и guards DB MVP/Houston/EU сохранены.
 - [ ] Runtime scope/freeze impact зафиксирован; W16 evidence не переписано, schema/volumes/личные БД и `.env` не изменены.
 - [ ] Day1 report содержит только фактические outcomes, конкретные Д2 carryovers и сверку **360 минут**.
-- [ ] Conventional Commit и push дневной ветки выполнены; MR остаётся один, создаётся по итоговой вершине будущей цепочки.
+- [ ] Conventional Commit и push дневной ветки выполнены; постоянная ветка общего draft PR продвинута fast-forward к завершённому этапу. PR остаётся draft до выполнения всего плана.
 
 ## 13. Первые действия при начале выполнения
 
-1. Прочитать последние решения в этом документе, проверить remote plan commit и чистое дерево; создать `codex/week17-participant3-day1-foundation` из вершины `codex/week17-participant3-day1-plan`, а не из main.
+1. Прочитать последние решения в этом документе, проверить remote integration commit и чистое дерево; создать `codex/week17-participant3-day1-foundation` из актуальной вершины `codex/week17-participant3`, а не из main или старого plan commit.
 2. Запустить locked setup и subprocess HTTP reproducer по §8, уложиться в baseline 60 мин; записать facts, не переносить старые pass counts.
 3. В командном процессе передать №1 запрос coverage/address pairs и №2 draft package §6/§9; продолжить provider foundation на fixtures, пока ждём конкретных решений.
 
