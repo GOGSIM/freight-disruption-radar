@@ -11,11 +11,13 @@ import argparse
 import hashlib
 import json
 import os
+import queue
 import re
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from copy import deepcopy
 from datetime import UTC, datetime
@@ -28,7 +30,7 @@ from scripts.w17_origin_checks import (
     expect_gateway,
     identity_headers,
     require,
-    route_request,
+    verify_address_pair,
     verify_boundaries,
     verify_historical_results,
     verify_ml_rejections,
@@ -51,7 +53,92 @@ FILES = (
     "verify.py",
     "test_verify.py",
 )
-PHASES = ("unit", "config", "wire", "native", "live", "degraded", "stop")
+PHASES = ("unit", "config", "wire", "native", "houston", "live", "degraded", "stop")
+LIVE_CASES = ("hou-1", "hou-ymca-cathedral", "eu-1", "eu-2")
+
+
+def address_evidence(evidence, selected=None, *, recorded=False):
+    """Keep the independent v2 address matrix separate from unchanged P1 measurements."""
+    fixture = json.loads(
+        (ROOT / "backend/tests/fixtures/geocoding/w17-address-smoke-v2.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    require(fixture["positive_cases"] == list(LIVE_CASES), "Address matrix identity changed")
+    selected = list(LIVE_CASES) if selected is None else list(selected)
+    require(selected and len(selected) == len(set(selected)), "Empty/duplicate address selection")
+    allowed = {*LIVE_CASES, "hou-2-d4-unreachable"} if recorded else set(LIVE_CASES)
+    require(set(selected) <= allowed, "Unknown address case")
+    points = {p["id"]: p for p in fixture["points"]}
+    cases = {c["id"]: c for c in fixture["cases"]}
+    result = {
+        "address-inputs.json": {"points": fixture["points"], "pairs": []},
+        "resolve-cases.json": [],
+        "endpoint-policies.test.json": evidence["endpoint-policies.test.json"],
+    }
+    for key in selected:
+        case = cases[key]
+        request = deepcopy(case["identity"])
+        for side in ("origin", "destination"):
+            request[side] = {k: points[case[side]]["recorded_candidate"][k] for k in ("lat", "lon")}
+        result["address-inputs.json"]["pairs"].append(case)
+        result["resolve-cases.json"].append({**case, "resolve_request": request})
+    return result
+
+
+def recorded_address_pairs(client, evidence):
+    matrix = address_evidence(evidence, [*LIVE_CASES, "hou-2-d4-unreachable"], recorded=True)
+    results = []
+    for case in matrix["resolve-cases.json"]:
+        request = case["resolve_request"]
+        policy = next(
+            p
+            for p in matrix["endpoint-policies.test.json"]
+            if p["data_pack"] == request["data_pack"]
+        )
+        outcome = verify_address_pair(
+            client,
+            request,
+            policy,
+            forward_status=case["forward_status"],
+            reverse_status=case["reverse_status"],
+        )
+        outcome.update(
+            pair=case["id"],
+            evidence="recorded D4 candidates / current HTTP-native; no public search",
+            matrix="w17-address-smoke-v2",
+        )
+        print(json.dumps(outcome), flush=True)
+        results.append(outcome)
+    require(len(results) == 5, "Recorded address matrix incomplete")
+    return results
+
+
+def houston_phase(compose, evidence):
+    compose.guard(starting=True)
+    compose("up", "-d", "--no-build", timeout=240)
+    client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
+    expect(wait_http(client, "/health/ready", alive=compose.assert_api_running), 200)
+    recorded_address_pairs(client, evidence)
+
+
+def timed_candidate(prompt, deadline):
+    """Bound operator input as well as HTTP; no endless live-provider session."""
+    answer = queue.Queue()
+
+    def read():
+        try:
+            answer.put(input(prompt))
+        except (EOFError, KeyboardInterrupt):
+            answer.put(None)
+
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        selected = answer.get(timeout=max(0, deadline - time.monotonic()))
+    except queue.Empty as exc:
+        raise RuntimeError("Live candidate selection exceeded 10-minute timebox") from exc
+    require(selected is not None, "Candidate selection cancelled")
+    return selected
 
 
 def clean_environment():
@@ -693,19 +780,41 @@ raise SystemExit(subprocess.run([sys.executable, '-m', 'pytest',
     require("skipped" not in result.stdout, "Required isolated DB regressions were skipped")
 
 
-def run_live_pairs(client, evidence, *, choose=input, pause=time.sleep):
-    """Complete each pair before searching the next; never reuse offline direction assertions."""
-    chosen, observations, results = {}, {}, []
+def run_live_pairs(client, evidence, *, choose=input, pause=time.sleep, deadline=None):
+    """Fresh worker + unique queries; complete each pair before searching another.
+
+    The caller recreates a dedicated API worker with an empty cache. A point is
+    searched once, then explicitly selected and reused only within this session.
+    No retry, alternative candidate after a route failure, or provider fallback.
+    """
+    chosen, observations, results, queries = {}, {}, [], set()
     catalog = evidence["address-inputs.json"]
     points = {point["id"]: point for point in catalog["points"]}
-    for case in evidence["resolve-cases.json"]:
-        if case["id"] == "hou-zero":
-            continue  # zero-length expectation belongs to the prepared coordinates
+    cases = [c for c in evidence["resolve-cases.json"] if c["id"] != "hou-zero"]
+    require(cases, "Empty positive address matrix")
+    require(len({c["id"] for c in cases}) == len(cases), "Duplicate live cases")
+    max_searches = min(8, 2 * len(cases))
+    deadline = time.monotonic() + 600 if deadline is None else deadline
+    transport = client
+
+    def client(*args, **kwargs):
+        remaining = deadline - time.monotonic()
+        require(remaining > 0, "Live phase exceeded 10-minute timebox")
+        return transport(*args, **kwargs, timeout=min(50, remaining))
+
+    for case in cases:
         pair = next(p for p in catalog["pairs"] if p["id"] == case["id"])
         for side in ("origin", "destination"):
             point = points[pair[side]]
             if point["id"] in chosen:
                 continue
+            require(time.monotonic() < deadline, "Live phase exceeded 10-minute timebox")
+            key = (point["pack"], " ".join(point["address"].split()).casefold())
+            require(
+                key not in queries and len(queries) < max_searches,
+                "Duplicate query/search budget exceeded",
+            )
+            queries.add(key)
             query = urlencode({"data_pack": point["pack"], "q": point["address"], "limit": 5})
             candidates = expect(client("/api/v1/geocoding/search?" + query), 200)["candidates"]
             require(candidates, "Photon returned no candidates; no fixture fallback")
@@ -714,103 +823,89 @@ def run_live_pairs(client, evidence, *, choose=input, pause=time.sleep):
                 json.dumps(
                     {
                         "point": point["id"],
+                        "query": point["address"],
                         "observed_at": observed_at,
                         "candidates": candidates,
+                        "provenance": "fresh dedicated worker / unique query",
                     },
                     ensure_ascii=False,
                 ),
                 flush=True,
             )
             selected = choose("Enter the explicitly selected candidate ID: ").strip()
+            require(time.monotonic() < deadline, "Live candidate selection exceeded timebox")
             require(
                 any(c["id"] == selected for c in candidates),
                 "Candidate was not explicitly selected",
             )
-            chosen[point["id"]] = next(c for c in candidates if c["id"] == selected)
+            candidate = next(c for c in candidates if c["id"] == selected)
+            require(
+                candidate["source"]["provider"] == "photon"
+                and not candidate["synthetic"]
+                and candidate["coverage"] == "inside",
+                "Expected real in-coverage Photon candidate",
+            )
+            chosen[point["id"]] = candidate
             observations[point["id"]] = observed_at
+            print(
+                json.dumps(
+                    {"selected_point": point["id"], "selected_candidate": candidate},
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
             pause(1.05)
         request = deepcopy(case["resolve_request"])
         for side in ("origin", "destination"):
             request[side] = {k: chosen[pair[side]][k] for k in ("lat", "lon")}
-        resolution = client("/api/v1/route-endpoints/resolve", request)
-        require(resolution.status in {200, 422}, "Unexpected live resolution failure")
-        resolved = expect(resolution, resolution.status)
-        outcome = {
-            "pair": case["id"],
-            "selected_coordinates": route_request(request),
-            "selected_ids": {side: chosen[pair[side]]["id"] for side in ("origin", "destination")},
-            "provider_evidence": {
+        policy = next(
+            p
+            for p in evidence["endpoint-policies.test.json"]
+            if p["data_pack"] == request["data_pack"]
+        )
+        outcome = verify_address_pair(
+            client, request, policy, forward_status=200, reverse_status=None
+        )
+        outcome.update(
+            pair=case["id"],
+            matrix="w17-address-smoke-v2",
+            evidence="live Photon/native; original selected coordinates",
+            selected_ids={side: chosen[pair[side]]["id"] for side in ("origin", "destination")},
+            provider_evidence={
                 side: {
+                    "candidate": chosen[pair[side]],
                     "source": chosen[pair[side]]["source"],
                     "observed_at": observations[pair[side]],
                 }
                 for side in ("origin", "destination")
             },
-            "identity": {
-                key: request[key]
-                for key in (
-                    "data_pack",
-                    "graph_version",
-                    "network_release_id",
-                    "endpoint_policy_version",
-                )
-            },
-            "resolved_at": datetime.now(UTC).isoformat(),
-            "resolve_status": resolution.status,
-            "evidence": "live Photon/native",
-        }
-        if resolution.status == 200:
-            require(
-                all(resolved.get(key) == value for key, value in outcome["identity"].items()),
-                "Live resolver identity changed",
-            )
-            route = route_request(request)
-            forward = client("/api/v1/routes/compare", route, headers=identity_headers(request))
-            reverse = client(
-                "/api/v1/routes/compare",
-                {
-                    **route,
-                    "origin": route["destination"],
-                    "destination": route["origin"],
-                },
-                headers=identity_headers(request),
-            )
-            for response in (forward, reverse):
-                require(response.status in {200, 404}, "Unexpected live route failure")
-                expect(response, response.status)
-            outcome.update(
-                forward_status=forward.status,
-                reverse_status=reverse.status,
-                request_id=forward.headers["x-request-id"],
-                reverse_request_id=reverse.headers["x-request-id"],
-                forward_distance_m=forward.body["shortest"]["distance_m"]
-                if forward.status == 200
-                else None,
-                reverse_distance_m=reverse.body["shortest"]["distance_m"]
-                if reverse.status == 200
-                else None,
-                snap_distance_m={
-                    side: resolved[side]["snap_distance_m"] for side in ("origin", "destination")
-                },
-            )
-        else:
-            outcome["rejection"] = resolution.body["error"]["details"]["reason_code"]
+            resolved_at=datetime.now(UTC).isoformat(),
+        )
         results.append(outcome)
-        print(json.dumps(outcome), flush=True)
+        print(json.dumps(outcome, ensure_ascii=False), flush=True)
+    require(len(results) == len(cases), "Incomplete live positive matrix")
     return results
 
 
 def live_phase(compose, evidence):
     require(sys.stdin.isatty(), "Live phase needs an operator to choose each Photon candidate")
+    matrix = address_evidence(evidence, compose.args.live_case)
     compose.guard()
     compose.extra["GEOCODING_PROVIDER"] = "photon"
     compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
     client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
     try:
         wait_http(client, alive=compose.assert_api_running)
-        results = run_live_pairs(client, evidence)
+        deadline = time.monotonic() + 600
+        results = run_live_pairs(
+            client,
+            matrix,
+            choose=lambda prompt: timed_candidate(prompt, deadline),
+            deadline=deadline,
+        )
         require(
-            all(
+            bool(results)
+            and all(
                 row["resolve_status"] == 200 and row.get("forward_status") == 200 for row in results
             ),
             "Some Photon candidates were rejected/unreachable; inspect per-pair outcomes",
@@ -937,9 +1032,17 @@ def arguments(argv=None):
     parser.add_argument("--api-port", type=int, default=18003)
     parser.add_argument("--postgres-port", type=int, default=15433)
     parser.add_argument("--p1-ref", default=P1_REF)
+    parser.add_argument(
+        "--live-case",
+        action="append",
+        choices=LIVE_CASES,
+        help="Repeatable positive v2 case selector; default: all four. Only for --phase live.",
+    )
     args = parser.parse_args(argv)
     if not re.fullmatch(r"fdr-w17-p3-d3(?:-[a-z0-9-]+)?", args.project):
         parser.error("Use a dedicated fdr-w17-p3-d3[-suffix] project")
+    if args.live_case and (args.phase != "live" or len(args.live_case) != len(set(args.live_case))):
+        parser.error("Use distinct --live-case values only with --phase live")
     ports = (args.frontend_port, args.api_port, args.postgres_port)
     if len(set(ports)) != 3 or not all(1024 <= p <= 65535 for p in ports):
         parser.error("Choose three distinct unprivileged host ports")
@@ -974,6 +1077,8 @@ def main(argv=None):
                         compose("stop", "api", "frontend", check=False)
             elif args.phase == "native":
                 native_phase(compose, evidence)
+            elif args.phase == "houston":
+                houston_phase(compose, evidence)
             elif args.phase == "live":
                 live_phase(compose, evidence)
             elif args.phase == "degraded":

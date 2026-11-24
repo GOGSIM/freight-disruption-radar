@@ -7,6 +7,7 @@ therefore run the same assertions without being reported as the same evidence.
 from __future__ import annotations
 
 import json
+import math
 import re
 import urllib.error
 import urllib.request
@@ -138,6 +139,126 @@ def expect_gateway(response):
 
 def route_request(request):
     return {key: deepcopy(request[key]) for key in ("data_pack", "origin", "destination")}
+
+
+def verify_address_pair(call, request, policy, *, forward_status=200, reverse_status=None):
+    """Check original coordinates against HTTP/native, independent of provider provenance.
+
+    Positive forward routes must be nonzero. Only reverse reachability may be
+    observational; a negative case requires the actual native unreachable message.
+    The caller records each completed pair before searching another.
+    """
+    from backend.app.geocoding_schemas import ResolveResponse
+    from backend.app.schemas import RouteComparisonResponse
+
+    resolution = call("/api/v1/route-endpoints/resolve", request)
+    resolved = expect(resolution, 200)
+    ResolveResponse.model_validate(resolved)
+    require(resolved["valid"], "Address endpoints did not resolve")
+    identity = {
+        key: request[key]
+        for key in ("data_pack", "graph_version", "network_release_id", "endpoint_policy_version")
+    }
+    require(all(resolved[k] == v for k, v in identity.items()), "Resolver identity changed")
+    a, b, c, d = policy["bbox"]
+    for side in ("origin", "destination"):
+        point, endpoint = request[side], resolved[side]
+        require(a <= point["lon"] <= c and b <= point["lat"] <= d, "Original outside bbox")
+        require(endpoint["valid"] and endpoint["input"] == point, "Original coordinate changed")
+        require(
+            endpoint["max_snap_distance_m"] == policy["max_snap_distance_m"]
+            and math.isfinite(endpoint["snap_distance_m"])
+            and 0 <= endpoint["snap_distance_m"] <= policy["max_snap_distance_m"],
+            "Address snap exceeds pinned test policy",
+        )
+    require(
+        resolved["origin"]["physical_node_id"] != resolved["destination"]["physical_node_id"],
+        "Address demonstration requires different physical endpoints",
+    )
+    reverse_request = {
+        **request,
+        "origin": request["destination"],
+        "destination": request["origin"],
+    }
+    reverse_resolution = call("/api/v1/route-endpoints/resolve", reverse_request)
+    reverse_resolved = expect(reverse_resolution, 200)
+    ResolveResponse.model_validate(reverse_resolved)
+    require(
+        reverse_resolved["valid"] and all(reverse_resolved[k] == v for k, v in identity.items()),
+        "Reverse resolver identity changed",
+    )
+    for side, other in (("origin", "destination"), ("destination", "origin")):
+        require(
+            reverse_resolved[side]["input"] == request[other]
+            and reverse_resolved[side]["physical_node_id"] == resolved[other]["physical_node_id"]
+            and reverse_resolved[side]["snap_distance_m"] == resolved[other]["snap_distance_m"],
+            "Reverse resolver changed the original endpoint",
+        )
+    route = route_request(request)
+    forward = call("/api/v1/routes/compare", route, headers=identity_headers(request))
+    reverse = call(
+        "/api/v1/routes/compare",
+        {**route, "origin": route["destination"], "destination": route["origin"]},
+        headers=identity_headers(request),
+    )
+    outcome = {
+        "identity": identity,
+        "selected_coordinates": route,
+        "resolve_status": resolution.status,
+        "resolve_request_id": resolution.headers.get("x-request-id"),
+        "reverse_resolve_request_id": reverse_resolution.headers.get("x-request-id"),
+        "snap_distance_m": {
+            side: resolved[side]["snap_distance_m"] for side in ("origin", "destination")
+        },
+        "physical_node_ids": {
+            side: resolved[side]["physical_node_id"] for side in ("origin", "destination")
+        },
+        "forward_status": forward.status,
+        "reverse_status": reverse.status,
+        "request_id": forward.headers.get("x-request-id"),
+        "reverse_request_id": reverse.headers.get("x-request-id"),
+    }
+    for name, response, expected, source, target in (
+        ("forward", forward, forward_status, resolved["origin"], resolved["destination"]),
+        (
+            "reverse",
+            reverse,
+            reverse_status,
+            reverse_resolved["origin"],
+            reverse_resolved["destination"],
+        ),
+    ):
+        body = expect(response, expected if expected is not None else response.status)
+        if response.status == 404:
+            # EU coordinate targets are the complete tuple, even for a singleton.
+            target_id = (
+                tuple(int(n) for n in target["node_ids"])
+                if target["mode"] == "arrival-state-set"
+                else int(target["node_ids"][0])
+            )
+            require(
+                body["error"]["code"] == "not_found"
+                and body["error"]["message"]
+                == f"Route is unreachable: {int(source['node_ids'][0])} -> {target_id}",
+                "404 is not native route unreachability for the resolved endpoints",
+            )
+            outcome[name + "_distance_m"] = None
+        else:
+            require(response.status == 200, "Unexpected address route failure")
+            RouteComparisonResponse.model_validate(body)
+            shortest = body["shortest"]
+            require(body["graph_version"] == request["graph_version"], "Route graph changed")
+            require(
+                shortest["status"] == "ok"
+                and shortest["distance_m"] > 0
+                and shortest["edge_ids"]
+                and shortest["geometry"] is not None,
+                "Positive address route requires nonzero distance, edges and LineString",
+            )
+            outcome[name + "_distance_m"] = shortest["distance_m"]
+            outcome[name + "_edge_count"] = len(shortest["edge_ids"])
+            outcome[name + "_geometry_points"] = len(shortest["geometry"]["coordinates"])
+    return outcome
 
 
 def verify_pairs(call, cases, measurements):

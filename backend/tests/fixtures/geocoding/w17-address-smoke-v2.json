@@ -1,0 +1,245 @@
+{
+  "format": "w17-address-smoke-v2",
+  "provenance": {
+    "kind": "recorded D4 candidates; never fresh Photon evidence",
+    "source_commit": "d55be6a42da1c1acaf9ff8d3b7e2746fae68359b",
+    "source_thread": "01a20900-f98c-7b52-beb0-86c477d8750c",
+    "source_execution": "exec-41fdda05-8b93-4ced-b6f8-690f26ff29e4",
+    "transcription": "Coordinates and IDs from candidate payloads, not ANSI-wrapped outcome rows; labels normalized for fixture readability. New YMCA/Cathedral pairing is a D4-candidate replay, not a historical D4 route result."
+  },
+  "positive_cases": [
+    "hou-1",
+    "hou-ymca-cathedral",
+    "eu-1",
+    "eu-2"
+  ],
+  "points": [
+    {
+      "id": "hyatt",
+      "pack": "osm-houston-downtown",
+      "address": "1200 Louisiana Street, Houston",
+      "recorded_candidate": {
+        "id": "photon:W:45591857",
+        "label": "Hyatt Regency Houston, 1200 Louisiana Street",
+        "lat": 29.7568108,
+        "lon": -95.3693503,
+        "source": {
+          "provider": "photon",
+          "object_id": "W:45591857",
+          "attribution": "© OpenStreetMap contributors",
+          "attribution_url": "https://www.openstreetmap.org/copyright"
+        },
+        "coverage": "inside",
+        "synthetic": false
+      },
+      "observed_at": "2026-11-24T17:12:20.613886+00:00"
+    },
+    {
+      "id": "cathedral",
+      "pack": "osm-houston-downtown",
+      "address": "1111 Saint Joseph Parkway, Houston",
+      "recorded_candidate": {
+        "id": "photon:W:182189009",
+        "label": "Co-Cathedral of the Sacred Heart, 1111 Saint Joseph Parkway",
+        "lat": 29.7498773,
+        "lon": -95.3686941,
+        "source": {
+          "provider": "photon",
+          "object_id": "W:182189009",
+          "attribution": "© OpenStreetMap contributors",
+          "attribution_url": "https://www.openstreetmap.org/copyright"
+        },
+        "coverage": "inside",
+        "synthetic": false
+      },
+      "observed_at": "2026-11-24T17:12:47.483448+00:00"
+    },
+    {
+      "id": "ymca",
+      "pack": "osm-houston-downtown",
+      "address": "808 Pease Street, Houston",
+      "recorded_candidate": {
+        "id": "photon:W:308817163",
+        "label": "Tellepsen Family Downtown YMCA, 808 Pease Street",
+        "lat": 29.7522877,
+        "lon": -95.3705766,
+        "source": {
+          "provider": "photon",
+          "object_id": "W:308817163",
+          "attribution": "© OpenStreetMap contributors",
+          "attribution_url": "https://www.openstreetmap.org/copyright"
+        },
+        "coverage": "inside",
+        "synthetic": false
+      },
+      "observed_at": "2026-11-24T17:13:05.509539+00:00"
+    },
+    {
+      "id": "tunnel",
+      "pack": "osm-houston-downtown",
+      "address": "1600 Smith Street, Houston",
+      "recorded_candidate": {
+        "id": "photon:W:912599362",
+        "label": "1600 Smith Tunnel Entrance",
+        "lat": 29.7551974,
+        "lon": -95.3718963,
+        "source": {
+          "provider": "photon",
+          "object_id": "W:912599362",
+          "attribution": "© OpenStreetMap contributors",
+          "attribution_url": "https://www.openstreetmap.org/copyright"
+        },
+        "coverage": "inside",
+        "synthetic": false
+      },
+      "observed_at": "2026-11-24T17:13:27.255952+00:00"
+    },
+    {
+      "id": "energieweg",
+      "pack": "eu-nl-de-be-2024",
+      "address": "Energieweg 2, Rotterdam",
+      "recorded_candidate": {
+        "id": "photon:N:610506211",
+        "label": "Energieweg 2, Rotterdam",
+        "lat": 51.9271105,
+        "lon": 4.4417679,
+        "source": {
+          "provider": "photon",
+          "object_id": "N:610506211",
+          "attribution": "© OpenStreetMap contributors",
+          "attribution_url": "https://www.openstreetmap.org/copyright"
+        },
+        "coverage": "inside",
+        "synthetic": false
+      },
+      "observed_at": "2026-11-24T17:13:56.571604+00:00"
+    },
+    {
+      "id": "museum",
+      "pack": "eu-nl-de-be-2024",
+      "address": "Philosophenweg 55, Duisburg",
+      "recorded_candidate": {
+        "id": "photon:N:1602165058",
+        "label": "Museum Kuppersmuhle (MKM), Philosophenweg 55",
+        "lat": 51.4411849,
+        "lon": 6.7743757,
+        "source": {
+          "provider": "photon",
+          "object_id": "N:1602165058",
+          "attribution": "© OpenStreetMap contributors",
+          "attribution_url": "https://www.openstreetmap.org/copyright"
+        },
+        "coverage": "inside",
+        "synthetic": false
+      },
+      "observed_at": "2026-11-24T17:14:25.261305+00:00"
+    },
+    {
+      "id": "archive",
+      "pack": "eu-nl-de-be-2024",
+      "address": "Schifferstraße 30, Duisburg",
+      "recorded_candidate": {
+        "id": "photon:N:14030731101",
+        "label": "Landesarchiv NRW Abteilung Rheinland, Schifferstraße 30",
+        "lat": 51.4370561,
+        "lon": 6.7580858,
+        "source": {
+          "provider": "photon",
+          "object_id": "N:14030731101",
+          "attribution": "© OpenStreetMap contributors",
+          "attribution_url": "https://www.openstreetmap.org/copyright"
+        },
+        "coverage": "inside",
+        "synthetic": false
+      },
+      "observed_at": "2026-11-24T17:15:02.293927+00:00"
+    },
+    {
+      "id": "hafenforum",
+      "pack": "eu-nl-de-be-2024",
+      "address": "Philosophenweg 19, Duisburg",
+      "recorded_candidate": {
+        "id": "photon:W:50084409",
+        "label": "Hafenforum, Philosophenweg 19",
+        "lat": 51.4402431,
+        "lon": 6.7691301,
+        "source": {
+          "provider": "photon",
+          "object_id": "W:50084409",
+          "attribution": "© OpenStreetMap contributors",
+          "attribution_url": "https://www.openstreetmap.org/copyright"
+        },
+        "coverage": "inside",
+        "synthetic": false
+      },
+      "observed_at": "2026-11-24T17:15:22.318180+00:00"
+    }
+  ],
+  "cases": [
+    {
+      "id": "hou-1",
+      "origin": "hyatt",
+      "destination": "cathedral",
+      "forward_status": 200,
+      "reverse_status": 404,
+      "identity": {
+        "data_pack": "osm-houston-downtown",
+        "graph_version": "osm-houston-downtown-20261012",
+        "network_release_id": "2026101201",
+        "endpoint_policy_version": "w17-p1-test-bbox-v1"
+      }
+    },
+    {
+      "id": "hou-ymca-cathedral",
+      "origin": "ymca",
+      "destination": "cathedral",
+      "forward_status": 200,
+      "reverse_status": null,
+      "identity": {
+        "data_pack": "osm-houston-downtown",
+        "graph_version": "osm-houston-downtown-20261012",
+        "network_release_id": "2026101201",
+        "endpoint_policy_version": "w17-p1-test-bbox-v1"
+      }
+    },
+    {
+      "id": "eu-1",
+      "origin": "energieweg",
+      "destination": "museum",
+      "forward_status": 200,
+      "reverse_status": 404,
+      "identity": {
+        "data_pack": "eu-nl-de-be-2024",
+        "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+        "network_release_id": "2026110803",
+        "endpoint_policy_version": "w17-p1-test-bbox-v1"
+      }
+    },
+    {
+      "id": "eu-2",
+      "origin": "archive",
+      "destination": "hafenforum",
+      "forward_status": 200,
+      "reverse_status": 200,
+      "identity": {
+        "data_pack": "eu-nl-de-be-2024",
+        "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+        "network_release_id": "2026110803",
+        "endpoint_policy_version": "w17-p1-test-bbox-v1"
+      }
+    },
+    {
+      "id": "hou-2-d4-unreachable",
+      "origin": "ymca",
+      "destination": "tunnel",
+      "forward_status": 404,
+      "reverse_status": 404,
+      "identity": {
+        "data_pack": "osm-houston-downtown",
+        "graph_version": "osm-houston-downtown-20261012",
+        "network_release_id": "2026101201",
+        "endpoint_policy_version": "w17-p1-test-bbox-v1"
+      }
+    }
+  ]
+}
