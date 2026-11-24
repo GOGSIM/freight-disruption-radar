@@ -1,0 +1,116 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "data_pack": "dev-mini",
+        "graph_version": "dev-mini-v1",
+        "kind": "declared_search_bbox",
+        "guarantees_routability": false,
+        "status": "demo_source_bbox"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -95.4,
+              29.75
+            ],
+            [
+              -95.34,
+              29.75
+            ],
+            [
+              -95.34,
+              29.77
+            ],
+            [
+              -95.4,
+              29.77
+            ],
+            [
+              -95.4,
+              29.75
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "data_pack": "osm-houston-downtown",
+        "graph_version": "osm-houston-downtown-20261012",
+        "kind": "declared_search_bbox",
+        "guarantees_routability": false,
+        "status": "isolated_test_bbox_w17-p1-test-bbox-v1"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -95.377,
+              29.748
+            ],
+            [
+              -95.365,
+              29.748
+            ],
+            [
+              -95.365,
+              29.758
+            ],
+            [
+              -95.377,
+              29.758
+            ],
+            [
+              -95.377,
+              29.748
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "data_pack": "eu-nl-de-be-2024",
+        "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+        "kind": "declared_search_bbox",
+        "guarantees_routability": false,
+        "status": "isolated_test_bbox_w17-p1-test-bbox-v1"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4.3,
+              49.9
+            ],
+            [
+              8.9,
+              49.9
+            ],
+            [
+              8.9,
+              52.0
+            ],
+            [
+              4.3,
+              52.0
+            ],
+            [
+              4.3,
+              49.9
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
