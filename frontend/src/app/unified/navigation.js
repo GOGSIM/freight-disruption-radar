@@ -10,7 +10,8 @@ export function readLocation(href) {
   const pack = q.get("pack") ?? q.get("data_pack") ?? (["eu-map.html", "international.html"].includes(page) ? "eu-nl-de-be-2024" : "dev-mini");
   const view = q.get("view") ?? legacyViews[page] ?? "route";
   if (!Object.hasOwn(PACKS, pack) || !VIEWS.includes(view)) throw Error("Неизвестная территория или режим в ссылке. Выберите их вручную.");
-  const result = {pack, view, request: null, scenarioId: q.get("scenario_id"), resultId: q.get("result_id"), analytics: null};
+  const result = {pack, view, request: null, scenarioId: q.get("scenario_id"), resultId: q.get("result_id"), analytics: null, about: q.get("about")};
+  if (result.about !== null && !["data", "risk"].includes(result.about)) throw Error("Неизвестный раздел сведений в ссылке.");
   for (const key of ["scenarioId", "resultId"]) if (result[key] !== null && !isUuid(result[key])) throw Error("Некорректный UUID в сохранённой ссылке.");
   for (const key of ["scenarioId", "resultId"]) if (result[key]) result[key] = result[key].toLowerCase();
   if (result.resultId && !result.scenarioId) throw Error("Для результата нужен ID сценария.");

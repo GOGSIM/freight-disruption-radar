@@ -19,12 +19,15 @@ export function apiBase(value, origin) {
   return url.href.replace(/\/$/, "");
 }
 
-export function createApi({base, origin, fetcher = fetch}) {
+export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "en"}) {
+  if (!["en", "ru", "de", "nl", "fr"].includes(geocodingLanguage)) throw Error("Неподдерживаемый язык поиска адресов.");
   const url = apiBase(base, origin), roads = new Map(), loadingRoads = new Map();
   async function response(path, {body, signal, headers = {}} = {}) {
     if (!path.startsWith("/") || path.startsWith("//")) throw Error("Неверный путь API.");
+    const requestHeaders = new Headers(headers); requestHeaders.set("Accept", "application/json");
+    if (body !== undefined) requestHeaders.set("Content-Type", "application/json");
     return fetcher(url + path, {method: body === undefined ? "GET" : "POST", cache: "no-store", signal,
-      headers: {"Accept": "application/json", ...(body === undefined ? {} : {"Content-Type": "application/json"}), ...headers},
+      headers: requestHeaders,
       ...(body === undefined ? {} : {body: JSON.stringify(body)})});
   }
   async function json(path, options) {
@@ -38,6 +41,8 @@ export function createApi({base, origin, fetcher = fetch}) {
       const messages = {endpoint_policy_unavailable: "Привязка координат не настроена для этой территории.",
         geocoder_not_configured: "Поиск адресов выключен. Используйте координаты или выбор на карте.",
         rate_limited: "Поиск временно ограничен. Повторите позже.", geocoder_timeout: "Поиск адресов не ответил вовремя. Можно ввести координаты.",
+        geocoder_unavailable: "Поиск адресов временно недоступен. Повторите запрос или используйте координаты.",
+        geocoder_bad_response: "Сервис адресов вернул некорректный ответ. Используйте координаты или повторите позже.",
         endpoint_rejected: "Одна из точек вне доступной дорожной сети. Проверьте A и Б.",
         graph_identity_mismatch: "Версия графа изменилась. Повторно загрузите территорию.",
         endpoint_policy_identity_mismatch: "Policy привязки изменилась. Повторно загрузите территорию."};
@@ -49,7 +54,7 @@ export function createApi({base, origin, fetcher = fetch}) {
   return {url, json,
     async capabilities(pack, signal) {return validateCapabilities((await json(`/data-packs/${encodeURIComponent(pack)}/capabilities`, {signal})).data, pack);},
     async search(pack, text, signal) {
-      return validateSearch((await json(`/geocoding/search?${new URLSearchParams({data_pack: pack, q: text, lang: "ru", limit: "5"})}`, {signal})).data, pack);
+      return validateSearch((await json(`/geocoding/search?${new URLSearchParams({data_pack: pack, q: text, lang: geocodingLanguage, limit: "5"})}`, {signal})).data, pack);
     },
     async resolve(request, caps, signal) {
       const body = {data_pack: request.data_pack, graph_version: caps.graph.graph_version,
@@ -84,7 +89,15 @@ export function createApi({base, origin, fetcher = fetch}) {
         const h = /\/routes\/compare(?:-diagnostics)?$/.test(parsed.pathname)
           ? identityHeaders(caps, Boolean(body?.origin || body?.destination)) : {};
         if (!parsed.href.startsWith(url + "/")) throw Error("Scenario client попытался обратиться к другому API.");
-        const response = await fetcher(target, {...options, headers: {...options.headers, ...h}});
+        const headers = new Headers(options.headers);
+        for (const [key, value] of Object.entries(h)) headers.set(key, value);
+        const response = await fetcher(target, {...options, headers});
+        if (response.ok && parsed.pathname.endsWith("/routes/compare-diagnostics")) {
+          const data = await response.json();
+          if (data.context?.data_pack !== pack || data.context.graph_version !== caps.graph.graph_version
+              || !Number.isSafeInteger(data.context.network_release_id) || String(data.context.network_release_id) !== caps.graph.network_release_id) throw Error("Diagnostic calculation identity changed; reload the graph.");
+          return {ok: true, status: response.status, headers: response.headers, json: async () => data};
+        }
         if (response.ok && parsed.pathname.endsWith("/scenarios/resolve-edges")) {
           const data = await response.json();
           if (data.data_pack !== pack || data.graph_version !== caps.graph.graph_version

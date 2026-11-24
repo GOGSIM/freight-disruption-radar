@@ -5,7 +5,11 @@ import {createScenarioWorkspace, scenarioOverrides} from "../../features/scenari
 import {routeCollection} from "../../features/map/road-map.js";
 import {validateRouteRequest} from "../../features/routing/route-planner.js";
 
-export function createController({api, store = createStore(), onNavigate = () => {}}) {
+const canonical = value => JSON.stringify(value, function(_key, item) {
+  return item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b))) : item;
+});
+
+export function createController({api, store = createStore(), onNavigate = () => {}, diagnostics = false}) {
   let disposed = false, packEpoch = 0, routeEpoch = 0, restoreEpoch = 0, activePack, activeRoute, activeRestore;
   let workspace = null, workspaceState = null, muted = false;
   const searches = {origin: {epoch: 0}, destination: {epoch: 0}};
@@ -37,12 +41,14 @@ export function createController({api, store = createStore(), onNavigate = () =>
     if (disposed || token !== routeEpoch) return;
     workspaceState = s;
     if (muted) return;
+    const error = s.error && (/unreachable/i.test(s.error) ? "Маршрут между выбранными точками недостижим в этом направлении."
+      : s.error.replace(". Scenario API may not be installed; no scenario route was calculated.", ""));
     const status = ["loading", "saving", "computing", "loading-scenario"].includes(s.phase) ? "loading" : s.error ? "error" : s.baseline ? "ready" : "idle";
     store.update(state => ({...state,
       route: {...state.route, status, request: s.request ?? state.route.request, baseline: s.baseline, comparison: s.comparison,
-        resultId: s.resultId, historical: null, error: s.error, unreachable: s.unreachable},
+        resultId: s.resultId, diagnostics: s.diagnostics, historical: null, error, unreachable: s.unreachable},
       scenario: {...state.scenario, overrides: s.overrides, record: s.scenario, savedId: s.scenario?.id ?? null,
-        status: s.phase, error: s.error}}));
+        status: s.phase, error}}));
   }
 
   async function calculate() {
@@ -58,14 +64,14 @@ export function createController({api, store = createStore(), onNavigate = () =>
     edited();
     const token = routeEpoch, pack = before.pack, epoch = packEpoch;
     activeRoute = new AbortController();
-    store.update(s => ({...s, route: {...blankRoute(), status: "loading", request}, scenario: blankScenario(), restoration: null}));
+    store.update(s => ({...s, route: {...blankRoute(), status: "loading", request}, scenario: blankScenario(), restoration: null, notice: null}));
     try {
       const resolution = request.origin ? await api.resolve(request, caps, activeRoute.signal) : null;
       if (!live(pack, epoch) || token !== routeEpoch) return;
       const roads = store.get().roads ?? await api.roads(pack, caps, activeRoute.signal);
       if (!live(pack, epoch) || token !== routeEpoch) return;
       store.update(s => ({...s, roads, route: {...s.route, resolution}}));
-      workspace = createScenarioWorkspace({apiUrl: api.url, fetcher: api.workspaceFetcher(pack, caps, roads), onChange: s => workspaceChanged(s, token)});
+      workspace = createScenarioWorkspace({apiUrl: api.url, fetcher: api.workspaceFetcher(pack, caps, roads), onChange: s => workspaceChanged(s, token), diagnostics});
       await workspace.load(request);
       if (token === routeEpoch) navigate(true);
     } catch (error) {
@@ -90,9 +96,10 @@ export function createController({api, store = createStore(), onNavigate = () =>
   async function readSaved(scenarioId, resultId = null) {
     if (!isUuid(scenarioId) || (resultId !== null && !isUuid(resultId))) throw Error("Введите UUID сценария и результата.");
     scenarioId = scenarioId.toLowerCase(); resultId = resultId?.toLowerCase() ?? null;
+    stopRoute();
     const pack = store.get().pack, token = ++restoreEpoch;
     activeRestore?.abort(); activeRestore = new AbortController();
-    store.update(s => ({...s, scenario: {...s.scenario, savedId: scenarioId, status: "loading-saved", error: null}}));
+    store.update(s => ({...s, route: blankRoute(), scenario: {...blankScenario(), savedId: scenarioId, status: "loading-saved", error: null}}));
     try {
       const {data: record} = await api.json(`/scenarios/${scenarioId}`, {signal: activeRestore.signal});
       if (disposed || token !== restoreEpoch || pack !== store.get().pack) return;
@@ -102,7 +109,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
           || record.overrides.some(e => !isId(e.edge_id) || typeof e.blocked !== "boolean" || (e.blocked ? e.risk_override !== null
             : !Number.isFinite(e.risk_override) || e.risk_override < 0 || e.risk_override > 1))
           || typeof record.name !== "string" || !record.name.trim()) throw Error("Сохранённый сценарий не соответствует ссылке.");
-      let result = null;
+      let result = null, savedBaseline = null, savedComparison = null, savedDiagnostics = null;
       if (resultId) {
         result = (await api.json(`/scenarios/${scenarioId}/results/${resultId}`, {signal: activeRestore.signal})).data;
         if (disposed || token !== restoreEpoch || pack !== store.get().pack) return;
@@ -110,16 +117,26 @@ export function createController({api, store = createStore(), onNavigate = () =>
         if (result.id !== resultId || result.scenario_id !== scenarioId || result.graph_version !== record.graph_version
             || request.scenario_id !== scenarioId || request.data_pack !== pack || !["ok", "unreachable"].includes(result.status)
             || typeof result.risk_version !== "string" || !result.risk_version.trim()) throw Error("Сохранённый результат не соответствует сценарию.");
-        if (result.status === "ok") {
-          routeCollection(result.response, result.graph_version);
-          if (result.response.risk_version !== result.risk_version) throw Error("Версия риска сохранённого результата различается.");
-        } else if (typeof result.response?.reason !== "string") throw Error("Некорректный сохранённый недостижимый результат.");
+        if (result.response?.context) {
+          const c = result.response.context, branch = result.response.scenario;
+          if (c.data_pack !== pack || c.graph_version !== record.graph_version || c.network_release_id !== record.network_release_id
+              || c.scenario_id !== scenarioId || c.model_version !== result.risk_version || !isUuid(c.calculation_id)
+              || canonical(c.request) !== canonical(result.request) || branch?.status !== result.status) throw Error("Контекст сохранённой диагностики не соответствует сценарию.");
+          savedBaseline = result.response.baseline?.comparison ?? null;
+          savedComparison = branch.comparison ?? null; savedDiagnostics = result.response;
+          if (savedBaseline) routeCollection(savedBaseline, result.graph_version);
+          if ((result.status === "ok") !== Boolean(savedComparison)) throw Error("Состояние сохранённого пути противоречит результату.");
+        } else savedComparison = result.status === "ok" ? result.response : null;
+        if (savedComparison) {
+          routeCollection(savedComparison, result.graph_version);
+          if (savedComparison.risk_version !== result.risk_version) throw Error("Версия риска сохранённого результата различается.");
+        } else if (!savedDiagnostics && typeof result.response?.reason !== "string") throw Error("Некорректный сохранённый недостижимый результат.");
       }
       // Restoration is GET-only: never call load/apply/inference or resolve-edges.
       store.update(s => ({...s, scenario: {...s.scenario, record, savedId: record.id, overrides: record.overrides, name: record.name, status: "saved", error: null},
-        ...(result ? {endpoints: endpointsFromRequest(result.request), useRisk: Boolean(result.request.risk_context), lambda: String(result.request.risk_context?.risk_lambda ?? 2),
+        ...(result ? {endpoints: endpointsFromRequest(result.request), useRisk: Boolean(result.request.risk_context), riskContext: result.request.risk_context ?? s.riskContext, lambda: String(result.request.risk_context?.risk_lambda ?? 2),
           route: {...blankRoute(), request: result.request, resultId, historical: result,
-            comparison: result.status === "ok" ? result.response : null, status: "historical", unreachable: result.status === "unreachable"}} : {}),
+            baseline: savedBaseline, comparison: savedComparison, diagnostics: savedDiagnostics, status: "historical", unreachable: result.status === "unreachable"}} : {}),
         notice: "Загружены сохранённые данные. Новый расчёт выполняется только по кнопке."}));
       navigate(true);
     } catch (error) {
@@ -131,7 +148,10 @@ export function createController({api, store = createStore(), onNavigate = () =>
     reload() {edited(); store.update(s => ({...invalidateRoute(s), capabilities: null, roads: null})); return loadPack();},
     dismissSearch(side) {stopSearch(side); store.update(s => ({...s, endpoints: {...s.endpoints, [side]: {...s.endpoints[side], candidates: [], status: s.endpoints[side].selected ? "selected" : "idle"}}}));},
     setPack(pack) {
-      if (pack === store.get().pack) return store.get().capabilityStatus === "ready" ? undefined : loadPack();
+      if (pack === store.get().pack) {
+        if (store.get().capabilityStatus === "ready") return;
+        store.update({notice:null,restoration:null}); navigate(false); return loadPack();
+      }
       edited(); stopSearch("origin"); stopSearch("destination");
       store.update(s => changePack(s, pack)); navigate(false); return loadPack();
     },
@@ -172,13 +192,14 @@ export function createController({api, store = createStore(), onNavigate = () =>
     edit(edgeId, blocked, risk) {
       if (!workspace || !workspaceState?.baseline) throw Error("Сначала постройте актуальный базовый маршрут.");
       const capabilities = store.get().capabilities.capabilities.scenarios;
-      if ((blocked ? capabilities.blocking : risk !== null && String(risk).trim() ? capabilities.manual_risk : capabilities.write).state === "unavailable"
-          || (risk !== null && String(risk).trim() && !blocked && capabilities.manual_risk.state === "unsupported")) throw Error("Это изменение недоступно в текущем окружении.");
+      const admission = blocked ? capabilities.blocking : risk !== null && String(risk).trim() ? capabilities.manual_risk : capabilities.write;
+      if (["unavailable", "unsupported"].includes(admission.state)) throw Error("Это изменение недоступно в текущем окружении.");
       workspace.edit(edgeId, blocked, risk); navigate(true);
     },
     async polygon(vertices) {
       if (!workspaceState?.baseline || vertices.length < 3) throw Error("Сначала постройте маршрут и выберите не менее трёх вершин.");
       const token = routeEpoch, state = store.get();
+      if (["unavailable", "unsupported"].includes(state.capabilities.capabilities.scenarios.blocking.state)) throw Error("Блокировки недоступны для этой территории.");
       const polygon = {type: "Polygon", coordinates: [[...vertices, vertices[0]]]};
       const {data} = await api.json("/scenarios/resolve-edges", {body: {data_pack: state.pack,
         graph_version: state.capabilities.graph.graph_version, edge_ids: [], polygon}, signal: activeRoute?.signal});
@@ -187,6 +208,8 @@ export function createController({api, store = createStore(), onNavigate = () =>
           || String(data.network_release_id) !== state.capabilities.graph.network_release_id || !Array.isArray(data.edge_ids)
           || data.edge_ids.some(id => !isId(id))) throw Error("Выбор полигоном относится к другому snapshot.");
       if (!data.edge_ids.length) throw Error("Полигон не пересекает доступные дороги.");
+      if (new Set(data.edge_ids).size !== data.edge_ids.length) throw Error("В выборе полигоном повторяются ID переходов.");
+      scenarioOverrides(state.roads, data.edge_ids.map(edge_id => ({edge_id, blocked: true, risk_override: null})));
       if (new Set([...workspaceState.overrides.map(e => e.edge_id), ...data.edge_ids]).size > 500) throw Error("Максимум 500 изменений. Уменьшите полигон.");
       muted = true;
       try {for (const id of data.edge_ids) workspace.edit(id, true, null);} finally {muted = false; workspaceChanged(workspaceState, token);}
@@ -202,8 +225,9 @@ export function createController({api, store = createStore(), onNavigate = () =>
     },
     async useSavedEdits() {
       const record = validateRecord(store.get().scenario.record, store.get());
+      const expected = routeEpoch + 1;
       await calculate();
-      if (workspaceState?.baseline) await workspace.open(record.id);
+      if (routeEpoch === expected && workspaceState?.baseline) await workspace.open(record.id);
       navigate(true);
     },
     selectVariant(selected) {if (!["shortest", "safest"].includes(selected)) return; store.update(s => ({...s, route: {...s.route, selected}}));},
@@ -212,7 +236,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
       try {target = readLocation(href);} catch (error) {store.update({notice: error.message}); return;}
       edited(); stopSearch("origin"); stopSearch("destination");
       store.update({...initialState(target.pack, target.view),
-        ...(target.request ? {endpoints: endpointsFromRequest(target.request), useRisk: Boolean(target.request.risk_context), lambda: String(target.request.risk_context?.risk_lambda ?? 2)} : {}),
+        ...(target.request ? {endpoints: endpointsFromRequest(target.request), useRisk: Boolean(target.request.risk_context), riskContext: target.request.risk_context ?? initialState().riskContext, lambda: String(target.request.risk_context?.risk_lambda ?? 2)} : {}),
         restoration: target, analytics: {...initialState().analytics, selection: target.analytics},
         notice: target.request || target.scenarioId ? "Ссылка восстановлена. Нажмите «Построить», чтобы выполнить новый расчёт." : null});
       const loaded = loadPack();

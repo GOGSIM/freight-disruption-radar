@@ -20,7 +20,7 @@ export function coordinate(value) {
 }
 
 export function validateCapabilities(value, pack) {
-  if (value?.id !== pack || !PACKS[pack] || typeof value.ready !== "boolean") throw Error("Capabilities относятся к другой территории.");
+  if (value?.id !== pack || !Object.hasOwn(PACKS, pack) || typeof value.ready !== "boolean") throw Error("Capabilities относятся к другой территории.");
   if (value.graph !== null && (!nonblank(value.graph?.graph_version) || !positiveId(value.graph?.network_release_id))) throw Error("API не подтвердил идентичность графа.");
   const checks = ["routing", "analytics", "ml", "geocoding"].map(k => value.capabilities?.[k]);
   checks.push(...["read", "write", "blocking", "manual_risk"].map(k => value.capabilities?.scenarios?.[k]));
@@ -29,10 +29,13 @@ export function validateCapabilities(value, pack) {
         || item.reasons.some(r => !nonblank(r.code) || !nonblank(r.message))
         || (item.state === "ready") !== (item.reasons.length === 0)) throw Error("Некорректное описание доступности функции.");
   }
+  if (value.ready !== (value.capabilities.routing.state === "ready") || (value.ready && value.graph === null)) throw Error("Готовность графа противоречит routing capability.");
   if (value.coverage !== null) {
     const b = value.coverage?.bbox;
     if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isFinite) || b[0] > b[2] || b[1] > b[3]
-        || Math.abs(b[0]) > 180 || Math.abs(b[2]) > 180 || Math.abs(b[1]) > 90 || Math.abs(b[3]) > 90) throw Error("Некорректная граница территории.");
+        || Math.abs(b[0]) > 180 || Math.abs(b[2]) > 180 || Math.abs(b[1]) > 90 || Math.abs(b[3]) > 90
+        || !["synthetic", "extract", "major-road-corridor"].includes(value.coverage.kind)
+        || value.coverage.synthetic !== PACKS[pack].synthetic) throw Error("Некорректная граница территории.");
   }
   const policy = value.endpoint_policy;
   if (policy !== null && (!nonblank(policy?.version) || !Number.isFinite(policy.max_snap_distance_m)
@@ -89,7 +92,7 @@ export function routeRequest(state) {
   if (state.useRisk) {
     if (state.pack !== "dev-mini") throw Error("ML доступен только для проверенного учебного контекста Демо.");
     if (String(state.lambda).trim() === "" || !Number.isFinite(Number(state.lambda)) || Number(state.lambda) < 0) throw Error("Введите конечное неотрицательное λ.");
-    request.risk_context = {hazard_id: "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD", impact_version: "intersects-v1", risk_lambda: Number(state.lambda)};
+    request.risk_context = {...state.riskContext, risk_lambda: Number(state.lambda)};
   }
   return validateRouteRequest(request);
 }

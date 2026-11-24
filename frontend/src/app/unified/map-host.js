@@ -8,6 +8,7 @@ const analytical = new Set(["freight", "zones", "hazards", "affected", "load"]);
 export async function createMap({container, config = {}, onStatus = () => {}, onPoint = () => {}, onEdge = () => {}, library}) {
   const lib = library ?? await import("../../../maplibre-gl.mjs");
   let context = null, disposed = false, loaded = false, popup;
+  const pins = new Map();
   const data = new Map(LAYER_NAMES.map(name => [name, emptyCollection()])), visibility = new Map();
   const enabled = config.enabled !== false;
   const style = {version: 8, sources: enabled ? {"w17-basemap": {type: "raster", tiles: [config.tilesUrl ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
@@ -50,7 +51,8 @@ export async function createMap({container, config = {}, onStatus = () => {}, on
     for (const name of LAYER_NAMES) if (changed || (calculationChanged && !["roads", "coverage"].includes(name) && !analytical.has(name)) || (selectionChanged && analytical.has(name))) {
       data.set(name, emptyCollection()); if (loaded) map.getSource(sourceId(name))?.setData(data.get(name));
     }
-    if (changed) popup?.remove();
+    if (changed || calculationChanged || selectionChanged) popup?.remove();
+    if (changed || calculationChanged) {for (const pin of pins.values()) pin.remove(); pins.clear();}
   }
   function updateLayers({context: next, collections}) {
     if (disposed || !same(next)) return false;
@@ -59,12 +61,22 @@ export async function createMap({container, config = {}, onStatus = () => {}, on
       if (data.get(name) === collection) continue;
       data.set(name, collection);
       if (loaded) map.getSource(sourceId(name))?.setData(collection);
+      if (name === "endpoints" && lib.Marker) {
+        const present = new Set();
+        for (const f of collection.features) {
+          const side = f.properties.side; present.add(side);
+          if (!pins.has(side)) {const element = container.ownerDocument.createElement("div"); element.className = `endpoint-pin ${side}`; element.textContent = side === "origin" ? "A" : "Б"; element.setAttribute("aria-label", `Точка ${element.textContent}`); pins.set(side, new lib.Marker({element, anchor: "bottom"}).setLngLat(f.geometry.coordinates).addTo(map));}
+          else pins.get(side).setLngLat(f.geometry.coordinates);
+        }
+        for (const [side, marker] of pins) if (!present.has(side)) {marker.remove(); pins.delete(side);}
+      }
     }
     return true;
   }
   function clearLayers(names = LAYER_NAMES) {
     for (const name of names) if (data.has(name)) {data.set(name, emptyCollection()); if (loaded) map.getSource(sourceId(name))?.setData(data.get(name));}
     popup?.remove();
+    if (names.includes("endpoints")) {for (const pin of pins.values()) pin.remove(); pins.clear();}
   }
   function setLayerVisibility(name, visible) {
     if (name === "basemap") {if (map.getLayer("w17-basemap")) map.setLayoutProperty("w17-basemap", "visibility", visible ? "visible" : "none"); return;}
@@ -86,6 +98,10 @@ export async function createMap({container, config = {}, onStatus = () => {}, on
       const content = container.ownerDocument.createElement("div");
       const p = object.properties ?? {};
       content.textContent = p.edge_id ? `Направленный переход ${p.edge_id}` : p.name ?? p.source_record_id ?? p.zone_id ?? "Объект выбранного набора";
+      const fields = {source: "Источник", source_code: "Источник", start_at: "Начало события", end_at: "Окончание", computed_at: "Расчёт", tonnage: "Нагрузка по ребру, т", confidence: "Уверенность", geometry_method: "Метод геометрии"};
+      for (const [key, label] of Object.entries(fields)) if (p[key] !== undefined && p[key] !== null) {const line = container.ownerDocument.createElement("p"); line.textContent = `${label}: ${p[key]}`; content.append(line);}
+      if (object.layer?.id === "w17-hazards" && context?.pack === "eu-nl-de-be-2024") {const note = container.ownerDocument.createElement("p"); note.textContent = "Центроид GDACS, не контур затопления. Воздействие на дорогу не рассчитано."; content.append(note);}
+      if (p.blocked === true) {const note = container.ownerDocument.createElement("p"); note.textContent = "Ручное сценарное перекрытие. Не подтверждает фактическое закрытие дороги."; content.append(note);}
       popup?.remove(); popup = new lib.Popup().setLngLat(event.lngLat).setDOMContent(content).addTo(map);
     }
   };
@@ -104,6 +120,6 @@ export async function createMap({container, config = {}, onStatus = () => {}, on
     fitCoverage(bbox) {if (loaded && bbox) map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], {padding: 35, duration: 0});},
     resize() {if (!disposed) map.resize();},
     retryBasemap() {if (!disposed) {map.setStyle(style); onStatus({status: "loading", message: "Повторная загрузка подложки…"});}},
-    dispose() {if (disposed) return; disposed = true; observer?.disconnect(); popup?.remove(); map.getCanvas().removeEventListener("webglcontextlost", contextLost); map.off("click", click); map.remove(); readyResolve();},
+    dispose() {if (disposed) return; disposed = true; observer?.disconnect(); popup?.remove(); for (const pin of pins.values()) pin.remove(); pins.clear(); map.getCanvas().removeEventListener("webglcontextlost", contextLost); map.off("click", click); map.remove(); readyResolve();},
   };
 }

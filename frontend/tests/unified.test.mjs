@@ -11,6 +11,7 @@ import {createMap} from "../src/app/unified/map-host.js";
 
 const roadsFixture = JSON.parse(await readFile(new URL("../../contracts/examples/roads-preview.json", import.meta.url)));
 const comparison = JSON.parse(await readFile(new URL("../../contracts/examples/route-comparison.json", import.meta.url)));
+const diagnosticFixture = JSON.parse(await readFile(new URL("../../contracts/examples/route-risk-diagnostics.json", import.meta.url)));
 const scenarioId = "11111111-1111-4111-8111-111111111111", resultId = "22222222-2222-4222-8222-222222222222";
 const ready = () => ({state: "ready", reasons: []});
 function caps(pack = "dev-mini") {
@@ -108,8 +109,9 @@ test("EU resolve preserves arrival-state IDs and route POST sends original coord
   const h = harness({catalog: caps("eu-nl-de-be-2024")}); await h.controller.setPack("eu-nl-de-be-2024"); h.coordinates(); await h.controller.calculate();
   const requests = h.calls.filter(c => c.path === "/routes/compare"); assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].body.origin, {lat: 29.75, lon: -95.4}); assert.deepEqual(requests[0].body.destination, {lat: 29.75, lon: -95.34});
-  assert.equal(requests[0].body.destination_node_id, undefined); assert.equal(requests[0].headers["If-Routing-Network-Release"], "1");
-  assert.equal(requests[0].headers["If-Endpoint-Policy-Version"], "test-only-v1");
+  assert.equal(requests[0].body.destination_node_id, undefined); assert.equal(new Headers(requests[0].headers).get("If-Routing-Network-Release"), "1");
+  assert.equal(new Headers(requests[0].headers).get("If-Endpoint-Policy-Version"), "test-only-v1");
+  assert.equal(new Headers(requests[0].headers).get("Content-Type"), "application/json", "identity wrapper must preserve Headers instances");
   assert.deepEqual(h.controller.store.get().route.resolution.destination.node_ids, ["5583644712853929487", "7904885825345580306"]);
   assert.equal(h.calls.filter(c => c.path === "/roads").length, 1, "workspace reuses pack/version cache"); h.controller.dispose();
 });
@@ -124,7 +126,7 @@ test("missing policy blocks coordinates without falling back to snapped or fixtu
   assert.equal(h.calls.filter(c => c.path === "/routes/compare").length, 0); assert.match(h.controller.store.get().route.error, /не настроена/);
   h.controller.updateEndpoint("origin", {mode: "id", text: "-9223372036854775808"}); h.controller.updateEndpoint("destination", {mode: "id", text: "9223372036854775807"});
   await h.controller.calculate(); const sent = h.calls.find(c => c.path === "/routes/compare");
-  assert.equal(sent.body.origin_node_id, "-9223372036854775808"); assert.equal(sent.headers["If-Endpoint-Policy-Version"], undefined); h.controller.dispose();
+  assert.equal(sent.body.origin_node_id, "-9223372036854775808"); assert.equal(new Headers(sent.headers).get("If-Endpoint-Policy-Version"), null); h.controller.dispose();
 });
 
 test("swap clears results and requires a fresh directed calculation; unreachable never keeps the previous line", async () => {
@@ -147,6 +149,7 @@ test("route/scenario tabs share baseline and immutable core; manual zero remains
   assert.equal(h.controller.store.get().scenario.overrides[0].risk_override, 0);
   await h.controller.applyScenario("Нулевой риск");
   const created = h.calls.find(c => c.path === "/scenarios" && c.body); assert.equal(created.body.overrides[0].risk_override, 0);
+  assert.equal(new Headers(created.headers).get("Content-Type"), "application/json");
   assert.equal(h.controller.store.get().route.baseline, baseline); assert.equal(h.controller.store.get().route.resultId, resultId);
   h.controller.setView("route"); assert.equal(h.controller.store.get().route.baseline, baseline);
   h.controller.resetScenario(); assert.equal(h.controller.store.get().route.baseline, baseline); assert.equal(h.controller.store.get().route.comparison, null); h.controller.dispose();
@@ -181,6 +184,29 @@ test("valid coordinate draft is serialised and restored without calculating", as
   assert.equal(h.calls.some(c => c.path === "/routes/compare"), false); h.controller.dispose();
 });
 
+test("restored routing context keeps hazard, impact, pinned model and explicit zero lambda", async () => {
+  const h = harness();
+  const request = {data_pack: "dev-mini", origin_node_id: "1", destination_node_id: "6", risk_context: {hazard_id: "pinned-hazard", impact_version: "pinned-impact", model_version: "pinned-model", risk_lambda: 0}};
+  await h.controller.restore(`http://local.test/?request=${encodeURIComponent(JSON.stringify(request))}`);
+  assert.deepEqual(routeRequest(h.controller.store.get()).risk_context, request.risk_context);
+  assert.equal(h.calls.some(c => c.path === "/routes/compare"), false); h.controller.dispose();
+});
+
+test("concurrent consumers share one graph fetch and preserve the immutable collection reference", async () => {
+  const deferred = pending(); let count = 0;
+  const api = createApi({base: "/api/v1", origin: "http://local.test", fetcher: async () => {count++; return deferred.promise;}});
+  const first = api.roads("dev-mini", caps()), second = api.roads("dev-mini", caps());
+  deferred.resolve(response(roadsFixture)); const [a, b] = await Promise.all([first, second]);
+  assert.equal(count, 1); assert.equal(a, b); assert.equal(await api.roads("dev-mini", caps()), a); assert.equal(count, 1);
+});
+
+test("opening another saved scenario clears a previous result before the GET completes", async () => {
+  const h = harness(); await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  h.controller.edit("101",true,null); await h.controller.applyScenario("closure"); assert.equal(h.controller.store.get().route.resultId,resultId);
+  const read=h.controller.readSaved(scenarioId); assert.equal(h.controller.store.get().route.resultId,null); assert.equal(h.controller.store.get().route.comparison,null);
+  await read; assert.equal(h.controller.store.get().route.baseline,null); assert.equal(h.controller.store.get().scenario.record.id,scenarioId); h.controller.dispose();
+});
+
 test("historical result restoration uses GET only and works without current native/model", async () => {
   const catalog = caps(); catalog.ready = false; catalog.capabilities.routing = {state: "unavailable", reasons: [{code: "native_missing", message: "Native missing"}]};
   const historical = {id: resultId, scenario_id: scenarioId, status: "ok", graph_version: roadsFixture.graph_version, risk_version: comparison.risk_version,
@@ -195,6 +221,16 @@ test("historical unreachable result keeps identity, no geometry and no recalcula
     request: {data_pack: "dev-mini", origin_node_id: "1", destination_node_id: "6", scenario_id: scenarioId}, response: {reason: "unreachable"}, created_at: "2026-11-24T12:00:00Z"};
   const h = harness({historical}); await h.controller.restore(`http://local.test/?scenario_id=${scenarioId}&result_id=${resultId}`);
   assert.equal(h.controller.store.get().route.comparison, null); assert.equal(h.controller.store.get().route.resultId, resultId); assert.equal(h.controller.store.get().route.unreachable, true); assert.equal(h.calls.some(c => c.body), false); h.controller.dispose();
+});
+
+test("historical diagnostic envelopes preserve both frozen comparisons without inference", async () => {
+  const diagnostic = structuredClone(diagnosticFixture);
+  diagnostic.context.scenario_id = scenarioId; diagnostic.context.request.scenario_id = scenarioId;
+  const historical = {id:resultId,scenario_id:scenarioId,status:"ok",graph_version:diagnostic.context.graph_version,risk_version:diagnostic.context.model_version,
+    request:diagnostic.context.request,response:diagnostic,created_at:"2026-11-24T12:00:00Z"};
+  const catalog=caps();catalog.ready=false;catalog.capabilities.routing={state:"unavailable",reasons:[{code:"native_missing",message:"Native missing"}]};
+  const h=harness({catalog,historical});await h.controller.restore(`http://local.test/?scenario_id=${scenarioId}&result_id=${resultId}`);
+  assert.equal(h.controller.store.get().route.status,"historical");assert.deepEqual(h.controller.store.get().route.baseline,diagnostic.baseline.comparison);assert.deepEqual(h.controller.store.get().route.comparison,diagnostic.scenario.comparison);assert.equal(h.calls.some(c=>c.body),false);h.controller.dispose();
 });
 
 test("strict zero route response is accepted only with empty edges, zero metrics and null geometry", async () => {

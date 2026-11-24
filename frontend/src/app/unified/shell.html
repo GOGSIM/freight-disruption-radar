@@ -43,6 +43,7 @@
         </form>
         <div id="u-route-status" class="status" role="status" aria-live="polite">Выберите точки A и Б.</div>
         <div id="u-route-results" class="route-cards" aria-label="Варианты маршрута"></div>
+        <button type="button" id="u-route-diagnostics" class="quiet full" disabled>Диагностика рёбер</button>
         <p class="hint">Маршрут проходит по доступной сети между узлами привязки. Подъезд к автомобильному въезду не подтверждён.</p>
       </section>
       <section id="u-scenarios-view" aria-labelledby="u-scenarios-heading" hidden>
@@ -63,6 +64,7 @@
         <button type="button" id="u-save" class="primary full">Сохранить и пересчитать</button>
         <div id="u-scenario-status" class="status" role="status" aria-live="polite"></div>
         <div id="u-scenario-results" class="route-cards"></div>
+        <button type="button" id="u-scenario-diagnostics" class="quiet full" disabled>Диагностика рёбер</button>
         <button type="button" id="u-reset" class="quiet full">Сбросить изменения</button>
         <div class="share-box" id="u-share-box" hidden><label>Ссылка на сохранённые данные <input id="u-share" readonly></label><a id="u-share-link">Открыть сохранённые данные</a></div>
         <details><summary>Открыть сохранённый сценарий</summary>
@@ -100,6 +102,6 @@
   </main>
   <dialog id="u-about"><div class="dialog-header"><h2>О данных</h2><button type="button" id="u-about-close" class="quiet">Закрыть</button></div><div id="u-about-content"></div></dialog>
   <noscript>Для интерактивной карты требуется JavaScript. API: <a href="./api/v1/health">проверить доступность</a>.</noscript>
-  <script type="module" src="./modules/app/unified/app.js"></script>
+  <script type="module" src="./modules/app/unified/entry.js"></script>
 </body>
 </html>

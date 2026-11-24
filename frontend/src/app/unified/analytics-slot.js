@@ -26,8 +26,12 @@ export function mountAnalytics({root, store, api, showDetails, onNavigate = () =
         const runs = runsResult.data.filter(r => r.graph_version === "dev-mini-v1");
         const options = {...optionsResult.data, freight_periods: optionsResult.data.freight_periods.filter(p => p.provenance_kind === "synthetic")};
         const saved = store.get().analytics.selection;
+        if (saved && (!runs.some(r => r.run_id === saved.run_id)
+            || !options.freight_periods.some(p => p.freight_release_id === saved.freight_release_id && p.period_start === saved.period_start && p.period_end === saved.period_end)
+            || !options.assignment_versions.some(v => v.assignment_version === saved.assignment_version && v.graph_version === runs.find(r => r.run_id === saved.run_id)?.graph_version && v.network_release_id === runs.find(r => r.run_id === saved.run_id)?.network_release_id))) throw Error("Сохранённая аналитическая выборка недоступна. Обновите списки и выберите её заново.");
         draft = {run_id: saved?.run_id ?? runs[0]?.run_id ?? "", period: String(Math.max(0, options.freight_periods.findIndex(p => p.freight_release_id === saved?.freight_release_id && p.period_start === saved?.period_start && p.period_end === saved?.period_end))), assignment_version: saved?.assignment_version ?? ""};
         store.update(s => ({...s, analytics: {...s.analytics, status: "options", runs, options}}));
+        if (saved) await snapshot();
       }
     } catch (e) {error(token, e);}
   }
@@ -78,10 +82,12 @@ export function mountAnalytics({root, store, api, showDetails, onNavigate = () =
         const t = totals(data.exposure);
         metric(metrics, "Всего грузов", `${nf.format(t.tonnage)} т`); metric(metrics, "Затронуто грузов", data.exposure.temporal_overlap ? `${nf.format(t.exposed)} т` : "Периоды не совпадают");
         metric(metrics, "Уникальных грузопотоков", nf.format(t.flows)); metric(metrics, "Покрытие маршрутами", t.flows ? `${nf.format(100 * t.assigned / t.flows)}%` : "Нет потоков");
+        metric(metrics, "Затронутых переходов", String(data.layers.affected.total));
         root.append(node(doc, "p", "Учебные данные. Нагрузка по рёбрам не равна числу уникальных перевозок. ML-контекст маршрута не относится автоматически к этой DB-выборке.", "hint"));
       } else {
         metric(metrics, "Грузопоток EU", `${nf.format(data.total_tonnage)} т`); metric(metrics, "GDACS события", String(data.layers.hazards.total)); metric(metrics, "Стоимость", "Нет данных (NULL)");
         root.append(node(doc, "p", `${data.period_start} — ${data.period_end}. Закреплённые Eurostat / GISCO / GDACS. Точки GDACS — центроиды, не зоны затопления. EU ML недоступен. Объёмы не распределены по рёбрам.`, "hint"));
+        const credit = node(doc, "p", "Границы © EuroGeographics / GISCO 2024, масштаб 1:20 млн. ", "hint"); const link = node(doc, "a", "Источник и условия использования"); link.href = "https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units/countries"; credit.append(link); root.append(credit);
       }
       const rows = state.pack === "dev-mini" ? data.exposure.commodities.map(c => ({name: c.commodity, tonnage: c.total_tonnage})) : data.commodities;
       const total = rows.reduce((n, c) => n + c.tonnage, 0);

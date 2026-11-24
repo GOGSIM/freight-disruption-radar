@@ -680,11 +680,11 @@ await writeFile(resolve(root, "dist/scenario-overlay.js"), (await readFile(
   resolve(root, "src/features/scenarios/scenario-overlay.js"), "utf8"
 )).replace("../map/road-map.js", "./road-map.js"));
 
-await (await import("./build-unified.mjs")).buildUnifiedSite({root, apiUrl: process.env.VITE_API_URL ?? "/api/v1"});
-
 for (const extension of ["html", "js"]) {
   await copyFile(resolve(root, `src/features/risk-factors/risk-factors.${extension}`), resolve(root, `dist/risk-factors.${extension}`));
 }
+
+await (await import("./build-unified.mjs")).buildUnifiedSite({root, apiUrl: process.env.VITE_API_URL ?? "/api/v1"});
 
 await copyFile(resolve(root, "src/api/api-base.js"), resolve(root, "dist/api-base.js"));
 for (const name of await readdir(resolve(root, "dist"))) {
