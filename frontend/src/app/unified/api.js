@@ -1,0 +1,98 @@
+import {isUuid, identityHeaders, validateCapabilities, validateSearch, validateResolution} from "./contracts.js";
+import {validateRoads} from "../../features/map/road-map.js";
+import {normalizeApiBase} from "../../api/api-base.js";
+
+export class ApiError extends Error {
+  constructor(message, status, details = null, resultId = null, retryAfter = null) {
+    super(message); Object.assign(this, {status, details, resultId, retryAfter});
+  }
+}
+
+export function apiBase(value, origin) {
+  if (typeof value !== "string" || /[\u0000-\u001f\u007f\\?#]/.test(value)) throw Error("Неверный адрес API.");
+  const raw = normalizeApiBase(value);
+  if (raw !== "/api/v1" && !/^https?:\/\//i.test(raw)) throw Error("Нужен /api/v1 или явный HTTP(S) URL API.");
+  let url;
+  try {url = new URL(raw, origin);} catch {throw Error("Для запуска нужен HTTP-сервер; file preview не обращается в облако.");}
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || !url.pathname.endsWith("/api/v1")
+      || url.pathname.includes("//") || url.pathname.split("/api/v1").length !== 2) throw Error("Неверный адрес API.");
+  return url.href.replace(/\/$/, "");
+}
+
+export function createApi({base, origin, fetcher = fetch}) {
+  const url = apiBase(base, origin), roads = new Map(), loadingRoads = new Map();
+  async function response(path, {body, signal, headers = {}} = {}) {
+    if (!path.startsWith("/") || path.startsWith("//")) throw Error("Неверный путь API.");
+    return fetcher(url + path, {method: body === undefined ? "GET" : "POST", cache: "no-store", signal,
+      headers: {"Accept": "application/json", ...(body === undefined ? {} : {"Content-Type": "application/json"}), ...headers},
+      ...(body === undefined ? {} : {body: JSON.stringify(body)})});
+  }
+  async function json(path, options) {
+    const r = await response(path, options);
+    let data;
+    try {data = await r.json();} catch {throw new ApiError(`API вернул некорректный ответ (HTTP ${r.status}).`, r.status);}
+    const resultId = r.headers?.get("X-Scenario-Result-ID") ?? null;
+    if (resultId !== null && !isUuid(resultId)) throw Error("Некорректная идентичность результата API.");
+    if (!r.ok) {
+      const code = data.error?.details?.reason_code ?? data.error?.code;
+      const messages = {endpoint_policy_unavailable: "Привязка координат не настроена для этой территории.",
+        geocoder_not_configured: "Поиск адресов выключен. Используйте координаты или выбор на карте.",
+        rate_limited: "Поиск временно ограничен. Повторите позже.", geocoder_timeout: "Поиск адресов не ответил вовремя. Можно ввести координаты.",
+        endpoint_rejected: "Одна из точек вне доступной дорожной сети. Проверьте A и Б.",
+        graph_identity_mismatch: "Версия графа изменилась. Повторно загрузите территорию.",
+        endpoint_policy_identity_mismatch: "Policy привязки изменилась. Повторно загрузите территорию."};
+      const detail = data.error?.message ?? (typeof data.detail === "string" ? data.detail : null);
+      throw new ApiError(messages[code] ?? detail ?? `Запрос не выполнен (HTTP ${r.status}).`, r.status, data.error?.details, resultId, r.headers?.get("Retry-After"));
+    }
+    return {data, headers: r.headers};
+  }
+  return {url, json,
+    async capabilities(pack, signal) {return validateCapabilities((await json(`/data-packs/${encodeURIComponent(pack)}/capabilities`, {signal})).data, pack);},
+    async search(pack, text, signal) {
+      return validateSearch((await json(`/geocoding/search?${new URLSearchParams({data_pack: pack, q: text, lang: "ru", limit: "5"})}`, {signal})).data, pack);
+    },
+    async resolve(request, caps, signal) {
+      const body = {data_pack: request.data_pack, graph_version: caps.graph.graph_version,
+        network_release_id: caps.graph.network_release_id, endpoint_policy_version: caps.endpoint_policy.version,
+        origin: request.origin, destination: request.destination};
+      return validateResolution((await json("/route-endpoints/resolve", {body, signal})).data, request, caps);
+    },
+    async roads(pack, caps, signal) {
+      const key = `${pack}:${caps.graph.graph_version}:${caps.graph.network_release_id}`;
+      if (roads.has(key)) return roads.get(key);
+      const pending = loadingRoads.get(key);
+      if (pending && !pending.signal?.aborted) return pending.promise;
+      const entry = {signal};
+      entry.promise = (async () => {
+        try {
+          const data = validateRoads((await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal})).data);
+          if (data.graph_version !== caps.graph.graph_version) throw Error("Дороги относятся к другой версии графа.");
+          if (signal?.aborted) throw Error("Загрузка графа отменена.");
+          for (const k of roads.keys()) if (k.startsWith(pack + ":")) roads.delete(k);
+          roads.set(key, data); return data;
+        } finally {if (loadingRoads.get(key) === entry) loadingRoads.delete(key);}
+      })();
+      loadingRoads.set(key, entry); return entry.promise;
+    },
+    // Keep the existing immutable Scenario core. The wrapper adds identity checks
+    // without changing its request/response contract or narrowing EU arrival states.
+    workspaceFetcher(pack, caps, currentRoads) {
+      return async (target, options = {}) => {
+        const parsed = new URL(target);
+        if (parsed.href.startsWith(url + "/roads?") && currentRoads) return {ok: true, status: 200, json: async () => currentRoads, headers: new Headers()};
+        const body = options.body ? JSON.parse(options.body) : null;
+        const h = /\/routes\/compare(?:-diagnostics)?$/.test(parsed.pathname)
+          ? identityHeaders(caps, Boolean(body?.origin || body?.destination)) : {};
+        if (!parsed.href.startsWith(url + "/")) throw Error("Scenario client попытался обратиться к другому API.");
+        const response = await fetcher(target, {...options, headers: {...options.headers, ...h}});
+        if (response.ok && parsed.pathname.endsWith("/scenarios/resolve-edges")) {
+          const data = await response.json();
+          if (data.data_pack !== pack || data.graph_version !== caps.graph.graph_version
+              || !Number.isSafeInteger(data.network_release_id) || String(data.network_release_id) !== caps.graph.network_release_id) throw Error("Scenario selection identity changed; reload the graph.");
+          return {ok: true, status: response.status, headers: response.headers, json: async () => data};
+        }
+        return response;
+      };
+    },
+  };
+}

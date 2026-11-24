@@ -673,11 +673,14 @@ for (const extension of ["html", "js"]) {
   if (extension === "html") await writeFile(target, stampBuild(await readFile(source, "utf8")));
   else await copyFile(source, target);
 }
+
 await writeFile(resolve(root, "dist/international-config.json"), JSON.stringify({apiUrl}));
 
 await writeFile(resolve(root, "dist/scenario-overlay.js"), (await readFile(
   resolve(root, "src/features/scenarios/scenario-overlay.js"), "utf8"
 )).replace("../map/road-map.js", "./road-map.js"));
+
+await (await import("./build-unified.mjs")).buildUnifiedSite({root, apiUrl: process.env.VITE_API_URL ?? "/api/v1"});
 
 for (const extension of ["html", "js"]) {
   await copyFile(resolve(root, `src/features/risk-factors/risk-factors.${extension}`), resolve(root, `dist/risk-factors.${extension}`));

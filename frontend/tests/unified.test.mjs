@@ -1,0 +1,238 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {createApi, apiBase} from "../src/app/unified/api.js";
+import {createController} from "../src/app/unified/controller.js";
+import {createStore, initialState, changeEndpoint, changePack, swapEndpoints} from "../src/app/unified/state.js";
+import {routeRequest, validateCapabilities, validateResolution, isId} from "../src/app/unified/contracts.js";
+import {readLocation, locationFor} from "../src/app/unified/navigation.js";
+import {legacyLocation} from "../src/app/unified/legacy-adapter.js";
+import {createMap} from "../src/app/unified/map-host.js";
+
+const roadsFixture = JSON.parse(await readFile(new URL("../../contracts/examples/roads-preview.json", import.meta.url)));
+const comparison = JSON.parse(await readFile(new URL("../../contracts/examples/route-comparison.json", import.meta.url)));
+const scenarioId = "11111111-1111-4111-8111-111111111111", resultId = "22222222-2222-4222-8222-222222222222";
+const ready = () => ({state: "ready", reasons: []});
+function caps(pack = "dev-mini") {
+  return {id: pack, ready: true, graph: {graph_version: pack === "dev-mini" ? roadsFixture.graph_version : "eu-test-v2", network_release_id: "1", policy_version: null},
+    coverage: {bbox: [-100, 20, 20, 60], kind: pack === "dev-mini" ? "synthetic" : "major-road-corridor", synthetic: pack === "dev-mini", note: "test"},
+    endpoint_policy: {version: "test-only-v1", status: "active", max_snap_distance_m: 1000, destination_mode: pack === "dev-mini" ? "node" : "arrival-state-set"},
+    capabilities: {routing: ready(), analytics: ready(), ml: pack === "dev-mini" ? ready() : {state: "unsupported", reasons: [{code: "eu_ml_unsupported", message: "EU ML unsupported"}]},
+      geocoding: {...ready(), provider: pack === "dev-mini" ? "demo-catalog" : "photon", mode: "explicit-search"}, scenarios: {read: ready(), write: ready(), blocking: ready(), manual_risk: ready()}}};
+}
+function resolution(request, capabilities) {
+  const one = side => ({valid: true, input: request[side], snapped: {...request[side]}, snap_distance_m: 0, max_snap_distance_m: 1000,
+    physical_node_id: side === "origin" ? "1" : "6", node_ids: side === "origin" ? ["-9223372036854775808"] : ["5583644712853929487", "7904885825345580306"],
+    mode: side === "origin" ? "neutral-origin" : "arrival-state-set", reason: null});
+  return {data_pack: request.data_pack, graph_version: capabilities.graph.graph_version, network_release_id: "1", endpoint_policy_version: "test-only-v1", valid: true, origin: one("origin"), destination: one("destination")};
+}
+const response = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {status, headers: {"Content-Type": "application/json", ...headers}});
+const pending = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function harness({route, search, resolve: resolveOverride, selectionRelease = 1, catalog = caps(), historical = null} = {}) {
+  const calls = [], saved = new Map();
+  const record = {id: scenarioId, data_pack: catalog.id, graph_version: catalog.graph.graph_version, network_release_id: 1, name: "Закрытие",
+    overrides: [{edge_id: "101", blocked: true, risk_override: null}], created_at: "2026-11-24T12:00:00Z"};
+  saved.set(scenarioId, record);
+  const fetcher = async (url, options = {}) => {
+    const u = new URL(url), path = u.pathname.replace("/api/v1", ""), body = options.body ? JSON.parse(options.body) : null;
+    calls.push({path, body, headers: options.headers, signal: options.signal, query: u.searchParams});
+    if (path.includes("/capabilities")) return response({...catalog, id: path.split("/")[2]});
+    if (path === "/roads") return response({...roadsFixture, graph_version: catalog.graph.graph_version});
+    if (path === "/geocoding/search") {
+      if (search) return search(u.searchParams, options);
+      return response({data_pack: catalog.id, query: u.searchParams.get("q"), provider: "demo-catalog", candidates: [{id: "demo:1", label: "Учебный терминал A", lat: 29.75, lon: -95.4, synthetic: true, coverage: "inside", source: {provider: "demo-catalog", attribution: "Synthetic", object_id: "1", attribution_url: null}}]});
+    }
+    if (path === "/route-endpoints/resolve") return resolveOverride ? resolveOverride(body) : response(resolution(body, catalog));
+    if (path === "/scenarios/resolve-edges") return response({data_pack: body.data_pack, graph_version: body.graph_version, network_release_id: selectionRelease, edge_ids: body.polygon ? ["101", "103"] : body.edge_ids});
+    if (path === "/scenarios" && body) {const value = {...body, id: scenarioId, created_at: record.created_at}; saved.set(scenarioId, value); return response(value, 201);}
+    if (path === `/scenarios/${scenarioId}`) return response(saved.get(scenarioId));
+    if (path === `/scenarios/${scenarioId}/results/${resultId}`) return response(historical);
+    if (path === "/routes/compare") {
+      if (route) return route(body, options);
+      const value = structuredClone(comparison); value.graph_version = catalog.graph.graph_version;
+      if (body.scenario_id) value.shortest = structuredClone(value.safest);
+      return response(value, 200, body.scenario_id ? {"X-Scenario-Result-ID": resultId} : {});
+    }
+    throw Error(`Unexpected request ${path}`);
+  };
+  const api = createApi({base: "/api/v1", origin: "http://local.test", fetcher});
+  const controller = createController({api});
+  const coordinates = () => {controller.updateEndpoint("origin", {mode: "coordinates", lat: "29.75", lon: "-95.4"}); controller.updateEndpoint("destination", {mode: "coordinates", lat: "29.75", lon: "-95.34"});};
+  return {calls, api, controller, coordinates};
+}
+
+test("API base is explicit, same-origin by default and never leaks a file preview to cloud", () => {
+  assert.equal(apiBase("/api/v1/", "http://local.test"), "http://local.test/api/v1");
+  assert.equal(apiBase("https://api.test/api/v1", "http://local.test"), "https://api.test/api/v1");
+  for (const value of ["//other.test/api/v1", "javascript:alert(1)", "https://u:p@api.test/api/v1", "/api/v1?key=x", "https://api.test/api/v1/../x"]) assert.throws(() => apiBase(value, "http://local.test"));
+  assert.throws(() => apiBase("/api/v1", "null"));
+});
+
+test("capabilities preserve independent unknown/unavailable states and string graph identity", () => {
+  const value = caps(); value.capabilities.analytics = {state: "unknown", reasons: [{code: "not_observed", message: "Not observed"}]};
+  assert.equal(validateCapabilities(value, "dev-mini"), value);
+  assert.throws(() => validateCapabilities({...value, graph: {...value.graph, network_release_id: 1}}, "dev-mini"));
+  assert.throws(() => validateCapabilities(value, "eu-nl-de-be-2024"));
+  value.capabilities.analytics.reasons = []; assert.throws(() => validateCapabilities(value, "dev-mini"));
+});
+
+test("editing text, changing territory and swapping invalidate old routes and draft baseline", () => {
+  const state = initialState(); state.route.baseline = comparison; state.scenario.overrides = [{edge_id: "101"}]; state.endpoints.origin.selected = {lat: 1, lon: 2};
+  const edited = changeEndpoint(state, "origin", {text: "another address"});
+  assert.equal(edited.endpoints.origin.selected, null); assert.equal(edited.route.baseline, null); assert.deepEqual(edited.scenario.overrides, []);
+  assert.equal(state.route.baseline, comparison, "transition does not mutate old state");
+  const swapped = swapEndpoints(state); assert.equal(swapped.route.baseline, null); assert.deepEqual(swapped.endpoints.destination.selected, {lat: 1, lon: 2});
+  const next = changePack(state, "eu-nl-de-be-2024"); assert.equal(next.useRisk, false); assert.equal(next.roads, null); assert.equal(next.analytics.data, null); assert.equal(next.endpoints.origin.selected, null);
+});
+
+test("a candidate is not selected automatically; editing it invalidates selection", async () => {
+  const h = harness(); await h.controller.loadPack(); h.controller.updateEndpoint("origin", {text: "терминал"}); await h.controller.search("origin");
+  let p = h.controller.store.get().endpoints.origin; assert.equal(p.selected, null); assert.equal(p.candidates.length, 1);
+  h.controller.choose("origin", p.candidates[0].id); assert.equal(h.controller.store.get().endpoints.origin.selected.id, "demo:1");
+  h.controller.updateEndpoint("origin", {text: "изменённый текст"}); assert.equal(h.controller.store.get().endpoints.origin.selected, null);
+  h.controller.dispose();
+});
+
+test("late address responses cannot overwrite a newer query, cleared point or another territory", async () => {
+  const deferred = pending(), h = harness({search: () => deferred.promise}); await h.controller.loadPack();
+  h.controller.updateEndpoint("origin", {text: "первый"}); const old = h.controller.search("origin"); await tick();
+  h.controller.updateEndpoint("origin", {text: "второй"});
+  deferred.resolve(response({data_pack: "dev-mini", query: "первый", provider: "demo-catalog", candidates: []})); await old;
+  assert.equal(h.controller.store.get().endpoints.origin.text, "второй"); assert.equal(h.controller.store.get().endpoints.origin.status, "idle");
+  h.controller.dispose();
+});
+
+test("EU resolve preserves arrival-state IDs and route POST sends original coordinates plus identity headers", async () => {
+  const h = harness({catalog: caps("eu-nl-de-be-2024")}); await h.controller.setPack("eu-nl-de-be-2024"); h.coordinates(); await h.controller.calculate();
+  const requests = h.calls.filter(c => c.path === "/routes/compare"); assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].body.origin, {lat: 29.75, lon: -95.4}); assert.deepEqual(requests[0].body.destination, {lat: 29.75, lon: -95.34});
+  assert.equal(requests[0].body.destination_node_id, undefined); assert.equal(requests[0].headers["If-Routing-Network-Release"], "1");
+  assert.equal(requests[0].headers["If-Endpoint-Policy-Version"], "test-only-v1");
+  assert.deepEqual(h.controller.store.get().route.resolution.destination.node_ids, ["5583644712853929487", "7904885825345580306"]);
+  assert.equal(h.calls.filter(c => c.path === "/roads").length, 1, "workspace reuses pack/version cache"); h.controller.dispose();
+});
+
+test("resolve rejects identity drift or changed inputs before route/inference", async () => {
+  const h = harness({resolve: body => response({...resolution(body, caps()), network_release_id: "2"})}); await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  assert.equal(h.calls.filter(c => c.path === "/routes/compare").length, 0); assert.match(h.controller.store.get().route.error, /Идентичность/); h.controller.dispose();
+});
+
+test("missing policy blocks coordinates without falling back to snapped or fixture IDs; ID-only remains supported", async () => {
+  const catalog = caps(); catalog.endpoint_policy = null; const h = harness({catalog}); await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  assert.equal(h.calls.filter(c => c.path === "/routes/compare").length, 0); assert.match(h.controller.store.get().route.error, /не настроена/);
+  h.controller.updateEndpoint("origin", {mode: "id", text: "-9223372036854775808"}); h.controller.updateEndpoint("destination", {mode: "id", text: "9223372036854775807"});
+  await h.controller.calculate(); const sent = h.calls.find(c => c.path === "/routes/compare");
+  assert.equal(sent.body.origin_node_id, "-9223372036854775808"); assert.equal(sent.headers["If-Endpoint-Policy-Version"], undefined); h.controller.dispose();
+});
+
+test("swap clears results and requires a fresh directed calculation; unreachable never keeps the previous line", async () => {
+  let count = 0; const h = harness({route: () => ++count === 1 ? response(comparison) : response({error: {message: "Route is unreachable"}}, 404)});
+  await h.controller.loadPack(); h.coordinates(); await h.controller.calculate(); assert.ok(h.controller.store.get().route.baseline);
+  h.controller.swap(); assert.equal(count, 1); assert.equal(h.controller.store.get().route.baseline, null); assert.equal(h.controller.store.get().route.resultId, null);
+  await h.controller.calculate(); assert.equal(count, 2); assert.equal(h.controller.store.get().route.baseline, null); assert.equal(h.controller.store.get().route.status, "error"); h.controller.dispose();
+});
+
+test("a late route is discarded after territory selection even if transport ignores AbortSignal", async () => {
+  const deferred = pending(), h = harness({route: () => deferred.promise}); await h.controller.loadPack(); h.coordinates(); const work = h.controller.calculate();
+  while (!h.calls.some(c => c.path === "/routes/compare")) await tick();
+  await h.controller.setPack("eu-nl-de-be-2024"); deferred.resolve(response(comparison)); await work;
+  assert.equal(h.controller.store.get().pack, "eu-nl-de-be-2024"); assert.equal(h.controller.store.get().route.baseline, null); h.controller.dispose();
+});
+
+test("route/scenario tabs share baseline and immutable core; manual zero remains explicit", async () => {
+  const h = harness(); await h.controller.loadPack(); h.coordinates(); await h.controller.calculate(); const baseline = h.controller.store.get().route.baseline;
+  h.controller.setView("scenarios"); h.controller.edit("101", false, "0");
+  assert.equal(h.controller.store.get().scenario.overrides[0].risk_override, 0);
+  await h.controller.applyScenario("Нулевой риск");
+  const created = h.calls.find(c => c.path === "/scenarios" && c.body); assert.equal(created.body.overrides[0].risk_override, 0);
+  assert.equal(h.controller.store.get().route.baseline, baseline); assert.equal(h.controller.store.get().route.resultId, resultId);
+  h.controller.setView("route"); assert.equal(h.controller.store.get().route.baseline, baseline);
+  h.controller.resetScenario(); assert.equal(h.controller.store.get().route.baseline, baseline); assert.equal(h.controller.store.get().route.comparison, null); h.controller.dispose();
+});
+
+test("scenario selection release drift fails before saving an immutable record", async () => {
+  const h = harness({selectionRelease: 2}); await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  h.controller.edit("101", true, null); await h.controller.applyScenario("Block");
+  assert.equal(h.calls.filter(c => c.path === "/scenarios" && c.body).length, 0); assert.match(h.controller.store.get().scenario.error, /identity changed/); h.controller.dispose();
+});
+
+test("polygon selection uses server exact directed IDs and applies a bounded batch", async () => {
+  const h = harness(); await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  await h.controller.polygon([[-95.4,29.75],[-95.38,29.75],[-95.38,29.77]]);
+  assert.deepEqual(h.controller.store.get().scenario.overrides.map(e => e.edge_id), ["101", "103"]);
+  const sent = h.calls.find(c => c.path === "/scenarios/resolve-edges" && c.body.polygon); assert.deepEqual(sent.body.polygon.coordinates[0][0], [-95.4,29.75]); h.controller.dispose();
+});
+
+test("legacy URLs preserve signed IDs, coordinates, pack and scenario identity without redirect loops", () => {
+  const old = `http://local.test/scenario-workspace.html?scenario_id=${scenarioId}&request=${encodeURIComponent(JSON.stringify({data_pack: "dev-mini", origin_node_id: "-1", destination_node_id: "0"}))}`;
+  const url = legacyLocation(old), restored = readLocation(url); assert.equal(new URL(url).pathname, "/"); assert.equal(restored.view, "scenarios"); assert.equal(restored.request.origin_node_id, "-1");
+  assert.equal(restored.scenarioId, scenarioId); assert.equal(legacyLocation(url), url);
+  assert.equal(readLocation(legacyLocation("http://local.test/international.html")).pack, "eu-nl-de-be-2024");
+  assert.throws(() => legacyLocation("http://local.test/map.html?data_pack=unknown"));
+  assert.throws(() => legacyLocation("http://local.test/map.html?origin=1"));
+  assert.throws(() => readLocation("http://local.test/?pack=dev-mini&request=%7Bbroken"));
+});
+
+test("valid coordinate draft is serialised and restored without calculating", async () => {
+  const h = harness(); h.coordinates(); const href = locationFor(h.controller.store.get(), "http://local.test/");
+  await h.controller.restore(href); assert.equal(h.controller.store.get().endpoints.origin.lat, "29.75");
+  assert.equal(h.calls.some(c => c.path === "/routes/compare"), false); h.controller.dispose();
+});
+
+test("historical result restoration uses GET only and works without current native/model", async () => {
+  const catalog = caps(); catalog.ready = false; catalog.capabilities.routing = {state: "unavailable", reasons: [{code: "native_missing", message: "Native missing"}]};
+  const historical = {id: resultId, scenario_id: scenarioId, status: "ok", graph_version: roadsFixture.graph_version, risk_version: comparison.risk_version,
+    request: {data_pack: "dev-mini", origin_node_id: "1", destination_node_id: "6", scenario_id: scenarioId}, response: comparison, created_at: "2026-11-24T12:00:00Z"};
+  const h = harness({catalog, historical}); await h.controller.restore(`http://local.test/?pack=dev-mini&view=scenarios&scenario_id=${scenarioId}&result_id=${resultId}`);
+  assert.equal(h.calls.some(c => c.body !== null), false, "GET restoration must not infer, resolve or publish");
+  assert.equal(h.controller.store.get().route.status, "historical"); assert.deepEqual(h.controller.store.get().route.comparison, comparison); h.controller.dispose();
+});
+
+test("historical unreachable result keeps identity, no geometry and no recalculation", async () => {
+  const historical = {id: resultId, scenario_id: scenarioId, status: "unreachable", graph_version: roadsFixture.graph_version, risk_version: comparison.risk_version,
+    request: {data_pack: "dev-mini", origin_node_id: "1", destination_node_id: "6", scenario_id: scenarioId}, response: {reason: "unreachable"}, created_at: "2026-11-24T12:00:00Z"};
+  const h = harness({historical}); await h.controller.restore(`http://local.test/?scenario_id=${scenarioId}&result_id=${resultId}`);
+  assert.equal(h.controller.store.get().route.comparison, null); assert.equal(h.controller.store.get().route.resultId, resultId); assert.equal(h.controller.store.get().route.unreachable, true); assert.equal(h.calls.some(c => c.body), false); h.controller.dispose();
+});
+
+test("strict zero route response is accepted only with empty edges, zero metrics and null geometry", async () => {
+  const zero = {status: "ok", edge_ids: [], distance_m: 0, weighted_risk: 0, max_edge_risk: 0, geometry: null};
+  const h = harness({route: () => response({...comparison, shortest: zero, safest: zero})}); await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  assert.equal(h.controller.store.get().route.baseline.shortest.geometry, null); h.controller.dispose();
+  for (const bad of [{...zero, edge_ids: ["101"]}, {...zero, weighted_risk: .1}, {...zero, geometry: {type: "LineString", coordinates: [[1,1],[1,1]]}}]) {
+    const x = harness({route: () => response({...comparison, shortest: bad, safest: zero})}); await x.controller.loadPack(); x.coordinates(); await x.controller.calculate(); assert.equal(x.controller.store.get().route.baseline, null); assert.equal(x.controller.store.get().route.status, "error"); x.controller.dispose();
+  }
+});
+
+test("invalid numeric values and noncanonical IDs are rejected before transport", () => {
+  for (const value of ["-0", "+1", "01", "9223372036854775808"]) assert.equal(isId(value), false);
+  const state = initialState(); state.endpoints.origin = {...state.endpoints.origin, mode: "coordinates", lat: "", lon: "0"}; assert.throws(() => routeRequest(state));
+  state.endpoints.origin.lat = "NaN"; assert.throws(() => routeRequest(state));
+  state.endpoints.origin.lat = "91"; assert.throws(() => routeRequest(state));
+  const request = {data_pack: "dev-mini", origin: {lat: 1, lon: 2}, destination: {lat: 3, lon: 4}}, r = resolution(request, caps());
+  r.destination.input.lon = 5; assert.throws(() => validateResolution(r, {...request, destination: {lat: 3, lon: 4}}, caps()));
+});
+
+test("map adapter owns one instance, rejects stale contexts and keeps overlays through tile/style failure", async () => {
+  class FakeMap {
+    constructor() {this.handlers = new Map(); this.sources = new Map(); this.layers = new Map(); this.removed = 0; this.fits = []; FakeMap.instances.push(this);}
+    on(name, fn) {this.handlers.set(name, fn);} off() {} addControl() {} getCanvas() {return {addEventListener() {}, removeEventListener() {}};}
+    getSource(id) {return this.sources.get(id);} addSource(id, options) {this.sources.set(id, {data: options.data, setData(value) {this.data = value;}});}
+    getLayer(id) {return this.layers.get(id);} addLayer(layer) {this.layers.set(layer.id, layer);} setLayoutProperty(id, key, value) {this.layers.get(id)[key] = value;}
+    fitBounds(...args) {this.fits.push(args);} resize() {} remove() {this.removed++;} queryRenderedFeatures() {return [];} setStyle() {}
+  }
+  FakeMap.instances = []; const statuses = [];
+  const adapter = await createMap({container: {}, library: {Map: FakeMap, NavigationControl: class {}}, onStatus: s => statuses.push(s)});
+  const map = FakeMap.instances[0]; map.handlers.get("load")(); await adapter.ready;
+  const context = {pack: "dev-mini", graphVersion: "dev-mini-v1", generation: 1, analyticsIdentity: "run-1"}; adapter.setContext(context);
+  assert.equal(adapter.updateLayers({context, collections: {roads: roadsFixture}}), true);
+  adapter.setLayerVisibility("roads", false); assert.equal(map.getLayer("w17-roads").visibility, "none");
+  assert.equal(adapter.updateLayers({context: {...context, generation: 0}, collections: {roads: {features: []}}}), false);
+  map.handlers.get("error")({sourceId: "w17-basemap", error: Error("tile error")}); assert.equal(statuses.at(-1).status, "warning"); assert.equal(map.getSource("w17-roads").data, roadsFixture);
+  map.handlers.get("style.load")(); assert.equal(map.getLayer("w17-roads").visibility, "none");
+  adapter.fitRoute(null); assert.equal(map.fits.length, 0, "zero route invents no fit/geometry");
+  adapter.setContext({...context, pack: "eu-nl-de-be-2024", generation: 2}); assert.equal(map.getSource("w17-roads").data.features.length, 0);
+  adapter.dispose(); adapter.dispose(); assert.equal(map.removed, 1); assert.equal(FakeMap.instances.length, 1);
+});

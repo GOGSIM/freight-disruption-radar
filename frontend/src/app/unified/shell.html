@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Freight Disruption Radar</title>
+  <link rel="stylesheet" href="./maplibre-gl.css"><link rel="stylesheet" href="./modules/app/unified/styles.css">
+</head>
+<body>
+  <a class="skip" href="#u-panel">К рабочей панели</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Freight Disruption Radar — главная">
+      <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h11v12H3zM14 10h4l3 4v3h-7M6 17v2m11-2v2M6 8h5"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span>
+      <span>Freight Disruption Radar</span>
+    </a>
+    <nav class="segmented territories" aria-label="Территория">
+      <button type="button" data-pack="dev-mini" aria-pressed="true">Демо</button>
+      <button type="button" data-pack="osm-houston-downtown" aria-pressed="false">Хьюстон</button>
+      <button type="button" data-pack="eu-nl-de-be-2024" aria-pressed="false">Европа</button>
+    </nav>
+    <nav class="segmented modes" aria-label="Режим работы">
+      <button type="button" data-view="route" aria-pressed="true">Маршрут</button>
+      <button type="button" data-view="scenarios" aria-pressed="false">Сценарии</button>
+      <button type="button" data-view="analytics" aria-pressed="false">Аналитика</button>
+    </nav>
+    <button type="button" id="u-about-open" class="quiet about"><span aria-hidden="true">ⓘ</span> О данных</button>
+  </header>
+  <main class="workspace" id="u-app">
+    <aside class="sidebar" id="u-panel" tabindex="-1" aria-label="Рабочая панель">
+      <div id="u-provenance" class="provenance">Проверка территории…</div>
+      <div id="u-notice" class="notice" role="status" hidden></div>
+      <section id="u-route-view" aria-labelledby="u-route-heading">
+        <h1 id="u-route-heading" class="visually-hidden">Построение маршрута</h1>
+        <form id="u-route-form">
+          <div id="u-origin" class="endpoint"></div>
+          <div class="swap-row"><button type="button" id="u-swap" class="quiet" aria-label="Поменять точки A и Б местами">⇅ <span>Поменять местами</span></button></div>
+          <div id="u-destination" class="endpoint"></div>
+          <details class="risk-options"><summary>Параметры маршрута</summary>
+            <label class="check"><input id="u-use-risk" type="checkbox" checked> Учитывать учебный ML-риск</label>
+            <label class="lambda">Вес риска λ <input id="u-lambda" type="number" min="0" step="0.1" value="2"></label>
+            <p class="hint" id="u-risk-note">Учебная модель Демо. Это оценка риска, а не вероятность безопасной поездки.</p>
+          </details>
+          <button class="primary full" id="u-calculate" type="submit">Построить маршрут</button>
+        </form>
+        <div id="u-route-status" class="status" role="status" aria-live="polite">Выберите точки A и Б.</div>
+        <div id="u-route-results" class="route-cards" aria-label="Варианты маршрута"></div>
+        <p class="hint">Маршрут проходит по доступной сети между узлами привязки. Подъезд к автомобильному въезду не подтверждён.</p>
+      </section>
+      <section id="u-scenarios-view" aria-labelledby="u-scenarios-heading" hidden>
+        <h1 id="u-scenarios-heading">Сценарии</h1>
+        <div id="u-scenario-context" class="context-card"></div>
+        <button type="button" id="u-edit-endpoints" class="link-button">Изменить точки маршрута</button>
+        <p class="hint">Перекрытие относится к одному направленному переходу. Обратное направление независимо.</p>
+        <label>Направленный переход <input id="u-edge" list="u-edge-list" placeholder="Выберите на карте или введите ID" autocomplete="off"></label>
+        <datalist id="u-edge-list"></datalist>
+        <label class="check"><input id="u-blocked" type="checkbox" checked> Перекрыть это направление</label>
+        <label>Ручной риск от 0 до 1 <input id="u-override" type="number" min="0" max="1" step="0.01" placeholder="Пусто — наследовать"></label>
+        <button type="button" id="u-edit-edge" class="primary full">Применить изменение</button>
+        <div class="button-row"><button type="button" id="u-draw" class="quiet">Выделить область</button><button type="button" id="u-finish-draw" class="quiet" hidden>Замкнуть полигон</button><button type="button" id="u-cancel-draw" class="quiet" hidden>Отмена</button></div>
+        <p id="u-draw-status" class="hint"></p>
+        <h2>Изменения сценария <span id="u-edit-count" class="count">0</span></h2>
+        <ul id="u-overrides" class="overrides"></ul>
+        <label>Название сценария <input id="u-scenario-name" value="Перекрытие дороги" maxlength="80"></label>
+        <button type="button" id="u-save" class="primary full">Сохранить и пересчитать</button>
+        <div id="u-scenario-status" class="status" role="status" aria-live="polite"></div>
+        <div id="u-scenario-results" class="route-cards"></div>
+        <button type="button" id="u-reset" class="quiet full">Сбросить изменения</button>
+        <div class="share-box" id="u-share-box" hidden><label>Ссылка на сохранённые данные <input id="u-share" readonly></label><a id="u-share-link">Открыть сохранённые данные</a></div>
+        <details><summary>Открыть сохранённый сценарий</summary>
+          <label>ID сценария <input id="u-saved-id" autocomplete="off"></label>
+          <label>ID результата (необязательно) <input id="u-result-id" autocomplete="off"></label>
+          <button type="button" id="u-open-saved" class="quiet full">Прочитать сохранённое</button>
+        </details>
+        <button type="button" id="u-use-saved" class="quiet full" hidden>Новый baseline с сохранёнными изменениями</button>
+        <p class="hint">Сохранённые результаты неизменяемы. Их чтение не запускает новый расчёт. Правки создают копию сценария.</p>
+      </section>
+      <section id="u-analytics-view" aria-labelledby="u-analytics-heading" hidden>
+        <h1 id="u-analytics-heading">Аналитика</h1>
+        <div id="u-analytics-slot"></div>
+      </section>
+      <details class="service-details"><summary>Доступность функций</summary><div id="u-capabilities"></div><button type="button" id="u-reload" class="quiet full">Повторить проверку территории</button></details>
+    </aside>
+    <section class="map-area" aria-label="Карта маршрутов и данных">
+      <div id="u-map" role="region" aria-label="Общая карта Freight Disruption Radar"></div>
+      <div class="map-top"><button type="button" id="u-toggle-panel" class="floating panel-toggle" aria-expanded="true" aria-controls="u-panel" aria-label="Скрыть рабочую панель">«</button><p id="u-map-context" class="floating map-context" role="status">Загрузка территории…</p></div>
+      <div id="u-map-metrics" class="map-metrics" hidden></div>
+      <details class="floating layer-control" open><summary>Слои</summary>
+        <label><input type="checkbox" data-layer="basemap" checked> Географическая подложка</label>
+        <label><input type="checkbox" data-layer="roads" checked> Дорожная сеть</label>
+        <label><input type="checkbox" data-layer="hazards" checked> Угрозы / центроиды</label>
+        <label><input type="checkbox" data-layer="edits" checked> Ручные изменения</label>
+        <label><input type="checkbox" data-layer="freight" checked> Грузовые зоны</label>
+        <label><input type="checkbox" data-layer="affected" checked> Затронутые дороги</label>
+        <label><input type="checkbox" data-layer="load">Нагрузка по рёбрам</label>
+        <label><input type="checkbox" data-layer="coverage" checked> Граница исходных координат</label>
+      </details>
+      <div class="floating map-legend"><span><i class="legend-line current"></i>Текущий маршрут</span><span><i class="legend-line baseline"></i>Альтернатива / baseline</span><span><i class="legend-line closure"></i>Ручное изменение</span><span><i class="legend-line connection"></i>Привязка к сети</span><span><i class="legend-line coverage"></i>Bbox исходной точки</span></div>
+      <div class="map-actions"><button type="button" id="u-fit" class="floating">Показать весь маршрут</button><button type="button" id="u-fullscreen" class="floating" aria-label="Карта на весь экран">⛶</button></div>
+      <div class="map-message"><span id="u-map-status" role="status">Загрузка карты…</span><button type="button" id="u-retry-map" class="link-button" hidden>Повторить</button></div>
+    </section>
+  </main>
+  <dialog id="u-about"><div class="dialog-header"><h2>О данных</h2><button type="button" id="u-about-close" class="quiet">Закрыть</button></div><div id="u-about-content"></div></dialog>
+  <noscript>Для интерактивной карты требуется JavaScript. API: <a href="./api/v1/health">проверить доступность</a>.</noscript>
+  <script type="module" src="./modules/app/unified/app.js"></script>
+</body>
+</html>

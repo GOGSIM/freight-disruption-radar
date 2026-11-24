@@ -32,7 +32,7 @@ async function assertSharedRequest(expected) {
   assert.equal(Object.hasOwn(config.request, "risk_lambda"), false);
 }
 
-test("scenario skeleton is packaged with the validated baseline, without enabling simulation", async () => {
+test("legacy scenario entries open the unified shell and package the immutable workspace core", async () => {
   const result = build({ VITE_ROUTE_RISK_LAMBDA: "0" });
   assert.equal(result.status, 0, result.stderr);
   const config = JSON.parse(await readFile(new URL("../dist/scenarios-config.json", import.meta.url), "utf8"));
@@ -40,18 +40,18 @@ test("scenario skeleton is packaged with the validated baseline, without enablin
     risk_context: { ...fixture.risk_context, risk_lambda: 0 } });
   const html = await readFile(new URL("../dist/scenarios.html", import.meta.url), "utf8");
   const script = await readFile(new URL("../dist/scenarios.js", import.meta.url), "utf8");
-  assert.match(html, /scenarios\.js/);
+  assert.match(html, /legacy-adapter\.js/);
   assert.match(script, /from "\.\/route-planner\.js"/);
   assert.doesNotMatch(script, /from "\.\.\/routing\//);
   assert.match(script, /Scenario simulation is unavailable/);
   const workspace = await readFile(new URL("../dist/scenario-workspace.html", import.meta.url), "utf8");
   const workspaceScript = await readFile(new URL("../dist/scenario-workspace-page.js", import.meta.url), "utf8");
   const workspaceCore = await readFile(new URL("../dist/scenario-workspace.js", import.meta.url), "utf8");
-  assert.match(workspace, /scenario-workspace-page\.js/);
-  assert.match(workspace, /physical-road closure/);
+  assert.match(workspace, /legacy-adapter\.js/);
+  assert.match(await readFile(new URL("../dist/index.html", import.meta.url), "utf8"), /u-scenarios-view/);
   assert.doesNotMatch(workspaceScript + workspaceCore, /from "\.\.\/(map|routing)\//);
   assert.match(workspaceScript, /\.\/maplibre-gl\.mjs/);
-  assert.match(workspace, /workspace-segments/);
+  assert.match(await readFile(new URL("../src/features/scenarios/workspace.html", import.meta.url), "utf8"), /workspace-segments/);
   const riskSegments = await readFile(new URL("../dist/risk-segments.js", import.meta.url), "utf8");
   assert.match(workspaceCore, /from "\.\/risk-segments.js"/);
   assert.match(riskSegments, /from "\.\/road-map.js"/);
@@ -59,7 +59,7 @@ test("scenario skeleton is packaged with the validated baseline, without enablin
   const workspaceConfig = JSON.parse(await readFile(new URL("../dist/scenario-workspace-config.json", import.meta.url), "utf8"));
   assert.deepEqual(workspaceConfig.request, config.request);
   const exposure = await readFile(new URL("../dist/exposure.html", import.meta.url), "utf8");
-  assert.match(exposure, /href="\.\/scenarios\.html"/);
+  assert.match(exposure, /legacy-adapter\.js/);
 });
 
 test("production build packages EU shortest-only map config and reusable route presets", async () => {
@@ -199,15 +199,15 @@ test("data pack selector is reachable and ships with API configuration", async (
   const html = await readFile(new URL("../dist/data-packs.html", import.meta.url), "utf8");
   const script = await readFile(new URL("../dist/data-packs.js", import.meta.url), "utf8");
   const config = JSON.parse(await readFile(new URL("../dist/data-packs-config.json", import.meta.url), "utf8"));
-  assert.match(index, /href="\.\/data-packs.html\?pack=osm-houston-downtown"/);
-  assert.match(html, /id="pack-select"/);
+  assert.match(index, /data-pack="osm-houston-downtown"/);
+  assert.match(html, /legacy-adapter\.js/);
   assert.match(script, /from '\.\/road-map.js'/);
   assert.equal(typeof config.apiUrl, "string");
-  assert.match(html, /href="\.\/international.html"/);
+  assert.match(index, /data-view="analytics"/);
   const euConfig = JSON.parse(await readFile(new URL("../dist/international-config.json", import.meta.url), "utf8"));
   const euHtml = await readFile(new URL("../dist/international.html", import.meta.url), "utf8");
   assert.equal(euConfig.apiUrl, config.apiUrl);
-  assert.match(euHtml, /international.js/);
+  assert.match(euHtml, /legacy-adapter\.js/);
   const built = await import(new URL("../dist/international.js", import.meta.url));
   assert.equal(typeof built.createEuController, "function", "flattened module imports must resolve");
   const shared = await import(new URL("../dist/api-base.js", import.meta.url));
