@@ -1,0 +1,24 @@
+# No URI suffix: retain the complete /api/v1 path and original query bytes.
+proxy_pass http://$fdr_api;
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_set_header Host $http_host;
+proxy_set_header Origin $http_origin;
+proxy_set_header X-Request-ID $fdr_request_id;
+proxy_set_header X-Forwarded-Host $http_host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header Forwarded "";
+proxy_redirect off;
+proxy_intercept_errors off;
+proxy_next_upstream off;
+proxy_connect_timeout 2s;
+proxy_read_timeout 40s;
+proxy_send_timeout 40s;
+proxy_cache off;
+proxy_hide_header Cache-Control;
+proxy_hide_header X-Request-ID;
+add_header Cache-Control "no-store" always;
+add_header X-Request-ID $fdr_response_request_id always;
+error_page 502 = @fdr_gateway_unavailable;
+error_page 504 = @fdr_gateway_timeout;
