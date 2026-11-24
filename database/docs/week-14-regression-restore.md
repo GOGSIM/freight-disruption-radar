@@ -38,6 +38,16 @@
 
 Capture фиксирует хеш всех строк таблиц и materialized views в meta/core/analytics/ml, Alembic revision, значения sequences (last_value/is_called), определения FK/CHECK/UNIQUE, индексов, пользовательских триггеров и функций. Verify повторяет сравнение и рабочий вызов affected_roads в read-only repeatable-read транзакции. Пустые критичные таблицы отвергаются. Не сравниваются owners/ACL, роли сервера и физические параметры хранения.
 
+W17 добавляет явный `--profile application` для `capture/verify` настоящего приложения
+без W7 SQL fixtures. Этот профиль запрещает `seed`, требует непустые scenario/results,
+prediction batches/predictions и Alembic revision, использует format
+`w17-application-db-v1` и не заявляет fixture-вызов `affected_roads`. Область hashes и
+definitions сохраняется; app schema, owners/ACL/roles/server settings не проверяются.
+Default `fixture` сохраняет исходный формат и oracle. Для application restore отдельно
+используются HTTP/native `scripts.verify_week14_routing` и live W16 catalog/API checker.
+Routing capture должен завершиться до DB capture/dump; до target verify запрещены
+bootstrap/seed/migrations и новые расчёты. Fixtures и приложение используют разные БД.
+
 Локально выполнено 16 ноября 2026:
 
 1. Новый контейнер PostGIS 18 / 3.6, чистая `week14_source`, Alembic upgrade до `202611160001`.

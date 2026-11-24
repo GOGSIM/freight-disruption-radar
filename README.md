@@ -409,6 +409,100 @@ W14/MVP SQL fixtures выполняются в отдельной `w17_origin_co
 
 Исторический verifier №1 выполняется на точных canonical blobs в temporary directory. Source drift Д2 и CRLF показываются отдельно; исходные hashes/measurements не переписываются. Nginx access log содержит path/status/request ID без query; request-scoped raw error log выключен. Backend 4xx/5xx проходят без изменения, собственные ошибки gateway имеют JSON 502/504 с `details.source=gateway`.
 
+### Чистый запуск, повтор и восстановление W17
+
+Проверяйте точный опубликованный commit в новом checkout без личного `.env`, старых
+venv/node_modules/build/model artifacts. Сначала проверьте `docker compose ls`,
+containers/volumes и свободные loopback ports. Для нового испытания нужны новые project
+и volumes; существующие пользовательские стеки не останавливайте и не удаляйте.
+Обычный Compose проверяет synthetic MVP и routing; полный EU import выполняется отдельно.
+
+В отдельном процессе очистите унаследованные DATABASE/ALEMBIC/POSTGRES/PG/RISK/MODEL/
+ROUTING/SCENARIO/GEOCODING/VITE/COMPOSE settings. Для полного bootstrap явно задайте
+тестовую policy: его EU smoke отправляет coordinates, а production default `[]`
+намеренно возвращает `endpoint_policy_unavailable`. Например, после получения Git
+objects PR #69:
+
+```powershell
+Get-ChildItem Env: | Where-Object {
+  $_.Name -match '^(DATABASE_|ALEMBIC_|POSTGRES_|PG|RISK_|MODEL_|ROUTING_|SCENARIO_|GEOCODING_|VITE_|COMPOSE_)' -or
+  $_.Name -in @('APP_ENV','PYTHONPATH','API_PORT','FRONTEND_PORT','API_ORIGIN','FRONTEND_ORIGIN','PYTEST_ADDOPTS','PYTEST_PLUGINS')
+} | ForEach-Object { Remove-Item -LiteralPath "Env:$($_.Name)" }
+$env:UV_PROJECT_ENVIRONMENT = Join-Path (Get-Location) '.venv'
+$env:API_PORT = '18008'       # сначала проверьте доступность всех трёх портов
+$env:FRONTEND_PORT = '18088'
+$env:POSTGRES_PORT = '15438'
+$env:GEOCODING_PROVIDER = 'off'
+$env:VITE_API_URL = '/api/v1'
+$taskPolicyRef = '6a4e75169a161bcc5d7b4640cc79d166bb85efac'
+$env:ROUTING_ENDPOINT_POLICIES_JSON = (git show "${taskPolicyRef}:docs/planning/week-17-participant-1-part1/endpoint-policies.test.json") -join "`n"
+$taskProject = 'freight-w17-acceptance' # новый project, без прежних containers/volumes
+New-Item -ItemType Directory -Force build | Out-Null
+$taskOverride = @{
+  services = @{
+    api = @{ image = "$taskProject-api"; labels = @{ 'io.freight-radar.w17-origin' = '1' } }
+    bootstrap = @{ image = "$taskProject-api"; labels = @{ 'io.freight-radar.w17-origin' = '1' } }
+    frontend = @{ image = "$taskProject-frontend"; labels = @{ 'io.freight-radar.w17-origin' = '1' } }
+    db = @{ labels = @{ 'io.freight-radar.w17-origin' = '1' } }
+  }
+  volumes = @{ postgres_data = @{ labels = @{ 'io.freight-radar.w17-origin' = '1' } } }
+}
+$taskOverride | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 build/w17-compose.json
+$env:COMPOSE_FILE = @('compose.yml', 'build/w17-compose.json') -join [IO.Path]::PathSeparator
+uv sync --frozen --all-extras
+uv run --frozen --no-sync python -m scripts.bootstrap_demo --project $taskProject --archive C:/path/to/w15-eu-sources.zip --report data/processed/w17-first.json
+uv run --frozen --no-sync python -m scripts.bootstrap_demo --project $taskProject --archive C:/path/to/w15-eu-sources.zip --skip-build --report data/processed/w17-repeat.json
+```
+
+Замените путь архива на проверенную локальную копию. Size/SHA-256 и каждый member
+проверяются по manifests; свежие upstream ответы не заменяют закреплённые bytes.
+Policy `w17-p1-test-bbox-v1` остаётся изолированной тестовой настройкой, а не production
+активацией или подтверждением №2. Первый прогон собирает candidate; `--skip-build`
+используется только для повтора. Ignored override задаёт отдельные image tags и ownership
+labels для services/volume. Один project name не изолирует общий image tag. Окружение
+этого отдельного процесса и override нужно сохранить для следующих Compose команд.
+
+Запишите source SHA, tools, image IDs, фактические container dependency versions,
+native/model hashes, readiness через frontend origin и OpenAPI контейнера. Сравните
+исходники image с checkout. Docker pip requirements используют диапазоны, а не uv.lock;
+контейнер нельзя называть frozen host environment. Package/base-image caches указываются
+отдельно. Перезапустите API/frontend, прочитайте прежние success/unreachable result UUID
+и сравните payload/identity и publication counts. Повторный импорт может создавать
+новые тестовые scenarios, но должен сохранять source/graph releases и исходные строки.
+
+Native/DB группы с полным EU графом выполняйте последовательно с импортом/restore.
+Для освобождения памяти временно останавливайте api/frontend только своих новых
+rehearsal projects, сохраняя DB и volumes. Не увеличивайте timeout ради pass и не
+останавливайте пользовательские стеки.
+
+DB checkpoint имеет два разных режима: прежний SQL fixture и read-only application.
+В собственном процессе с `WEEK14_DISPOSABLE_DB=1` и явным `WEEK14_DATABASE_URL`:
+
+```text
+python -m scripts.verify_week14_routing capture /tmp/routing.json
+python -m scripts.week14_db_checkpoint capture --profile application --checkpoint data/processed/w17-application-checkpoint.json
+```
+
+Routing capture запускается в API container с его model/native environment и создаёт
+настоящие HTTP/native результаты. Перед окончательным DB capture остановите все записи;
+checkpoint должен включать эти результаты. Routing verifier использует localhost:8000;
+для gateway-проверки Python wrapper может установить его модульную `API='http://frontend'`.
+Затем создайте `pg_dump -Fc -f ...` внутри DB container, перенесите dump через `docker cp`
+и запишите SHA-256. Создайте отдельную пустую target DB через template0 и выполните
+`pg_restore --exit-on-error --no-owner --no-privileges`. До сравнения не запускайте на
+target migrations/bootstrap/seed. Переключив URL на target, выполните application
+checkpoint `verify`, live `scripts.verify_week16_db`, затем поднимите API из тех же
+image IDs без bootstrap и выполните routing `verify` и исторические GET.
+
+Профиль application запрещает seed и требует непустые scenario/result/prediction данные.
+Он сравнивает rows/materialized views/sequences/definitions в meta/core/analytics/ml
+и Alembic revision; W16 дополнительно проверяет установленный catalog. App schema,
+owners/ACL/server roles/configuration не входят в эту сверку. Native/model находятся
+в image, а не в DB dump. SQL fixtures проходят свой отдельный source/target протокол;
+их result не является HTTP/native evidence. DB regression tests запускаются **после**
+snapshot equality и в fixture DB. Второй человек и совместная UI/map приёмка остаются
+отдельными gates; собственный повтор не считается независимым запуском.
+
 ## Границы текущей версии
 
 - EU граф — статический major-road motorcar POC. Он не проверяет все ограничения грузовиков по массе, высоте, товару или времени; контрольный путь Rotterdam–Ruhr–Frankfurt не доказывает фактический маршрут конкретного груза.
