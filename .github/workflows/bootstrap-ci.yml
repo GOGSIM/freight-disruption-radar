@@ -422,10 +422,7 @@ jobs:
           git fetch origin 3d466c8fdcda11a144fdc93408a15791e6369d76
           python -m pip install "pydantic>=2.13"
       - name: Build isolated images
-        run: |
-          docker build -f Dockerfile.api -t fdr-w17-p3-d3-api .
-          docker build -f Dockerfile.frontend -t fdr-w17-p3-d3-frontend .
-          docker run --rm fdr-w17-p3-d3-frontend nginx -t
+        run: python -m scripts.verify_w17_origin --phase config
       - name: Check gateway transport without public provider requests
         run: python -m scripts.verify_w17_origin --phase wire --frontend-port 18085 --api-port 18005 --postgres-port 15435
       - name: Check source coordinates and immutable scenarios through frontend origin

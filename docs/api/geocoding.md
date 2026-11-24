@@ -187,6 +187,8 @@ origin, preserving backend statuses, identity/result/retry headers and browser O
 Gateway-only failures are 502/504 JSON with `details.source=gateway`; they are not
 backend readiness responses. Default snap policies remain empty. Participant 1's
 `w17-p1-test-bbox-v1` is for explicitly isolated testing, with participant 2's
-acceptance still pending. Frontend helper/relative Scenario consumer integration
-remains participant 2's work. See the [Day 2 plan](../planning/week-17-participant-3-day-2-plan.md)
+acceptance still pending. Build and API consumers now share the base normalizer;
+relative Scenario requests and explicit absolute development overrides are supported.
+Shared frontend review and joint UI/map acceptance remain open team gates.
+See the [Day 2 plan](../planning/week-17-participant-3-day-2-plan.md)
 for ownership, acceptance and manual live prerequisites.

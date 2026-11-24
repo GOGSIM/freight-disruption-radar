@@ -14,7 +14,7 @@ const deferred = () => { let finish; const promise = new Promise(resolve => { fi
 function server({create = null, compute = null} = {}) {
   const calls = [], records = new Map();
   const fetcher = async (url, options) => {
-    const path = new URL(url).pathname.replace("/api/v1", "");
+    const path = new URL(url, "http://frontend.test").pathname.replace("/api/v1", "");
     const body = options.body && JSON.parse(options.body);
     calls.push({path, body, signal: options.signal});
     if (path === "/roads") return response(roads);
@@ -43,6 +43,37 @@ async function workspace(options) {
   assert.equal(controller.getState().phase, "ready");
   return {...api, controller};
 }
+
+for (const apiUrl of ["/api/v1", "/api/v1/", "http://localhost/api/v1/"]) {
+  test(`relative/dev workspace ${apiUrl} creates and computes through one API prefix`, async () => {
+    const api = server(); const urls = [];
+    const controller = createScenarioWorkspace({apiUrl, fetcher: (url, options) => {
+      urls.push(url); return api.fetcher(url, options);
+    }});
+    await controller.load(request);
+    assert.equal(controller.getState().phase, "ready");
+    controller.edit("101", true, ""); await controller.apply("Relative detour");
+    assert.equal(controller.getState().resultId, resultId);
+    assert(urls.every(url => !url.includes("/api/v1/api/v1") && !url.includes("/api/v1//")));
+    controller.reset(); assert.equal(controller.getState().comparison, null);
+    await controller.open(id); assert.equal(controller.getState().scenario.id, id);
+    controller.dispose();
+  });
+}
+
+test("workspace transports caller identity headers without numeric conversion", async () => {
+  const api = server(), seen = [];
+  const headers = new Headers({"If-Routing-Graph-Version": "dev-mini-v1",
+    "If-Routing-Network-Release": "9223372036854775807", "If-Endpoint-Policy-Version": "test-policy"});
+  const controller = createScenarioWorkspace({apiUrl: "/api/v1", headers, fetcher: (url, options) => {
+    seen.push(options.headers); return api.fetcher(url, options);
+  }});
+  await controller.load(request);
+  assert.equal(controller.getState().phase, "ready");
+  assert(seen.every(h => h.get("If-Routing-Network-Release") === "9223372036854775807"));
+  assert(seen.every(h => h.get("Accept") === "application/json"));
+  controller.dispose();
+});
 
 test("create/compute/load/reset uses real API shapes and never edits baseline roads", async () => {
   const before = structuredClone(roads);

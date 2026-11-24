@@ -1,7 +1,8 @@
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {loadEuMapData} from "./eu-map-data.mjs";
+import {DEFAULT_API_BASE, normalizeApiBase} from "../src/api/api-base.js";
 
 import {
   routePlannerStops,
@@ -12,7 +13,7 @@ import {
 } from "../src/features/routing/route-planner.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const apiUrl = process.env.VITE_API_URL ?? "https://bbavdps70dh169s5ns9r.containers.yandexcloud.net/api/v1";
+const apiUrl = normalizeApiBase(process.env.VITE_API_URL ?? DEFAULT_API_BASE);
 const rawRouteRiskLambda = process.env.VITE_ROUTE_RISK_LAMBDA?.trim();
 const routeRiskLambda = validateRiskLambda(Number(rawRouteRiskLambda || "2"));
 const routeRequest = validateRouteRequest(process.env.VITE_MAP_ROUTE_REQUEST
@@ -680,4 +681,13 @@ await writeFile(resolve(root, "dist/scenario-overlay.js"), (await readFile(
 
 for (const extension of ["html", "js"]) {
   await copyFile(resolve(root, `src/features/risk-factors/risk-factors.${extension}`), resolve(root, `dist/risk-factors.${extension}`));
+}
+
+await copyFile(resolve(root, "src/api/api-base.js"), resolve(root, "dist/api-base.js"));
+for (const name of await readdir(resolve(root, "dist"))) {
+  if (!name.endsWith(".js")) continue;
+  const path = resolve(root, "dist", name);
+  const source = await readFile(path, "utf8");
+  const flat = source.replaceAll("../../api/api-base.js", "./api-base.js");
+  if (flat !== source) await writeFile(path, flat);
 }

@@ -1,3 +1,5 @@
+import {normalizeApiBase, joinApiUrl} from '../../api/api-base.js';
+
 function validGeometry(geometry) {
   const point = p => Array.isArray(p) && p.length >= 2 && p.every(Number.isFinite)
     && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
@@ -89,8 +91,7 @@ export async function mountEu(doc, fetcher = fetch) {
   const response = await fetcher('./international-config.json');
   if (!response.ok) throw Error('Не удалось прочитать настройки EU');
   const config = await response.json();
-  if (typeof config.apiUrl !== 'string' || !config.apiUrl.trim()) throw Error('Не задан адрес API');
-  const controller = createEuController({fetcher, url: `${config.apiUrl.replace(/\/$/, '')}/international`, render});
+  const controller = createEuController({fetcher, url: joinApiUrl(normalizeApiBase(config.apiUrl), '/international'), render});
   el('eu-reload').addEventListener('click', controller.load);
   const ready = controller.load();
   try {

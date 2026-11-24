@@ -6,7 +6,7 @@
 
 **W17, backend Д2:** добавлены search/resolve/capabilities. Photon выключен по умолчанию. Координатные запросы, включая старые формы, требуют явной `ROUTING_ENDPOINT_POLICIES_JSON`; без неё API возвращает `endpoint_policy_unavailable`. Утверждённых порогов по умолчанию нет, ID-only маршруты доступны. Настройка, тестовый synthetic пример и открытые условия приёмки — в [руководстве API](docs/api/geocoding.md).
 
-**W17, proxy Д3 — integration candidate:** Compose/frontend image используют `/api/v1` на frontend origin; `/health/live` и `/health/ready` также проходят через nginx. Frontend может стартовать до API: его static healthcheck не означает готовность backend. Нормализатор API base и поддержка relative base в Scenario Workspace остаются поставкой №2; до её интеграции старый workspace отклоняет `/api/v1`. Это открытая frontend-зависимость, а не подтверждённая совместная UI-приёмка. Для отдельной разработки допустим явный absolute `VITE_API_URL=http://localhost:8000/api/v1`.
+**W17, proxy Д3 — integration candidate:** Compose/frontend image используют `/api/v1` на frontend origin; `/health/live` и `/health/ready` также проходят через nginx. Frontend может стартовать до API: его static healthcheck не означает готовность backend. Общий normalizer используется сборкой и API consumers, включая Scenario Workspace; relative base, trailing slash и explicit HTTP(S) dev override поддерживаются. Пустой/неверный base отклоняется без cloud fallback. Shared frontend changes требуют review №1/№2; совместная приёмка команды остаётся отдельным условием. Для отдельной разработки допустим `VITE_API_URL=http://localhost:8000/api/v1`.
 
 `Python >=3.11,<3.14` · `C++20` · `FastAPI` · `PostgreSQL/PostGIS` · `MapLibre GL` · `Node.js 24`
 
@@ -377,7 +377,7 @@ scripts/       bootstrap, источники, проверки и утилиты
 | `RISK_FEATURE_SOURCE`, `RISK_ARTIFACT_DIR`, `RISK_MODEL_VERSION` | источник признаков и доверенный model artifact |
 | `VITE_API_URL`, `VITE_MAP_MODE`, `VITE_ROUTE_RISK_LAMBDA` | API и настройки статической сборки |
 
-Остальные примеры переменных и значения для локальной среды — в `.env.example`. Compose/frontend image задают `/api/v1` по умолчанию; host `API_PORT` не входит в browser URL. Явный `VITE_API_URL` в окружении или личном `.env` сохраняется как dev override. При самостоятельном `npm run build` пока обязательно задавайте `VITE_API_URL`: удаление старого cloud default из build script входит в поставку №2. Наличие `DATABASE_URL` само по себе не переводит файловый дорожный graph на PostGIS.
+Остальные примеры переменных и значения для локальной среды — в `.env.example`. Compose и самостоятельная сборка задают `/api/v1` по умолчанию; host `API_PORT` не входит в browser URL. Явный `VITE_API_URL` в окружении или личном `.env` сохраняется как dev override. Для отдельного static server без proxy задайте абсолютный HTTP(S) URL с `/api/v1`; неверные настройки завершают сборку ошибкой. Наличие `DATABASE_URL` само по себе не переводит файловый дорожный graph на PostGIS.
 
 ### Изолированная проверка W17 origin
 
@@ -395,7 +395,7 @@ uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase degraded
 
 Verifier использует отдельный `fdr-w17-p3-d3` project, loopback ports `18083/18003/15433`, собственные image tags и `--env-file .env.example`. Порты/project можно задать CLI options. Чужой project/volume не переиспользуется. Policy `w17-p1-test-bbox-v1` загружается из закреплённого SHA №1 только в тестовый API; defaults остаются `[]`. Это подтверждённое №3 изолированное испытание, не production activation или согласование №2.
 
-Phases имеют отдельные результаты: `wire` — nginx с fixture upstream/MockTransport; `native` — HTTP через frontend с настоящими C++/PostGIS; `live` — отдельный ручной opt-in Photon с явным выбором candidates. `config` проверяет Node 24, generated configs и относительный Scenario consumer; незавершённая поставка №2 даёт failure. Fixture success, skipped и timeout не считаются live evidence. `--phase stop` останавливает только эти тестовые проекты, сохраняя volumes.
+Phases имеют отдельные результаты: `wire` — nginx с fixture upstream/MockTransport; `native` — HTTP через frontend с настоящими C++/PostGIS; `live` — отдельный ручной opt-in Photon с явным выбором candidates. `config` проверяет Node 24, все generated configs, relative/absolute/trailing-slash bases, invalid config и Scenario consumer. Fixture success, skipped и timeout не считаются live evidence. `--phase stop` останавливает только эти тестовые проекты, сохраняя volumes.
 
 Исторический verifier №1 выполняется на точных canonical blobs в temporary directory. Source drift Д2 и CRLF показываются отдельно; исходные hashes/measurements не переписываются. Nginx access log содержит path/status/request ID без query; request-scoped raw error log выключен. Backend 4xx/5xx проходят без изменения, собственные ошибки gateway имеют JSON 502/504 с `details.source=gateway`.
 

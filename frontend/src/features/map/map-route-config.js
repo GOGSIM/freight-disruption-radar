@@ -1,4 +1,5 @@
 import { validateRouteRequest } from "../routing/route-planner.js";
+import { normalizeApiBase, joinApiUrl } from "../../api/api-base.js";
 
 export function requestForPack(packId, config, presets = {}) {
   if (packId === config.request.data_pack) return structuredClone(config.request);
@@ -10,9 +11,9 @@ export function requestForPack(packId, config, presets = {}) {
 export function configForRequest(config, request) {
   validateRouteRequest(request);
   if (config.mode !== "api") throw new Error("Graph selection requires API mode.");
-  if (!config.apiUrl) throw new Error("API URL is unavailable.");
-  return {...config, request, routeContext: request.risk_context ?? null,
-    roadsUrl: `${config.apiUrl.replace(/\/$/, "")}/roads?${new URLSearchParams({data_pack: request.data_pack})}`};
+  const apiUrl = normalizeApiBase(config.apiUrl);
+  return {...config, apiUrl, request, routeContext: request.risk_context ?? null,
+    roadsUrl: joinApiUrl(apiUrl, `/roads?${new URLSearchParams({data_pack: request.data_pack})}`)};
 }
 
 export function overlaysAvailable(config) {
