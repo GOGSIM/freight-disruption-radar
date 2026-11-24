@@ -75,7 +75,8 @@ export function basemapStyle(config = {}, fallback = false) {
     sources['fdr-basemap'] = {type: 'raster', tiles: config.tiles ?? ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
       tileSize: 256, minzoom: config.minZoom ?? 0, maxzoom: config.maxZoom ?? 19,
       attribution: config.attribution ?? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'};
-    layers.push({id: 'fdr-basemap', source: 'fdr-basemap', type: 'raster'});
+    layers.push({id: 'fdr-basemap', source: 'fdr-basemap', type: 'raster',
+      paint: {'raster-saturation': -0.65, 'raster-contrast': -0.1, 'raster-opacity': 0.72}});
   }
   return {version: 8, sources, layers};
 }
