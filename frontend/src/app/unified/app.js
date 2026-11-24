@@ -119,7 +119,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
       card.disabled = !variant || variant.status !== "ok"; card.setAttribute("aria-pressed", String(!card.disabled && key === selected));
       card.append(el(doc, "span", undefined, "radio-dot")); const text = el(doc, "span"); text.append(el(doc, "strong", label + title));
       if (variant?.status === "ok") {text.append(el(doc, "span", metres(variant.distance_m))); const riskLabel = store.get().route.request?.risk_context ? "Учебная оценка риска" : "Базовая оценка графа, не ML"; text.append(el(doc, "small", variant.distance_m === 0 ? "Нулевой маршрут; дорожная геометрия отсутствует." : `${riskLabel}: ${nf.format(variant.weighted_risk)} · максимум ${nf.format(variant.max_edge_risk)}`));}
-      else text.append(el(doc, "small", variant?.reason === "risk-aware routing requires risk_context" ? (store.get().pack === "dev-mini" ? "Включите учебный ML-риск в параметрах маршрута." : "ML-модель для этой территории не принята.") : "Недоступен: " + (variant?.reason ?? "Путь не найден")));
+      else text.append(el(doc, "small", ["risk-aware routing requires risk_context", "risk_context required"].includes(variant?.reason) ? (store.get().pack === "dev-mini" ? "Включите учебный ML-риск в параметрах маршрута." : "ML-модель для этой территории не принята.") : "Недоступен: " + (variant?.reason ?? "Путь не найден")));
       card.append(text); listen(card, "click", () => controller.selectVariant(key)); target.append(card);
     }
   }
