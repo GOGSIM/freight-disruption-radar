@@ -191,7 +191,8 @@ def test_zero_route_retains_null_geometry():
         ("/api/v1/routes/compare-diagnostics", True),
     ],
 )
-def test_all_boundaries_reject_before_inference_native_and_save(url, scenario):
+@pytest.mark.parametrize("with_risk_context", [False, True])
+def test_all_boundaries_reject_before_inference_native_and_save(url, scenario, with_risk_context):
     registry = fixture_registry()
     snapshot = registry.entry_for("dev-mini").snapshot
     graph = registry.entry_for("dev-mini").graph
@@ -201,6 +202,12 @@ def test_all_boundaries_reject_before_inference_native_and_save(url, scenario):
     risk = SimpleNamespace(predict=Mock(side_effect=AssertionError("predict must not run")))
     app = fixture_app(registry=registry, risk_service=risk)
     body = {"data_pack": "dev-mini", "origin": {"lat": 0, "lon": 0}, "destination_node_id": "6"}
+    if with_risk_context:
+        body["risk_context"] = {
+            "hazard_id": "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
+            "impact_version": "intersects-v1",
+            "risk_lambda": 2,
+        }
     if scenario:
         body["scenario_id"] = "11111111-1111-4111-8111-111111111111"
     record = {

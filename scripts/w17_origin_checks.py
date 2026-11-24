@@ -347,3 +347,56 @@ def verify_scenarios(call, demo_policy, *, counts=lambda: None):
         "Scenario mutated the shared baseline",
     )
     return captured
+
+
+def verify_ml_rejections(call, demo_policy, *, counts):
+    """Real HTTP/DB guard with a valid ML context, not merely an unsupported pack."""
+    identity = {
+        "data_pack": "dev-mini",
+        "graph_version": demo_policy["graph_version"],
+        "network_release_id": demo_policy["network_release_id"],
+        "endpoint_policy_version": demo_policy["version"],
+    }
+    sid = publish_scenario(
+        call, identity, [{"edge_id": "103", "blocked": True}], "W17 rejected ML endpoints"
+    )
+    resolve = {
+        **identity,
+        "origin": {"lat": 29.76, "lon": -95.37},
+        "destination": {"lat": 29.75, "lon": -95.34},
+    }
+    route = {
+        **route_request(resolve),
+        "risk_context": {
+            "hazard_id": "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
+            "impact_version": "intersects-v1",
+            "risk_lambda": 2,
+        },
+    }
+    before = counts()
+    for path, payload in (
+        ("/api/v1/route-endpoints/resolve", resolve),
+        ("/api/v1/routes/compare", route),
+        ("/api/v1/routes/compare", {**route, "scenario_id": sid}),
+        ("/api/v1/routes/compare-diagnostics", route),
+        ("/api/v1/routes/compare-diagnostics", {**route, "scenario_id": sid}),
+    ):
+        body = expect(call(path, payload, headers=identity_headers(identity)), 422)
+        endpoint = body["error"]["details"]["resolution"]["origin"]
+        require(
+            endpoint["reason"]["code"] == "snap_distance_exceeded" and endpoint["node_ids"] == [],
+            "Trusted ML request bypassed endpoint validation",
+        )
+        require(counts() == before, "Rejected ML endpoints published scenario/result/predictions")
+
+
+def verify_historical_results(call, captured, *, counts):
+    """Read exact saved outcomes without publishing a new calculation."""
+    require(captured, "Historical result check requires captured outcomes")
+    before = counts()
+    for path, original in captured.items():
+        require(
+            expect(call(path), 200) == original and expect(call(path), 200) == original,
+            "Historical result changed when compute dependencies changed",
+        )
+    require(before == counts(), "Historical GET published scenario/result/predictions")

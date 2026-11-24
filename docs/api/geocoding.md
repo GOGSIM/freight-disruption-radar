@@ -139,6 +139,11 @@ native calls or result persistence. Rejected input creates no result. Valid endp
 with no directed path retain existing unreachable semantics; scenario 404 keeps its
 saved result and X-Scenario-Result-ID. Zero routes retain zero metrics/null geometry.
 Saved result GET is historical and is not recalculated under a new snap policy.
+It does not require a currently available model or native router. It still requires
+the existing Scenario API environment/Origin gate and database: disabling that API
+or losing the database returns 503. By contrast, the legacy Workspace scenario/request
+URL intentionally calculates a fresh result on reload; it is not a historical result
+link. The unified W17 shell must not silently publish a result during URL restoration.
 
 Optional headers on `/routes/compare` and `/routes/compare-diagnostics`:
 `If-Routing-Graph-Version`, `If-Routing-Network-Release`,
@@ -192,3 +197,18 @@ relative Scenario requests and explicit absolute development overrides are suppo
 Shared frontend review and joint UI/map acceptance remain open team gates.
 See the [Day 2 plan](../planning/week-17-participant-3-day-2-plan.md)
 for ownership, acceptance and manual live prerequisites.
+
+The isolated `native` verifier checks real PostgreSQL constraints, MVP isolation,
+installed DB catalog, and rejected demo coordinates with a valid ML context and
+unchanged publication counts. W14/MVP SQL fixtures use an ownership-marked,
+migrations-only database in the same dedicated PostGIS project; they do not mix
+generated identities with the application's pinned IDs or repair its sequences.
+`degraded` captures its own immutable success and
+unreachable outcomes before dependency failures, checks historical reads without
+model/native, and restores a ready API in `finally`. These checks do not imply
+backup/restore, full EU analytics, provider availability or joint UI acceptance.
+The opt-in `live` phase prints each completed pair's selected provider evidence,
+actual coordinates, snap distances, graph/network/policy identity, forward/reverse
+statuses and distances. A later failure does not erase earlier pair output. Use a
+bounded manual session; cache hits and historical candidates are not new network
+observations. Never change the provider, timeout or policy just to obtain a pass.

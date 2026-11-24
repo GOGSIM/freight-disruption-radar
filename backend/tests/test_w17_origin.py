@@ -264,11 +264,35 @@ def test_live_pair_finishes_before_next_search_failure_and_rechecks_reverse(caps
                         }
                     },
                 )
-            return reply(200, {"candidates": [{"id": query, "lat": 29.75, "lon": -95.4}]})
+            return reply(
+                200,
+                {
+                    "candidates": [
+                        {
+                            "id": query,
+                            "lat": 29.75,
+                            "lon": -95.4,
+                            "source": {
+                                "provider": "photon",
+                                "object_id": query,
+                                "attribution": "fixture",
+                            },
+                        }
+                    ]
+                },
+            )
         if path.endswith("/resolve"):
-            return reply(200, {"valid": True})
+            return reply(
+                200,
+                {
+                    **identity,
+                    "valid": True,
+                    "origin": {"snap_distance_m": 12.5},
+                    "destination": {"snap_distance_m": 7.0},
+                },
+            )
         # Both directions are reachable here, despite the offline expectation.
-        return reply(200, {"shortest": {"edge_ids": ["101"]}})
+        return reply(200, {"shortest": {"edge_ids": ["101"], "distance_m": 123.0}})
 
     def choose(_prompt):
         selected = searches[-1]
@@ -281,5 +305,9 @@ def test_live_pair_finishes_before_next_search_failure_and_rechecks_reverse(caps
     completed = [row for row in outcomes if "pair" in row]
     assert len(completed) == 1 and completed[0]["pair"] == "first"
     assert completed[0]["forward_status"] == completed[0]["reverse_status"] == 200
+    assert completed[0]["forward_distance_m"] == completed[0]["reverse_distance_m"] == 123.0
+    assert completed[0]["snap_distance_m"] == {"origin": 12.5, "destination": 7.0}
+    assert completed[0]["identity"] == identity
+    assert completed[0]["provider_evidence"]["origin"]["source"]["provider"] == "photon"
     assert searches == ["fixture-a", "fixture-b", "fixture-c"]
     assert selections == ["fixture-a", "fixture-b"]  # no implicit first-candidate selection

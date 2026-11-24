@@ -30,6 +30,8 @@ from scripts.w17_origin_checks import (
     require,
     route_request,
     verify_boundaries,
+    verify_historical_results,
+    verify_ml_rejections,
     verify_pairs,
     verify_scenarios,
 )
@@ -602,6 +604,7 @@ def native_phase(compose, evidence):
     verify_boundaries(client, evidence["resolve-cases.json"], routes, counts=compose.counts)
     demo = next(p for p in evidence["endpoint-policies.test.json"] if p["data_pack"] == "dev-mini")
     saved = verify_scenarios(client, demo, counts=compose.counts)
+    verify_ml_rejections(client, demo, counts=compose.counts)
     expect(client("/api/v1/data-packs/missing/capabilities"), 404)
     expect(client("/api/v1/geocoding/search?data_pack=osm-houston-downtown&q=public-address"), 503)
     env = {"API_ORIGIN": "http://frontend", "FRONTEND_ORIGIN": "http://frontend"}
@@ -622,6 +625,7 @@ def native_phase(compose, evidence):
             "backend/tests/test_w17_origin_native.py",
             "backend/tests/test_w17_native_flow.py",
             "backend/tests/test_week10_eu_routing.py",
+            "backend/tests/test_w17_bootstrap_db.py",
         ],
     ):
         bounded_pytest = (
@@ -645,14 +649,53 @@ def native_phase(compose, evidence):
             show=True,
         )
         require("skipped" not in result.stdout, "Required DB/native tests were skipped")
+    database_regressions(compose)
+    compose("exec", "-T", "api", "python", "-m", "scripts.verify_week16_db", timeout=90, show=True)
     print(
         json.dumps({"evidence": "real HTTP/frontend-origin/native/PostGIS", "saved_paths": saved})
     )
 
 
+def database_regressions(compose):
+    """Keep W14/MVP fixtures out of the bootstrapped application's pinned-ID data."""
+    compose.guard()
+    code = r"""
+import os, subprocess, sys
+from urllib.parse import urlsplit
+import psycopg
+from psycopg import sql
+from backend.app.settings import sqlalchemy_database_url
+
+name, marker = 'w17_origin_constraints', 'io.freight-radar.w17-origin=1'
+source = os.environ['DATABASE_URL']
+with psycopg.connect(source, autocommit=True, connect_timeout=5,
+                     options='-c statement_timeout=10000') as admin:
+    existing = admin.execute(
+        "SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname=%s",
+        (name,)).fetchone()
+    if existing is None:
+        admin.execute(sql.SQL('CREATE DATABASE {} TEMPLATE template0').format(sql.Identifier(name)))
+        admin.execute(sql.SQL('COMMENT ON DATABASE {} IS {}').format(
+            sql.Identifier(name), sql.Literal(marker)))
+    elif existing[0] != marker:
+        raise RuntimeError('Constraint database is not owned by this rehearsal')
+target = urlsplit(source)._replace(path='/' + name).geturl()
+env = {**os.environ, 'DATABASE_URL': target,
+       'ALEMBIC_DATABASE_URL': sqlalchemy_database_url(target),
+       'WEEK14_DATABASE_URL': target, 'WEEK14_DISPOSABLE_DB': '1'}
+subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'],
+               env=env, timeout=60, check=True)
+raise SystemExit(subprocess.run([sys.executable, '-m', 'pytest',
+    'database/tests/week14/test_integrity.py', 'backend/tests/test_mvp_db.py', '-q', '-rs'],
+    env=env, timeout=180).returncode)
+"""
+    result = compose("exec", "-T", "api", "python", "-c", code, timeout=270, show=True)
+    require("skipped" not in result.stdout, "Required isolated DB regressions were skipped")
+
+
 def run_live_pairs(client, evidence, *, choose=input, pause=time.sleep):
     """Complete each pair before searching the next; never reuse offline direction assertions."""
-    chosen, results = {}, []
+    chosen, observations, results = {}, {}, []
     catalog = evidence["address-inputs.json"]
     points = {point["id"]: point for point in catalog["points"]}
     for case in evidence["resolve-cases.json"]:
@@ -666,11 +709,12 @@ def run_live_pairs(client, evidence, *, choose=input, pause=time.sleep):
             query = urlencode({"data_pack": point["pack"], "q": point["address"], "limit": 5})
             candidates = expect(client("/api/v1/geocoding/search?" + query), 200)["candidates"]
             require(candidates, "Photon returned no candidates; no fixture fallback")
+            observed_at = datetime.now(UTC).isoformat()
             print(
                 json.dumps(
                     {
                         "point": point["id"],
-                        "observed_at": datetime.now(UTC).isoformat(),
+                        "observed_at": observed_at,
                         "candidates": candidates,
                     },
                     ensure_ascii=False,
@@ -683,22 +727,43 @@ def run_live_pairs(client, evidence, *, choose=input, pause=time.sleep):
                 "Candidate was not explicitly selected",
             )
             chosen[point["id"]] = next(c for c in candidates if c["id"] == selected)
+            observations[point["id"]] = observed_at
             pause(1.05)
         request = deepcopy(case["resolve_request"])
         for side in ("origin", "destination"):
             request[side] = {k: chosen[pair[side]][k] for k in ("lat", "lon")}
         resolution = client("/api/v1/route-endpoints/resolve", request)
         require(resolution.status in {200, 422}, "Unexpected live resolution failure")
-        expect(resolution, resolution.status)
+        resolved = expect(resolution, resolution.status)
         outcome = {
             "pair": case["id"],
             "selected_coordinates": route_request(request),
             "selected_ids": {side: chosen[pair[side]]["id"] for side in ("origin", "destination")},
+            "provider_evidence": {
+                side: {
+                    "source": chosen[pair[side]]["source"],
+                    "observed_at": observations[pair[side]],
+                }
+                for side in ("origin", "destination")
+            },
+            "identity": {
+                key: request[key]
+                for key in (
+                    "data_pack",
+                    "graph_version",
+                    "network_release_id",
+                    "endpoint_policy_version",
+                )
+            },
             "resolved_at": datetime.now(UTC).isoformat(),
             "resolve_status": resolution.status,
             "evidence": "live Photon/native",
         }
         if resolution.status == 200:
+            require(
+                all(resolved.get(key) == value for key, value in outcome["identity"].items()),
+                "Live resolver identity changed",
+            )
             route = route_request(request)
             forward = client("/api/v1/routes/compare", route, headers=identity_headers(request))
             reverse = client(
@@ -717,6 +782,16 @@ def run_live_pairs(client, evidence, *, choose=input, pause=time.sleep):
                 forward_status=forward.status,
                 reverse_status=reverse.status,
                 request_id=forward.headers["x-request-id"],
+                reverse_request_id=reverse.headers["x-request-id"],
+                forward_distance_m=forward.body["shortest"]["distance_m"]
+                if forward.status == 200
+                else None,
+                reverse_distance_m=reverse.body["shortest"]["distance_m"]
+                if reverse.status == 200
+                else None,
+                snap_distance_m={
+                    side: resolved[side]["snap_distance_m"] for side in ("origin", "destination")
+                },
             )
         else:
             outcome["rejection"] = resolution.body["error"]["details"]["reason_code"]
@@ -743,11 +818,20 @@ def live_phase(compose, evidence):
     finally:
         compose.extra.clear()
         compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
+        expect(wait_http(client, "/health/ready", alive=compose.assert_api_running), 200)
 
 
 def degraded_phase(compose):
     compose.guard()
     client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
+    demo = next(
+        p
+        for p in json.loads(compose.env["ROUTING_ENDPOINT_POLICIES_JSON"])
+        if p["data_pack"] == "dev-mini"
+    )
+    paths = verify_scenarios(client, demo, counts=compose.counts)
+    captured = {path: expect(client(path), 200) for path in paths}
+    original_counts = compose.counts()
     variants = (
         {"DATABASE_URL": ""},
         {"RISK_ARTIFACT_DIR": "/tmp/w17-missing-artifact"},
@@ -784,6 +868,11 @@ def degraded_phase(compose):
                 )
             if "PYTHONPATH" in variant:
                 require(not body["ready"], "Missing native hidden")
+            if "RISK_ARTIFACT_DIR" in variant or "PYTHONPATH" in variant:
+                verify_historical_results(client, captured, counts=compose.counts)
+            else:
+                for path in captured:
+                    expect(client(path), 503)
             require(client("/").status == 200, "Frontend not independent of backend readiness")
         compose("stop", "api")
         expect_gateway(client("/health/ready"))
@@ -791,7 +880,9 @@ def degraded_phase(compose):
     finally:
         compose.extra.clear()
         compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
-    expect(wait_http(client, "/health/ready", alive=compose.assert_api_running), 200)
+        expect(wait_http(client, "/health/ready", alive=compose.assert_api_running), 200)
+    verify_historical_results(client, captured, counts=compose.counts)
+    require(compose.counts() == original_counts, "Dependency failures caused DB publications")
     eu = expect(client("/api/v1/data-packs/eu-nl-de-be-2024/capabilities"), 200)
     require(
         eu["capabilities"]["analytics"]["state"] != "ready"
