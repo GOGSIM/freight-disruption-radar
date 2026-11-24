@@ -681,3 +681,7 @@ await writeFile(resolve(root, "dist/scenario-overlay.js"), (await readFile(
 for (const extension of ["html", "js"]) {
   await copyFile(resolve(root, `src/features/risk-factors/risk-factors.${extension}`), resolve(root, `dist/risk-factors.${extension}`));
 }
+
+// W17 shared map module and integration preview.
+const { buildSharedMap } = await import("./shared-map-build.mjs");
+await buildSharedMap(root);
