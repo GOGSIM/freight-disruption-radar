@@ -2,8 +2,11 @@
 
 Implementation candidate in the cumulative Draft PR. Public schemas are in
 [OpenAPI](../../contracts/openapi-v1.json). The [D1 drafts](../../contracts/drafts/README.md)
-remain the design history; team acceptance, real address pairs and production snap
-thresholds are still pending. This document describes the implemented behavior.
+remain the design history. Participant 1 supplied address pairs, coverage and
+proposed test thresholds in [PR #69, pinned head](https://github.com/GOGSIM/freight-disruption-radar/tree/3d466c8fdcda11a144fdc93408a15791e6369d76/docs/planning/week-17-participant-1-part1).
+Participant 3 confirmed isolated testing; participant 2's acceptance, joint UI/map
+acceptance and production policy activation remain pending. Prepared offline
+inputs do not establish HTTP/native/live outcomes by themselves.
 
 ## Configuration and lifecycle
 
@@ -90,10 +93,12 @@ $env:ROUTING_ENDPOINT_POLICIES_JSON = '[{"data_pack":"dev-mini","graph_version":
 ```
 
 Set it in the dedicated API process environment before startup, or supply the reviewed
-value to Compose. Do not overwrite a personal `.env` or shared database. Houston 500 m
-and EU 1000 m remain hypotheses; EU Duisburg control already requires 508.337 m.
-Real activation requires participant 1's coverage/address measurements and review
-with participant 2. New policy version/coverage forms a separate cache identity.
+value to Compose. Do not overwrite a personal `.env` or shared database. Participant
+1 supplied Houston 500 m / EU 1000 m proposals under `w17-p1-test-bbox-v1`, with
+coverage/address measurements. Participant 3 confirmed using these only in an
+isolated test environment. Participant 2's review and production activation are
+separate open decisions. The EU Duisburg control requires 508.337 m. New policy
+version/coverage forms a separate cache identity.
 
 ## Resolve and routing boundary
 
@@ -119,6 +124,10 @@ physical node ID, all permitted `node_ids`, mode and nullable reason. Bbox is an
 inclusive preliminary filter. The nearest endpoint uses the existing deterministic
 tie rule. Distance equal to the limit is accepted; a greater distance is rejected.
 The server does not search for a farther endpoint to manufacture a connected route.
+The bbox applies to the original coordinate: an endpoint outside it is allowed
+when the original is inside and the distance is within policy. Neither the graph
+nor route is clipped. An original coordinate outside is rejected even beside a road.
+Changing this meaning requires a separate decision and a new policy version.
 
 EU origin is a neutral start; destination includes the complete arrival-state set,
 including neutral. Preserve string IDs without converting them to JS Number. Send
@@ -173,6 +182,11 @@ are exposed for cross-origin development. Provider INFO URL logs and API access 
 for the search path (including trailing-slash redirects) omit query strings. No full
 addresses or provider response bodies are written by the adapter.
 
-The frontend origin/proxy change is Day 3. The current frontend is not redesigned by
-this backend change. See the [Day 2 plan](../planning/week-17-participant-3-day-2-plan.md)
+The Day 3 proxy candidate forwards `/api/v1` and health paths on the frontend
+origin, preserving backend statuses, identity/result/retry headers and browser Origin.
+Gateway-only failures are 502/504 JSON with `details.source=gateway`; they are not
+backend readiness responses. Default snap policies remain empty. Participant 1's
+`w17-p1-test-bbox-v1` is for explicitly isolated testing, with participant 2's
+acceptance still pending. Frontend helper/relative Scenario consumer integration
+remains participant 2's work. See the [Day 2 plan](../planning/week-17-participant-3-day-2-plan.md)
 for ownership, acceptance and manual live prerequisites.

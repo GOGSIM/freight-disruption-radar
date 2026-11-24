@@ -127,7 +127,7 @@ jobs:
           PYTHONPATH: build/cpp-router-pybind
         run: |
           python -c "import freight_router_py; assert hasattr(freight_router_py.RouterGraph, 'scenario_overlay_path')"
-          python -m pytest backend/tests/test_scenario_overlay_boundary.py backend/tests/test_scenario_workspace_integration.py -q
+          python -m pytest backend/tests/test_scenario_overlay_boundary.py backend/tests/test_scenario_workspace_integration.py backend/tests/test_w17_origin_native.py -q
       - name: Run W12 ML scenario diagnostics boundary and consumer
         env:
           PYTHONPATH: build/cpp-router-pybind
@@ -406,3 +406,37 @@ jobs:
       - name: Remove clean-start project
         if: always()
         run: docker compose -p freight-week8-ci down -v --remove-orphans
+
+  w17-origin-proxy:
+    runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Read pinned participant 1 evidence without merging its branch
+        run: |
+          git fetch origin 3d466c8fdcda11a144fdc93408a15791e6369d76
+          python -m pip install "pydantic>=2.13"
+      - name: Build isolated images
+        run: |
+          docker build -f Dockerfile.api -t fdr-w17-p3-d3-api .
+          docker build -f Dockerfile.frontend -t fdr-w17-p3-d3-frontend .
+          docker run --rm fdr-w17-p3-d3-frontend nginx -t
+      - name: Check gateway transport without public provider requests
+        run: python -m scripts.verify_w17_origin --phase wire --frontend-port 18085 --api-port 18005 --postgres-port 15435
+      - name: Check source coordinates and immutable scenarios through frontend origin
+        run: python -m scripts.verify_w17_origin --phase native
+      - name: Check partial readiness
+        run: python -m scripts.verify_w17_origin --phase degraded
+      - name: Show query-free gateway logs on failure
+        if: failure()
+        run: |
+          docker compose --env-file .env.example -p fdr-w17-p3-d3 logs --no-color frontend
+          docker compose --env-file .env.example -p fdr-w17-p3-d3-wire logs --no-color frontend
+      - name: Stop only the isolated projects
+        if: always()
+        run: python -m scripts.verify_w17_origin --phase stop

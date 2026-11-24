@@ -1,0 +1,904 @@
+"""Isolated W17 origin checks; no production policy activation or peer approval.
+
+Run phases individually. A failed/blocked phase is never converted to success.
+The separate `live` phase enables Photon and requires explicit candidate choices.
+No plan/report/JSON examples are written; evidence inputs come from pinned Git blobs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from copy import deepcopy
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import urlencode
+
+from scripts.w17_origin_checks import (
+    HttpClient,
+    expect,
+    expect_gateway,
+    identity_headers,
+    require,
+    route_request,
+    verify_boundaries,
+    verify_pairs,
+    verify_scenarios,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+P1_REF = "3d466c8fdcda11a144fdc93408a15791e6369d76"
+P1_DIR = "docs/planning/week-17-participant-1-part1"
+OWNER_LABEL = "io.freight-radar.w17-origin"
+FILES = (
+    "README.md",
+    "address-inputs.json",
+    "endpoint-policies.test.json",
+    "resolve-cases.json",
+    "measurements.json",
+    "coverage.geojson",
+    "source-blobs.json",
+    "verify.py",
+    "test_verify.py",
+)
+PHASES = ("unit", "config", "wire", "native", "live", "degraded", "stop")
+
+
+def clean_environment():
+    env = dict(os.environ)
+    for key in list(env):
+        if key.startswith(
+            (
+                "DATABASE_",
+                "ALEMBIC_",
+                "POSTGRES_",
+                "PG",
+                "RISK_",
+                "MODEL_",
+                "ROUTING_",
+                "SCENARIO_",
+                "GEOCODING_",
+                "VITE_",
+                "COMPOSE_",
+            )
+        ) or key in {
+            "APP_ENV",
+            "PYTHONPATH",
+            "PYTEST_ADDOPTS",
+            "PYTEST_PLUGINS",
+            "API_PORT",
+            "FRONTEND_PORT",
+            "API_ORIGIN",
+            "FRONTEND_ORIGIN",
+        }:
+            env.pop(key, None)
+    env.update(PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONIOENCODING="utf-8")
+    return env
+
+
+def run(command, *, env=None, data=None, timeout=300, show=False, check=True):
+    try:
+        result = subprocess.run(
+            command,
+            cwd=ROOT,
+            env=env or clean_environment(),
+            input=data,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"Timed out: {command[0]} ({timeout}s)") from None
+    if show:
+        print("\n".join(result.stdout.splitlines()[-24:]), flush=True)
+    if check and result.returncode:
+        # Arbitrary container/process stderr can contain URLs or credentials. Do
+        # not dump it into CI; a caller can inspect its own project deliberately.
+        raise RuntimeError(f"Command failed: {command[0]} (exit {result.returncode})")
+    return result
+
+
+def git_bytes(spec):
+    result = subprocess.run(["git", "show", spec], cwd=ROOT, capture_output=True, timeout=30)
+    if result.returncode:
+        raise RuntimeError("Pinned evidence unavailable; fetch PR #69 before running this phase")
+    return result.stdout
+
+
+def git_blob(raw):
+    return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+
+
+def load_evidence(ref):
+    require(
+        not (ROOT / ".env").exists(),
+        "Use a clean checkout without a personal .env for rehearsal phases",
+    )
+    if not re.fullmatch(r"[0-9a-f]{40}", ref):
+        raise ValueError("Evidence ref must be a full commit SHA")
+    raw = {name: git_bytes(f"{ref}:{P1_DIR}/{name}") for name in FILES}
+    values = {name: json.loads(value) for name, value in raw.items() if name.endswith(".json")}
+    from backend.app.endpoint_policy import load_policies
+    from backend.app.geocoding_schemas import ResolveRequest
+
+    policies = load_policies(raw["endpoint-policies.test.json"].decode("utf-8"))
+    for case in values["resolve-cases.json"]:
+        request = ResolveRequest.model_validate(case["resolve_request"])
+        policy = policies[request.data_pack]
+        require(
+            identity_headers(request.model_dump()) == case["optional_route_headers"],
+            "Evidence route headers differ from resolver identity",
+        )
+        require(policy.version == request.endpoint_policy_version, "Evidence policy mismatch")
+    drift, endings, working_drift = [], [], []
+    for path, expected in values["source-blobs.json"].items():
+        current = git_bytes("HEAD:" + path)
+        if git_blob(current) != expected:
+            drift.append(path)
+        working = (ROOT / path).read_bytes()
+        if git_blob(working) != git_blob(current) and working.replace(b"\r\n", b"\n") == current:
+            endings.append(path)
+        elif git_blob(working) != git_blob(current):
+            working_drift.append(path)
+    # Graph/source changes invalidate the prepared numeric/connectivity expectations.
+    require(
+        not any(
+            p.startswith(("data/", "etl/providers/road_graph.py")) for p in drift + working_drift
+        ),
+        "Pinned graph/source inputs changed; review evidence before runtime tests",
+    )
+    print(
+        json.dumps(
+            {
+                "p1_head": ref,
+                "git_source_drift": drift,
+                "working_source_drift": working_drift,
+                "CRLF_only": endings,
+                "policy": "test-only; participant 2 acceptance pending",
+            }
+        )
+    )
+    return raw, values
+
+
+def historical_evidence(raw, values):
+    """Reconstruct exact canonical blobs, not a rehashed version of today's code."""
+    with tempfile.TemporaryDirectory(prefix="w17-p1-") as folder:
+        base = Path(folder)
+        for path, sha in values["source-blobs.json"].items():
+            # PR69's source index pins blobs directly. A fresh clone need not
+            # contain the author's otherwise-unpublished baseline commit.
+            content = git_bytes(sha)
+            require(git_blob(content) == sha, "Pinned baseline blob identity changed")
+            destination = base / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(content)
+        evidence = base / "evidence"
+        evidence.mkdir()
+        for name, content in raw.items():
+            (evidence / name).write_bytes(content)
+        run(
+            [sys.executable, str(evidence / "verify.py"), "--repo", str(base), "--check"],
+            timeout=180,
+        )
+        result = run(
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                str(evidence),
+                "-p",
+                "test_verify.py",
+                "-v",
+            ],
+            timeout=60,
+        )
+        require(
+            "Ran 6 tests" in result.stderr and "OK" in result.stderr,
+            "Historical verifier regressions did not all execute",
+        )
+    print("Historical canonical evidence and 6 verifier regressions passed (offline only)")
+
+
+class Compose:
+    def __init__(self, args, policies, *, wire=False):
+        self.args, self.wire = args, wire
+        self.owned = False
+        self.project = args.project + ("-wire" if wire else "")
+        self.env = clean_environment()
+        self.env.update(
+            API_PORT=str(args.api_port),
+            FRONTEND_PORT=str(args.frontend_port),
+            POSTGRES_PORT=str(args.postgres_port),
+            VITE_API_URL="/api/v1",
+            ROUTING_ENDPOINT_POLICIES_JSON=json.dumps(policies),
+        )
+        self.api_image, self.front_image = args.project + "-api", args.project + "-frontend"
+        self.base = {
+            "services": {
+                "api": {"image": self.api_image, "labels": {OWNER_LABEL: "1"}},
+                "bootstrap": {"image": self.api_image, "labels": {OWNER_LABEL: "1"}},
+                "db": {"labels": {OWNER_LABEL: "1"}},
+                "frontend": {"image": self.front_image, "labels": {OWNER_LABEL: "1"}},
+            },
+            "volumes": {"postgres_data": {"labels": {OWNER_LABEL: "1"}}},
+        }
+        if wire:
+            self.base["services"]["api"].update(
+                command=["python", "-m", "scripts.w17_gateway_fixture"],
+                environment={"W17_WIRE_FIXTURE": "1", "ROUTING_EU_GRAPH_MANIFEST": ""},
+            )
+        self.extra = {}
+
+    def __call__(self, *command, timeout=300, check=True, show=False):
+        override = deepcopy(self.base)
+        override["services"]["api"].setdefault("environment", {}).update(self.extra)
+        return run(
+            [
+                "docker",
+                "compose",
+                "--env-file",
+                str(ROOT / ".env.example"),
+                "-p",
+                self.project,
+                "-f",
+                str(ROOT / "compose.yml"),
+                "-f",
+                "-",
+                *command,
+            ],
+            env=self.env,
+            data=json.dumps(override),
+            timeout=timeout,
+            check=check,
+            show=show,
+        )
+
+    def guard(self, *, starting=False):
+        """Never reuse another project's containers/volume or an occupied host port."""
+        ids = run(
+            ["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={self.project}"]
+        ).stdout.split()
+        for cid in ids:
+            label = run(
+                [
+                    "docker",
+                    "inspect",
+                    "--format",
+                    '{{index .Config.Labels "' + OWNER_LABEL + '"}}',
+                    cid,
+                ]
+            ).stdout.strip()
+            require(label == "1", "Existing project is not owned by this rehearsal")
+        volume = run(["docker", "volume", "inspect", self.project + "_postgres_data"], check=False)
+        if volume.returncode == 0:
+            require(
+                json.loads(volume.stdout)[0].get("Labels", {}).get(OWNER_LABEL) == "1",
+                "Existing volume is not owned by this rehearsal",
+            )
+        else:
+            require(
+                "no such volume" in volume.stderr.lower(),
+                "Unable to verify that the rehearsal volume is absent",
+            )
+        if starting and not ids:
+            ports = (
+                [self.args.frontend_port, self.args.api_port]
+                if self.wire
+                else [
+                    self.args.frontend_port,
+                    self.args.api_port,
+                    self.args.postgres_port,
+                ]
+            )
+            for port in ports:
+                with socket.socket() as sock:
+                    if os.name == "nt":
+                        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                    sock.bind(("127.0.0.1", port))
+        self.owned = True
+
+    def sql(self, expression):
+        # Expression is always an internal, constant SQL string, never CLI input.
+        code = (
+            "import json; from backend.app import db; "
+            "c=db.connect(); conn=c.__enter__(); "
+            f"print(json.dumps(conn.execute({expression!r}).fetchall(),default=str)); "
+            "c.__exit__(None,None,None)"
+        )
+        return json.loads(self("exec", "-T", "api", "python", "-c", code).stdout)
+
+    def counts(self):
+        return self.sql(
+            "SELECT (SELECT count(*) FROM analytics.scenarios) AS scenarios, "
+            "(SELECT count(*) FROM analytics.scenario_results) AS results, "
+            "(SELECT count(*) FROM ml.prediction_batches) AS batches, "
+            "(SELECT count(*) FROM ml.risk_predictions) AS predictions"
+        )
+
+    def assert_api_running(self):
+        ids = self("ps", "--all", "-q", "api").stdout.split()
+        require(ids, "Isolated API container was not created")
+        for cid in ids:
+            running = run(
+                ["docker", "inspect", "--format", "{{.State.Running}}", cid]
+            ).stdout.strip()
+            require(running == "true", "Isolated API process exited; inspect its startup logs")
+
+
+def wait_http(client, path="/health/live", status=200, seconds=180, alive=None):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if alive is not None:
+            alive()
+        try:
+            response = client(path, timeout=5)
+            if response.status == status:
+                return response
+        except (OSError, ValueError):
+            pass
+        time.sleep(1)
+    raise RuntimeError(f"HTTP wait timed out ({path}, expected {status})")
+
+
+def config_phase(compose):
+    compose.guard()
+    compose("build", "api", "frontend", timeout=2400, show=True)
+    compose("run", "--rm", "--no-deps", "frontend", "nginx", "-t")
+    tag = compose.args.project + "-node24"
+    run(
+        ["docker", "build", "--target", "build", "-f", "Dockerfile.frontend", "-t", tag, "."],
+        timeout=600,
+    )
+    frontend_checks(tag)
+
+
+def frontend_checks(tag):
+    failures = []
+    for command in ("test", "lint", "typecheck"):
+        result = run(
+            ["docker", "run", "--rm", tag, "npm", "run", command],
+            timeout=180,
+            show=True,
+            check=False,
+        )
+        if result.returncode:
+            failures.append("frontend default-relative " + command)
+    # Distinguish an existing absolute-only test fixture from runtime regressions.
+    absolute_tests = run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-e",
+            "VITE_API_URL=http://127.0.0.1:18003/api/v1",
+            tag,
+            "npm",
+            "test",
+        ],
+        timeout=180,
+        show=True,
+        check=False,
+    )
+    if absolute_tests.returncode:
+        failures.append("frontend absolute-dev unit suite")
+    check_configs = r"""
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+const expected = process.env.W17_EXPECTED_API_BASE;
+for (const name of ['map','scenario-workspace','exposure','mvp','data-packs','international']) {
+  const c = JSON.parse(await readFile(`dist/${name}-config.json`, 'utf8'));
+  assert.equal(c.apiUrl, expected, name);
+  for (const k of ['roadsUrl','routeUrl','hazardsUrl','hazardDetailUrl'])
+    if (c[k]) {
+      assert(c[k].startsWith(expected + '/'), `${name}.${k}`);
+      const path = new URL(c[k], 'http://fixture.example').pathname;
+      assert(!path.includes('//') && !path.includes('/api/v1/api/v1'), `${name}.${k}`);
+    }
+}
+const c = JSON.parse(await readFile('dist/impacts-config.json','utf8'));
+assert.equal(c.url, expected + '/impacts');
+const moduleUrl = pathToFileURL(process.cwd()+'/dist/scenario-workspace.js');
+const {createScenarioWorkspace} = await import(moduleUrl);
+createScenarioWorkspace({apiUrl:expected,
+  fetcher:()=>{throw Error('unexpected network')}}).dispose();
+"""
+    for label, base, expected in (
+        ("unset build default", None, "/api/v1"),
+        ("relative", "/api/v1", "/api/v1"),
+        ("relative trailing slash", "/api/v1/", "/api/v1"),
+        ("absolute", "http://127.0.0.1:18003/api/v1", "http://127.0.0.1:18003/api/v1"),
+        (
+            "absolute trailing slash",
+            "http://127.0.0.1:18003/api/v1/",
+            "http://127.0.0.1:18003/api/v1",
+        ),
+    ):
+        script = "import {execFileSync} from 'node:child_process'; " + (
+            ("delete process.env.VITE_API_URL;\n" if base is None else "")
+            + "execFileSync('npm',['run','build'],{stdio:'pipe'});\n"
+            + check_configs
+        )
+        result = run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "-e",
+                "VITE_API_URL=" + (base or ""),
+                "-e",
+                "W17_EXPECTED_API_BASE=" + expected,
+                tag,
+                "node",
+                "--input-type=module",
+                "-e",
+                script,
+            ],
+            check=False,
+        )
+        if result.returncode:
+            failures.append("frontend consumer/config contract: " + label)
+    for label, base in (
+        ("unsupported scheme", "javascript:invalid"),
+        ("explicit empty", ""),
+        ("protocol-relative", "//fixture.example/api/v1"),
+        ("credentials/query/fragment", "http://fixture:fixture@localhost:18003/api/v1?x=1#x"),
+    ):
+        bad = run(
+            ["docker", "run", "--rm", "-e", "VITE_API_URL=" + base, tag, "npm", "run", "build"],
+            check=False,
+        )
+        if bad.returncode == 0:
+            failures.append("frontend build accepts invalid API base: " + label)
+    require(not failures, "; ".join(failures))
+
+
+def wire_phase(compose):
+    compose.guard(starting=True)
+    client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
+    compose("stop", "api")
+    compose("up", "-d", "--no-deps", "frontend")
+    wait_http(client, "/", seconds=30)
+    expect_gateway(client("/api/v1"))
+    compose("up", "-d", "--no-deps", "api")
+    wait_http(client, alive=compose.assert_api_running)
+    from urllib.parse import quote
+
+    canary = "W17PrivateCanary Schifferstraße 30 & + # /"
+    query = urlencode({"q": canary, "data_pack": "eu-nl-de-be-2024", "lang": "de"})
+    path = "/api/v1/geocoding/search?" + query
+    headers = {
+        "X-Request-ID": "wire-id",
+        "If-Routing-Graph-Version": "wire-graph",
+        "If-Routing-Network-Release": "2026110803",
+        "If-Endpoint-Policy-Version": "wire-policy",
+        "X-Forwarded-For": "untrusted",
+        "X-Forwarded-Proto": "https",
+        "Forwarded": "for=untrusted",
+    }
+    for status in (200, 403, 404, 409, 422, 429, 502, 503, 504):
+        response = client(
+            path, {"text": canary}, headers={**headers, "X-W17-Fixture-Status": str(status)}
+        )
+        body = expect(response, status, request_id="wire-id")
+        details = body if status < 400 else body["error"]["details"]
+        require(details["target"] == path and details["method"] == "POST", "URI/method changed")
+        require(json.loads(details["body"]) == {"text": canary}, "UTF-8 JSON body changed")
+        for name, value in headers.items():
+            if name.lower().startswith("if-"):
+                require(details["headers"][name.lower()] == value, "Identity precondition was lost")
+        require(
+            details["headers"]["host"] == f"127.0.0.1:{compose.args.frontend_port}",
+            "Host port lost",
+        )
+        require(details["headers"]["origin"] == client.origin, "Browser Origin changed")
+        require(
+            details["headers"]["x-forwarded-proto"] == "http"
+            and details["headers"]["x-forwarded-for"] != "untrusted"
+            and "forwarded" not in details["headers"],
+            "Untrusted forwarded headers survived",
+        )
+        require(response.headers["cache-control"] == "no-store", "API response became cacheable")
+        require(
+            response.headers["retry-after"] == "3" and response.headers["x-scenario-result-id"],
+            "Retry/result headers were lost",
+        )
+    redirected = client(path.replace("/search?", "/search/?"))
+    require(
+        redirected.status == 307 and redirected.headers["location"] == path, "Redirect URI changed"
+    )
+    response = client(path, headers={"Origin": "https://foreign.example"})
+    require(
+        response.body["headers"]["origin"] == "https://foreign.example", "Foreign Origin rewritten"
+    )
+    response = client(path, headers={"X-Request-ID": "invalid id"})
+    expect(response, 200)
+    require(response.headers["x-request-id"] != "invalid id", "Invalid request ID survived")
+    for health in ("/health/live", "/health/ready", "/api/v1", "/api/v1/"):
+        response = client(health)
+        require(expect(response, 200)["target"] == health, "API/health prefix changed")
+    timed = client(path, headers={"X-W17-Fixture-Delay": "42"})
+    require(
+        expect(timed, 504)["error"]["code"] == "gateway_timeout", "Gateway timeout misclassified"
+    )
+    # Actual FastAPI/geocoder deadline and Retry-After mapping through nginx,
+    # with a test-only MockTransport (no public Photon calls).
+    compose.base["services"]["api"]["command"] = [
+        "uvicorn",
+        "scripts.w17_geocoder_fixture:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--no-proxy-headers",
+    ]
+    compose("up", "-d", "--no-deps", "--force-recreate", "api")
+    wait_http(client, alive=compose.assert_api_running)
+    started = time.monotonic()
+    timed = client("/api/v1/geocoding/search?data_pack=osm-houston-downtown&q=W17-timeout-canary")
+    require(
+        expect(timed, 503)["error"]["details"]["reason_code"] == "geocoder_timeout"
+        and 4 <= time.monotonic() - started < 15,
+        "Geocoder deadline was replaced by gateway timeout",
+    )
+    time.sleep(1.05)
+    limited = client(
+        "/api/v1/geocoding/search?data_pack=osm-houston-downtown&q=W17-rate-limit-canary"
+    )
+    expect(limited, 429)
+    require(limited.headers["retry-after"] == "3", "Geocoder Retry-After lost through nginx")
+    compose("stop", "api")
+    unavailable = client(path)
+    expect_gateway(unavailable)
+    require(client("/").status == 200, "Frontend liveness depends on API")
+    require(client("/not-a-page").status == 404, "Static 404 became a SPA success")
+    logs = compose("logs", "--no-color", "frontend").stdout
+    require(
+        all(
+            token not in logs
+            for token in (
+                "W17PrivateCanary",
+                quote(canary),
+                query,
+                "W17-timeout-canary",
+                "W17-rate-limit-canary",
+            )
+        ),
+        "Address leaked into nginx access/error logs",
+    )
+    require(
+        '"path":"/api/v1/geocoding/search"' in logs and '"request_id":"wire-id"' in logs,
+        "Safe access diagnostics missing",
+    )
+    compose("stop", "frontend")
+    print("WIRE passed: real nginx + explicit fixture upstream; not native/DB/live evidence")
+
+
+def native_phase(compose, evidence):
+    compose.guard(starting=True)
+    compose("up", "-d", "--no-build", timeout=240)
+    client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
+    expect(wait_http(client, "/health/ready", alive=compose.assert_api_running), 200)
+    for pack in ("dev-mini", "osm-houston-downtown", "eu-nl-de-be-2024"):
+        body = expect(client(f"/api/v1/data-packs/{pack}/capabilities"), 200)
+        require(
+            body["ready"] and body["endpoint_policy"]["version"] == "w17-p1-test-bbox-v1",
+            "Explicit test policy or native graph missing",
+        )
+    routes = verify_pairs(client, evidence["resolve-cases.json"], evidence["measurements.json"])
+    verify_boundaries(client, evidence["resolve-cases.json"], routes, counts=compose.counts)
+    demo = next(p for p in evidence["endpoint-policies.test.json"] if p["data_pack"] == "dev-mini")
+    saved = verify_scenarios(client, demo, counts=compose.counts)
+    expect(client("/api/v1/data-packs/missing/capabilities"), 404)
+    expect(client("/api/v1/geocoding/search?data_pack=osm-houston-downtown&q=public-address"), 503)
+    env = {"API_ORIGIN": "http://frontend", "FRONTEND_ORIGIN": "http://frontend"}
+    compose(
+        "exec",
+        "-T",
+        *[item for k, v in env.items() for item in ("-e", k + "=" + v)],
+        "api",
+        "python",
+        "-m",
+        "scripts.verify_compose_mvp",
+        timeout=180,
+    )
+    for files in (
+        ["backend/tests/test_scenarios_e2e.py", "backend/tests/test_week12_scenario_ml_e2e.py"],
+        ["backend/tests/test_week8_db_native_e2e.py"],
+        [
+            "backend/tests/test_w17_origin_native.py",
+            "backend/tests/test_w17_native_flow.py",
+            "backend/tests/test_week10_eu_routing.py",
+        ],
+    ):
+        bounded_pytest = (
+            "import subprocess,sys; "
+            "raise SystemExit(subprocess.run([sys.executable,'-m','pytest',*sys.argv[1:]],"
+            "timeout=180).returncode)"
+        )
+        result = compose(
+            "exec",
+            "-T",
+            "-e",
+            "WEEK8_DISPOSABLE_TEST_DB=1",
+            "api",
+            "python",
+            "-c",
+            bounded_pytest,
+            *files,
+            "-q",
+            "-rs",
+            timeout=210,
+            show=True,
+        )
+        require("skipped" not in result.stdout, "Required DB/native tests were skipped")
+    print(
+        json.dumps({"evidence": "real HTTP/frontend-origin/native/PostGIS", "saved_paths": saved})
+    )
+
+
+def run_live_pairs(client, evidence, *, choose=input, pause=time.sleep):
+    """Complete each pair before searching the next; never reuse offline direction assertions."""
+    chosen, results = {}, []
+    catalog = evidence["address-inputs.json"]
+    points = {point["id"]: point for point in catalog["points"]}
+    for case in evidence["resolve-cases.json"]:
+        if case["id"] == "hou-zero":
+            continue  # zero-length expectation belongs to the prepared coordinates
+        pair = next(p for p in catalog["pairs"] if p["id"] == case["id"])
+        for side in ("origin", "destination"):
+            point = points[pair[side]]
+            if point["id"] in chosen:
+                continue
+            query = urlencode({"data_pack": point["pack"], "q": point["address"], "limit": 5})
+            candidates = expect(client("/api/v1/geocoding/search?" + query), 200)["candidates"]
+            require(candidates, "Photon returned no candidates; no fixture fallback")
+            print(
+                json.dumps(
+                    {
+                        "point": point["id"],
+                        "observed_at": datetime.now(UTC).isoformat(),
+                        "candidates": candidates,
+                    },
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
+            selected = choose("Enter the explicitly selected candidate ID: ").strip()
+            require(
+                any(c["id"] == selected for c in candidates),
+                "Candidate was not explicitly selected",
+            )
+            chosen[point["id"]] = next(c for c in candidates if c["id"] == selected)
+            pause(1.05)
+        request = deepcopy(case["resolve_request"])
+        for side in ("origin", "destination"):
+            request[side] = {k: chosen[pair[side]][k] for k in ("lat", "lon")}
+        resolution = client("/api/v1/route-endpoints/resolve", request)
+        require(resolution.status in {200, 422}, "Unexpected live resolution failure")
+        expect(resolution, resolution.status)
+        outcome = {
+            "pair": case["id"],
+            "selected_coordinates": route_request(request),
+            "selected_ids": {side: chosen[pair[side]]["id"] for side in ("origin", "destination")},
+            "resolved_at": datetime.now(UTC).isoformat(),
+            "resolve_status": resolution.status,
+            "evidence": "live Photon/native",
+        }
+        if resolution.status == 200:
+            route = route_request(request)
+            forward = client("/api/v1/routes/compare", route, headers=identity_headers(request))
+            reverse = client(
+                "/api/v1/routes/compare",
+                {
+                    **route,
+                    "origin": route["destination"],
+                    "destination": route["origin"],
+                },
+                headers=identity_headers(request),
+            )
+            for response in (forward, reverse):
+                require(response.status in {200, 404}, "Unexpected live route failure")
+                expect(response, response.status)
+            outcome.update(
+                forward_status=forward.status,
+                reverse_status=reverse.status,
+                request_id=forward.headers["x-request-id"],
+            )
+        else:
+            outcome["rejection"] = resolution.body["error"]["details"]["reason_code"]
+        results.append(outcome)
+        print(json.dumps(outcome), flush=True)
+    return results
+
+
+def live_phase(compose, evidence):
+    require(sys.stdin.isatty(), "Live phase needs an operator to choose each Photon candidate")
+    compose.guard()
+    compose.extra["GEOCODING_PROVIDER"] = "photon"
+    compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
+    client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
+    try:
+        wait_http(client, alive=compose.assert_api_running)
+        results = run_live_pairs(client, evidence)
+        require(
+            all(
+                row["resolve_status"] == 200 and row.get("forward_status") == 200 for row in results
+            ),
+            "Some Photon candidates were rejected/unreachable; inspect per-pair outcomes",
+        )
+    finally:
+        compose.extra.clear()
+        compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
+
+
+def degraded_phase(compose):
+    compose.guard()
+    client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
+    variants = (
+        {"DATABASE_URL": ""},
+        {"RISK_ARTIFACT_DIR": "/tmp/w17-missing-artifact"},
+        {"PYTHONPATH": "/tmp/w17-without-native"},
+        {"SCENARIO_WRITE_ENABLED": "0"},
+    )
+    try:
+        for variant in variants:
+            compose.extra = variant
+            compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
+            expect(wait_http(client, alive=compose.assert_api_running), 200)
+            if "SCENARIO_WRITE_ENABLED" in variant:
+                expect(
+                    client(
+                        "/api/v1/scenarios/resolve-edges",
+                        {
+                            "data_pack": "dev-mini",
+                            "graph_version": "dev-mini-v1",
+                            "edge_ids": ["103"],
+                        },
+                    ),
+                    503,
+                )
+            else:
+                expect(client("/health/ready"), 503)
+            body = expect(client("/api/v1/data-packs/dev-mini/capabilities"), 200)
+            if "DATABASE_URL" in variant:
+                require(
+                    body["capabilities"]["analytics"]["state"] != "ready", "DB readiness fabricated"
+                )
+            if "RISK_ARTIFACT_DIR" in variant:
+                require(
+                    body["capabilities"]["ml"]["state"] == "unavailable", "Missing model hidden"
+                )
+            if "PYTHONPATH" in variant:
+                require(not body["ready"], "Missing native hidden")
+            require(client("/").status == 200, "Frontend not independent of backend readiness")
+        compose("stop", "api")
+        expect_gateway(client("/health/ready"))
+        require(client("/").status == 200, "Frontend died with upstream")
+    finally:
+        compose.extra.clear()
+        compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
+    expect(wait_http(client, "/health/ready", alive=compose.assert_api_running), 200)
+    eu = expect(client("/api/v1/data-packs/eu-nl-de-be-2024/capabilities"), 200)
+    require(
+        eu["capabilities"]["analytics"]["state"] != "ready"
+        and eu["capabilities"]["ml"]["state"] == "unsupported",
+        "EU partial readiness hidden",
+    )
+    require(client("/api/v1/international").status in {409, 503}, "Missing EU analytics fabricated")
+    print("Degraded checks passed; no full EU analytics/live-provider acceptance implied")
+
+
+def unit_phase(raw, evidence):
+    historical_evidence(raw, evidence)
+    code = """import faulthandler,sys
+faulthandler.enable()
+faulthandler.dump_traceback_later(30,repeat=True)
+from backend.app import settings
+settings._DOTENV.clear()
+import pytest
+raise SystemExit(pytest.main(sys.argv[1:]))
+"""
+    files = [
+        "backend/tests/" + name + ".py"
+        for name in (
+            "test_w17_origin",
+            "test_route_endpoints",
+            "test_geocoding_api",
+            "test_data_pack_capabilities",
+            "test_openapi_snapshot",
+            "test_contract_schemas",
+            "test_mvp",
+            "test_api_errors",
+            "test_app",
+            "test_scenarios_validation",
+            "test_week10_eu_risk_guard",
+            "test_week12_houston_guard",
+            "test_scenario_routing_guard",
+        )
+    ]
+    result = run(
+        [sys.executable, "-c", code, *files, "-q", "-rs", "-p", "no:cacheprovider"],
+        timeout=180,
+        show=True,
+    )
+    require("skipped" not in result.stdout, "Required unit/API checks skipped")
+
+
+def arguments(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase", choices=PHASES, required=True)
+    parser.add_argument("--project", default="fdr-w17-p3-d3")
+    parser.add_argument("--frontend-port", type=int, default=18083)
+    parser.add_argument("--api-port", type=int, default=18003)
+    parser.add_argument("--postgres-port", type=int, default=15433)
+    parser.add_argument("--p1-ref", default=P1_REF)
+    args = parser.parse_args(argv)
+    if not re.fullmatch(r"fdr-w17-p3-d3(?:-[a-z0-9-]+)?", args.project):
+        parser.error("Use a dedicated fdr-w17-p3-d3[-suffix] project")
+    ports = (args.frontend_port, args.api_port, args.postgres_port)
+    if len(set(ports)) != 3 or not all(1024 <= p <= 65535 for p in ports):
+        parser.error("Choose three distinct unprivileged host ports")
+    return args
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    args = arguments(argv)
+    try:
+        if args.phase == "stop":
+            # Cleanup must not import backend settings/read a newly added dotenv.
+            raw, evidence = {}, {"endpoint-policies.test.json": []}
+        else:
+            raw, evidence = load_evidence(args.p1_ref)
+        if args.phase == "unit":
+            unit_phase(raw, evidence)
+        else:
+            run(["docker", "info", "--format", "{{.ServerVersion}}"], timeout=15)
+            compose = Compose(
+                args, evidence["endpoint-policies.test.json"], wire=args.phase == "wire"
+            )
+            if args.phase == "config":
+                config_phase(compose)
+            elif args.phase == "wire":
+                try:
+                    wire_phase(compose)
+                finally:
+                    if compose.owned:
+                        compose("stop", "api", "frontend", check=False)
+            elif args.phase == "native":
+                native_phase(compose, evidence)
+            elif args.phase == "live":
+                live_phase(compose, evidence)
+            elif args.phase == "degraded":
+                degraded_phase(compose)
+            else:
+                compose.guard()
+                compose("stop")
+                wire = Compose(args, evidence["endpoint-policies.test.json"], wire=True)
+                wire.guard()
+                wire("stop")
+        print(f"{args.phase}: PASS (participant 2 / joint UI acceptance not implied)")
+        return 0
+    except (AssertionError, RuntimeError, ValueError, OSError) as exc:
+        print(f"{args.phase}: FAIL/BLOCKED: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

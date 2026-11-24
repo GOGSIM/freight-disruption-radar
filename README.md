@@ -6,6 +6,8 @@
 
 **W17, backend Д2:** добавлены search/resolve/capabilities. Photon выключен по умолчанию. Координатные запросы, включая старые формы, требуют явной `ROUTING_ENDPOINT_POLICIES_JSON`; без неё API возвращает `endpoint_policy_unavailable`. Утверждённых порогов по умолчанию нет, ID-only маршруты доступны. Настройка, тестовый synthetic пример и открытые условия приёмки — в [руководстве API](docs/api/geocoding.md).
 
+**W17, proxy Д3 — integration candidate:** Compose/frontend image используют `/api/v1` на frontend origin; `/health/live` и `/health/ready` также проходят через nginx. Frontend может стартовать до API: его static healthcheck не означает готовность backend. Нормализатор API base и поддержка relative base в Scenario Workspace остаются поставкой №2; до её интеграции старый workspace отклоняет `/api/v1`. Это открытая frontend-зависимость, а не подтверждённая совместная UI-приёмка. Для отдельной разработки допустим явный absolute `VITE_API_URL=http://localhost:8000/api/v1`.
+
 `Python >=3.11,<3.14` · `C++20` · `FastAPI` · `PostgreSQL/PostGIS` · `MapLibre GL` · `Node.js 24`
 
 ## Быстрый запуск
@@ -31,16 +33,17 @@ Compose сам поднимет PostGIS, применит миграции, за
 | [Карта Хьюстона](http://localhost:8080/data-packs.html?pack=osm-houston-downtown) | реальный OSM-граф центра города |
 | [EU-карта](http://localhost:8080/map.html?data_pack=eu-nl-de-be-2024) | дорожный коридор и кратчайший маршрут |
 | [Swagger UI](http://localhost:8000/docs) | интерактивная документация API |
-| [Readiness](http://localhost:8000/health/ready) | готовность API и БД |
+| [Readiness через frontend](http://localhost:8080/health/ready) | готовность API и БД; static frontend health проверяется отдельно |
 
 ### 3. Проверьте запуск
 
 ```powershell
 docker compose ps
-Invoke-RestMethod http://localhost:8000/health/ready
+Invoke-RestMethod http://localhost:8080/health/ready
 ```
 
 Ожидается `ok: true` в ответе readiness. Одноразовый контейнер `bootstrap` после успешной загрузки завершится с кодом `0` — это нормально.
+Readiness проверяет обязательные зависимости API; доступность EU analytics, Photon и функций каждого набора проверяется отдельно через capabilities. HTTP 200 от static frontend не означает готовность этих функций.
 
 Остановка с сохранением данных:
 
@@ -374,7 +377,27 @@ scripts/       bootstrap, источники, проверки и утилиты
 | `RISK_FEATURE_SOURCE`, `RISK_ARTIFACT_DIR`, `RISK_MODEL_VERSION` | источник признаков и доверенный model artifact |
 | `VITE_API_URL`, `VITE_MAP_MODE`, `VITE_ROUTE_RISK_LAMBDA` | API и настройки статической сборки |
 
-Остальные примеры переменных и значения для локальной среды — в `.env.example`. При сборке frontend задавайте `VITE_API_URL`: без него build script использует URL развёрнутого demo API. Наличие `DATABASE_URL` само по себе не переводит файловый дорожный graph на PostGIS.
+Остальные примеры переменных и значения для локальной среды — в `.env.example`. Compose/frontend image задают `/api/v1` по умолчанию; host `API_PORT` не входит в browser URL. Явный `VITE_API_URL` в окружении или личном `.env` сохраняется как dev override. При самостоятельном `npm run build` пока обязательно задавайте `VITE_API_URL`: удаление старого cloud default из build script входит в поставку №2. Наличие `DATABASE_URL` само по себе не переводит файловый дорожный graph на PostGIS.
+
+### Изолированная проверка W17 origin
+
+Нужны Git objects [PR #69](https://github.com/GOGSIM/freight-disruption-radar/pull/69), Python 3.11 с frozen extras и запущенный Docker. Из отдельного checkout без личного `.env`:
+
+```powershell
+git fetch origin refs/pull/69/head
+uv sync --frozen --all-extras
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase unit
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase config
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase wire
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase native
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase degraded
+```
+
+Verifier использует отдельный `fdr-w17-p3-d3` project, loopback ports `18083/18003/15433`, собственные image tags и `--env-file .env.example`. Порты/project можно задать CLI options. Чужой project/volume не переиспользуется. Policy `w17-p1-test-bbox-v1` загружается из закреплённого SHA №1 только в тестовый API; defaults остаются `[]`. Это подтверждённое №3 изолированное испытание, не production activation или согласование №2.
+
+Phases имеют отдельные результаты: `wire` — nginx с fixture upstream/MockTransport; `native` — HTTP через frontend с настоящими C++/PostGIS; `live` — отдельный ручной opt-in Photon с явным выбором candidates. `config` проверяет Node 24, generated configs и относительный Scenario consumer; незавершённая поставка №2 даёт failure. Fixture success, skipped и timeout не считаются live evidence. `--phase stop` останавливает только эти тестовые проекты, сохраняя volumes.
+
+Исторический verifier №1 выполняется на точных canonical blobs в temporary directory. Source drift Д2 и CRLF показываются отдельно; исходные hashes/measurements не переписываются. Nginx access log содержит path/status/request ID без query; request-scoped raw error log выключен. Backend 4xx/5xx проходят без изменения, собственные ошибки gateway имеют JSON 502/504 с `details.source=gateway`.
 
 ## Границы текущей версии
 
