@@ -138,7 +138,8 @@ test("swap clears results and requires a fresh directed calculation; unreachable
 
 test("a late route is discarded after territory selection even if transport ignores AbortSignal", async () => {
   const deferred = pending(), h = harness({route: () => deferred.promise}); await h.controller.loadPack(); h.coordinates(); const work = h.controller.calculate();
-  while (!h.calls.some(c => c.path === "/routes/compare")) await tick();
+  for (let i = 0; i < 20 && !h.calls.some(c => c.path === "/routes/compare"); i++) await tick();
+  assert.ok(h.calls.some(c => c.path === "/routes/compare"), "baseline request started before switching territory");
   await h.controller.setPack("eu-nl-de-be-2024"); deferred.resolve(response(comparison)); await work;
   assert.equal(h.controller.store.get().pack, "eu-nl-de-be-2024"); assert.equal(h.controller.store.get().route.baseline, null); h.controller.dispose();
 });

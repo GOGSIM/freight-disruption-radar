@@ -10,6 +10,7 @@ import {validateDiagnostics, segmentCollection} from "../../features/routing/ris
 import {validateRouteRequest} from "../../features/routing/route-planner.js";
 
 const nf = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 2});
+const diagnosticFormat = new Intl.NumberFormat("ru-RU", {maximumSignificantDigits: 12});
 const metres = n => n < 1000 ? `${nf.format(n)} м` : `${nf.format(n / 1000)} км`;
 const unavailable = state => ["unavailable", "unsupported"].includes(state);
 const EMPTY = emptyCollection();
@@ -275,7 +276,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
       const row = el(doc, "tr"), pick = el(doc, "button", `${scope === "baseline" ? "Исходный" : "Сценарий"} ${segment.ordinal + 1}: ${segment.edge_id}`); pick.type = "button";
       listen(pick, "click", () => {const context = {pack:s.pack, graphVersion:s.roads.graph_version, generation:s.generation, analyticsIdentity:s.view === "analytics" ? s.analytics.identity : null}; adapter?.updateLayers({context, collections:{selection:segmentCollection(segment)}}); adapter?.fitRoute(segment.geometry); byId("about").close(); value("edge",segment.edge_id);});
       const cell=el(doc,"td"); cell.append(pick); row.append(cell);
-      for (const v of [segment.distance_m, segment.base_risk, segment.model_risk ?? "—", segment.manual_risk ?? "Наследовать", segment.effective_risk, segment.source]) row.append(el(doc,"td",typeof v === "number" ? nf.format(v) : v)); table.append(row);
+      for (const v of [segment.distance_m, segment.base_risk, segment.model_risk ?? "—", segment.manual_risk ?? "Наследовать", segment.effective_risk, {base:"База",model:"Модель",scenario:"Ручной"}[segment.source]]) row.append(el(doc,"td",typeof v === "number" ? diagnosticFormat.format(v) : v)); table.append(row);
     }
     const scroll=el(doc,"div",undefined,"table-scroll");scroll.append(table);content.append(scroll);details("Диагностика направленных рёбер",content);
   }
