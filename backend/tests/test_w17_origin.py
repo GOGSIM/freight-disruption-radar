@@ -232,6 +232,13 @@ def test_live_pair_finishes_before_next_search_failure_and_rechecks_reverse(caps
                 {"id": "second", "origin": "b", "destination": "c"},
             ],
         },
+        "endpoint-policies.test.json": [
+            {
+                "data_pack": "dev-mini",
+                "bbox": [-95.4, 29.75, -95.34, 29.77],
+                "max_snap_distance_m": 500,
+            }
+        ],
         "resolve-cases.json": [
             {
                 "id": key,
@@ -271,7 +278,9 @@ def test_live_pair_finishes_before_next_search_failure_and_rechecks_reverse(caps
                         {
                             "id": query,
                             "lat": 29.75,
-                            "lon": -95.4,
+                            "lon": -95.4 if query == "fixture-a" else -95.34,
+                            "synthetic": False,
+                            "coverage": "inside",
                             "source": {
                                 "provider": "photon",
                                 "object_id": query,
@@ -287,12 +296,20 @@ def test_live_pair_finishes_before_next_search_failure_and_rechecks_reverse(caps
                 {
                     **identity,
                     "valid": True,
-                    "origin": {"snap_distance_m": 12.5},
-                    "destination": {"snap_distance_m": 7.0},
+                    "origin": resolved_endpoint(
+                        payload["origin"],
+                        "1" if payload["origin"]["lon"] == -95.4 else "6",
+                        12.5 if payload["origin"]["lon"] == -95.4 else 7.0,
+                    ),
+                    "destination": resolved_endpoint(
+                        payload["destination"],
+                        "6" if payload["destination"]["lon"] == -95.34 else "1",
+                        7.0 if payload["destination"]["lon"] == -95.34 else 12.5,
+                    ),
                 },
             )
         # Both directions are reachable here, despite the offline expectation.
-        return reply(200, {"shortest": {"edge_ids": ["101"], "distance_m": 123.0}})
+        return reply(200, positive_route())
 
     def choose(_prompt):
         selected = searches[-1]
@@ -311,3 +328,166 @@ def test_live_pair_finishes_before_next_search_failure_and_rechecks_reverse(caps
     assert completed[0]["provider_evidence"]["origin"]["source"]["provider"] == "photon"
     assert searches == ["fixture-a", "fixture-b", "fixture-c"]
     assert selections == ["fixture-a", "fixture-b"]  # no implicit first-candidate selection
+
+
+def resolved_endpoint(point, node_id, distance):
+    return {
+        "valid": True,
+        "input": point,
+        "snapped": point,
+        "snap_distance_m": distance,
+        "max_snap_distance_m": 500,
+        "physical_node_id": node_id,
+        "node_ids": [node_id],
+        "mode": "node",
+        "reason": None,
+    }
+
+
+def positive_route():
+    return {
+        "graph_version": "dev-mini-v1",
+        "risk_version": "fixture-v1",
+        "shortest": {
+            "status": "ok",
+            "edge_ids": ["101"],
+            "distance_m": 123.0,
+            "weighted_risk": 0,
+            "max_edge_risk": 0,
+            "geometry": {"type": "LineString", "coordinates": [[-95.4, 29.75], [-95.34, 29.75]]},
+        },
+        "safest": {"status": "unavailable", "reason": "no risk context"},
+    }
+
+
+def test_address_matrix_preserves_negative_and_has_separate_positive_selection():
+    fixture = json.loads(
+        (rehearsal.ROOT / "backend/tests/fixtures/geocoding/w17-address-smoke-v2.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    matrix = rehearsal.address_evidence(
+        {"endpoint-policies.test.json": []},
+        ["hou-2-d4-unreachable", "hou-ymca-cathedral"],
+        recorded=True,
+    )
+    negative, positive = matrix["resolve-cases.json"]
+    assert negative["forward_status"] == negative["reverse_status"] == 404
+    assert positive["forward_status"] == 200 and positive["reverse_status"] is None
+    assert negative["resolve_request"]["origin"] == positive["resolve_request"]["origin"]
+    assert negative["resolve_request"]["destination"] == {"lat": 29.7551974, "lon": -95.3718963}
+    assert "hou-2-d4-unreachable" not in fixture["positive_cases"]
+
+
+@pytest.mark.parametrize(
+    "selected", [[], ["unknown"], ["hou-1", "hou-1"], ["hou-2-d4-unreachable"]]
+)
+def test_bad_live_selection_fails_before_network(selected):
+    with pytest.raises(AssertionError):
+        rehearsal.address_evidence({"endpoint-policies.test.json": []}, selected)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--phase", "live", "--live-case", "unknown"],
+        ["--phase", "live", "--live-case", "hou-1", "--live-case", "hou-1"],
+        ["--phase", "houston", "--live-case", "hou-1"],
+    ],
+)
+def test_invalid_cli_selection_is_rejected(options):
+    with pytest.raises(SystemExit):
+        rehearsal.arguments(options)
+
+
+@pytest.mark.parametrize(
+    "status,message",
+    [
+        (404, "Unknown data pack"),
+        (422, "Route is unreachable: 1 -> 6"),
+        (503, "Route is unreachable: 1 -> 6"),
+        (502, "Route is unreachable: 1 -> 6"),
+        (504, "Route is unreachable: 1 -> 6"),
+        (404, "Route is unreachable: 9 -> 10"),
+    ],
+)
+def test_negative_gate_does_not_confuse_other_errors_with_unreachable(status, message):
+    with pytest.raises(AssertionError):
+        address_transport_check(status=status, message=message, expected=404)
+
+
+def address_transport_check(*, status=200, message="", expected=200, mutate=None):
+    from scripts.w17_origin_checks import verify_address_pair
+
+    request = {
+        "data_pack": "dev-mini",
+        "graph_version": "dev-mini-v1",
+        "network_release_id": "1",
+        "endpoint_policy_version": "test-only",
+        "origin": {"lat": 29.75, "lon": -95.4},
+        "destination": {"lat": 29.75, "lon": -95.34},
+    }
+
+    def call(path, payload=None, **kwargs):
+        if path.endswith("/resolve"):
+            body = {
+                **{k: v for k, v in request.items() if k not in {"origin", "destination"}},
+                "valid": True,
+                "origin": resolved_endpoint(
+                    payload["origin"],
+                    "1" if payload["origin"]["lon"] == -95.4 else "6",
+                    12.5 if payload["origin"]["lon"] == -95.4 else 7.0,
+                ),
+                "destination": resolved_endpoint(
+                    payload["destination"],
+                    "6" if payload["destination"]["lon"] == -95.34 else "1",
+                    7.0 if payload["destination"]["lon"] == -95.34 else 12.5,
+                ),
+            }
+            actual_status = 200
+        else:
+            assert kwargs["headers"] == identity_headers(request)
+            assert payload["origin"] in (request["origin"], request["destination"])
+            body = (
+                positive_route()
+                if status == 200
+                else {"error": {"request_id": "rid", "code": "not_found", "message": message}}
+            )
+            if mutate and status == 200:
+                mutate(body)
+            actual_status = status
+        return Reply(
+            actual_status,
+            {"content-type": "application/json", "x-request-id": "rid"},
+            json.dumps(body).encode(),
+        )
+
+    return verify_address_pair(
+        call,
+        request,
+        {"bbox": [-95.4, 29.75, -95.34, 29.77], "max_snap_distance_m": 500},
+        forward_status=expected,
+    )
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda body: body["shortest"].update(distance_m=0, edge_ids=[], geometry=None),
+        lambda body: body["shortest"].update(distance_m=float("nan")),
+        lambda body: body["shortest"].update(edge_ids=[]),
+        lambda body: body["shortest"].update(geometry=None),
+        lambda body: body.update(graph_version="wrong-graph"),
+    ],
+)
+def test_positive_gate_rejects_zero_invalid_geometry_and_identity(mutate):
+    with pytest.raises((AssertionError, ValueError)):
+        address_transport_check(mutate=mutate)
+
+
+def test_empty_live_matrix_cannot_pass_vacuously():
+    with pytest.raises(AssertionError, match="Empty"):
+        rehearsal.run_live_pairs(
+            lambda *_: pytest.fail("network"),
+            {"address-inputs.json": {"points": []}, "resolve-cases.json": []},
+        )

@@ -212,3 +212,59 @@ actual coordinates, snap distances, graph/network/policy identity, forward/rever
 statuses and distances. A later failure does not erase earlier pair output. Use a
 bounded manual session; cache hits and historical candidates are not new network
 observations. Never change the provider, timeout or policy just to obtain a pass.
+
+## Address smoke matrix v2
+
+`--phase houston` replays the recorded D4 candidates through the current frontend
+origin and C++ backend, with Photon off. Its four positive cases are `hou-1`,
+`hou-ymca-cathedral` (YMCA, 808 Pease Street → Co-Cathedral, 1111 Saint Joseph Parkway),
+`eu-1` and `eu-2`. The original YMCA → 1600 Smith Tunnel Entrance case is preserved
+separately as `hou-2-d4-unreachable`: valid resolve, native unreachable 404 in both
+directions. A different 404, endpoint rejection or service error fails the check.
+The [recorded fixture](../../backend/tests/fixtures/geocoding/w17-address-smoke-v2.json)
+keeps D4 provenance; P1 measurements and the historical D4 failed positive gate are
+unchanged. Replaying candidates is not a new provider observation.
+
+For a focused fresh check, add `--live-case hou-ymca-cathedral` to `--phase live`,
+using the same explicitly isolated project, ports and full `--p1-ref` as `config`.
+`--live-case` is repeatable; omission selects all four positive cases. Empty,
+duplicate and unknown selections cannot pass. Each forward route must have
+different physical endpoints, finite positive distance, edges and valid LineString
+geometry. Original coordinates, inclusive bbox, snap threshold and identity are
+checked; both directions resolve independently, preserving EU arrival-state sets.
+Reverse reachability is observed separately and never assumed from offline data.
+
+The live phase recreates its dedicated API worker (empty geocoder cache), searches
+each normalized query once, prints candidates and requires explicit selection.
+The focused case makes at most two public searches, with a 1.05-second pause;
+the complete matrix allows at most eight. The session, including candidate input,
+is bounded to ten minutes. Timeout, 429, 503, empty search or a failed positive
+route stops it, with no retry, candidate substitution after routing or Nominatim
+fallback. Completed pair output survives later failure. Photon is disabled and
+readiness checked in `finally`. Provider failure leaves the live gate open.
+
+The selected objects are address/building POIs; their road snaps do not certify
+vehicle entrances. Participant 3 may independently verify this technical demo;
+joint UI/map acceptance and participant 1/2 review remain separate gates.
+
+Focused verification on 25 November 2026 (Moscow): fresh Photon selections
+`W:308817163` → `W:182189009` retained the recorded coordinates, resolved to
+physical endpoints `6905285054` → `152700521` with snaps 119.730 / 291.880 m,
+and produced 200 / 261.309 m / 10 edges / 11 geometry points. Reverse was 404
+unreachable. Exactly two searches, no retries; Photon was restored to off and
+API readiness passed. This is one fresh pair plus three recorded D4 positive
+replays, not four fresh Photon pairs on this source version. Browser manual
+A/B exchange, negative 404 and outside-bbox 422 cleared the old route and metrics;
+zero-length displayed 0 m. No frontend source change was needed.
+
+Use free ports and a new dedicated project; this is the command shape used for
+the focused verification (fetch the pinned PR #69 object first):
+
+```powershell
+$smoke = @('--project', 'fdr-w17-p3-d3-houston-smoke',
+  '--frontend-port', '18090', '--api-port', '18010', '--postgres-port', '15440',
+  '--p1-ref', '6c82b00121f1502112190c8acb393a794f0ee144')
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase config @smoke
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase houston @smoke
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase live --live-case hou-ymca-cathedral @smoke
+```

@@ -170,3 +170,46 @@ def test_houston_fixture_search_resolve_matches_pinned_native_control():
         assert route.json()["shortest"]["distance_m"] == pytest.approx(
             controls["distance_m"], abs=0.01
         )
+
+
+def test_recorded_houston_addresses_preserve_unreachable_and_nonzero_native_route():
+    """D4 candidate replay through full backend/C++; no public Photon call."""
+    from scripts.verify_w17_origin import address_evidence
+    from scripts.w17_origin_checks import Reply, verify_address_pair
+
+    registry = RouterRegistry.from_data_packs(
+        {"osm-houston-downtown": ROOT / "data/sample/osm-houston-downtown/manifest.yaml"}
+    )
+    snapshot = registry.entry_for("osm-houston-downtown").snapshot
+    policy = fixture_policy(
+        snapshot,
+        version="w17-p1-test-bbox-v1",
+        bbox=(-95.377, 29.748, -95.365, 29.758),
+        max_snap_distance_m=500,
+    )
+    matrix = address_evidence(
+        {"endpoint-policies.test.json": []},
+        ["hou-2-d4-unreachable", "hou-ymca-cathedral"],
+        recorded=True,
+    )
+    app = create_app(router_registry=registry, endpoint_policies={"osm-houston-downtown": policy})
+    with TestClient(app) as client:
+
+        def call(path, payload=None, **kwargs):
+            response = client.post(path, json=payload, **kwargs)
+            return Reply(response.status_code, dict(response.headers), response.content)
+
+        outcomes = [
+            verify_address_pair(
+                call,
+                case["resolve_request"],
+                {"bbox": policy.bbox, "max_snap_distance_m": 500},
+                forward_status=case["forward_status"],
+                reverse_status=case["reverse_status"],
+            )
+            for case in matrix["resolve-cases.json"]
+        ]
+    assert outcomes[0]["forward_status"] == outcomes[0]["reverse_status"] == 404
+    assert outcomes[0]["physical_node_ids"] == {"origin": "6905285054", "destination": "151973254"}
+    assert outcomes[1]["forward_distance_m"] == pytest.approx(261.309)
+    assert outcomes[1]["physical_node_ids"] == {"origin": "6905285054", "destination": "152700521"}
