@@ -1,0 +1,147 @@
+[
+  {
+    "id": "hou-1",
+    "purpose": "nonzero_route",
+    "resolve_request": {
+      "data_pack": "osm-houston-downtown",
+      "graph_version": "osm-houston-downtown-20261012",
+      "network_release_id": "2026101201",
+      "endpoint_policy_version": "w17-p1-test-bbox-v1",
+      "origin": {
+        "lat": 29.756924,
+        "lon": -95.369507
+      },
+      "destination": {
+        "lat": 29.74989,
+        "lon": -95.36868
+      }
+    },
+    "optional_route_headers": {
+      "If-Routing-Graph-Version": "osm-houston-downtown-20261012",
+      "If-Routing-Network-Release": "2026101201",
+      "If-Endpoint-Policy-Version": "w17-p1-test-bbox-v1"
+    },
+    "offline_expectation": {
+      "resolve_valid": true,
+      "same_physical_endpoint": false,
+      "directed_reachable": true,
+      "reverse_reachable": false
+    }
+  },
+  {
+    "id": "hou-2",
+    "purpose": "nonzero_route",
+    "resolve_request": {
+      "data_pack": "osm-houston-downtown",
+      "graph_version": "osm-houston-downtown-20261012",
+      "network_release_id": "2026101201",
+      "endpoint_policy_version": "w17-p1-test-bbox-v1",
+      "origin": {
+        "lat": 29.75229,
+        "lon": -95.37058
+      },
+      "destination": {
+        "lat": 29.754534,
+        "lon": -95.372836
+      }
+    },
+    "optional_route_headers": {
+      "If-Routing-Graph-Version": "osm-houston-downtown-20261012",
+      "If-Routing-Network-Release": "2026101201",
+      "If-Endpoint-Policy-Version": "w17-p1-test-bbox-v1"
+    },
+    "offline_expectation": {
+      "resolve_valid": true,
+      "same_physical_endpoint": false,
+      "directed_reachable": true,
+      "reverse_reachable": false
+    }
+  },
+  {
+    "id": "eu-1",
+    "purpose": "nonzero_route",
+    "resolve_request": {
+      "data_pack": "eu-nl-de-be-2024",
+      "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+      "network_release_id": "2026110803",
+      "endpoint_policy_version": "w17-p1-test-bbox-v1",
+      "origin": {
+        "lat": 51.92702,
+        "lon": 4.44172
+      },
+      "destination": {
+        "lat": 51.44106,
+        "lon": 6.77405
+      }
+    },
+    "optional_route_headers": {
+      "If-Routing-Graph-Version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+      "If-Routing-Network-Release": "2026110803",
+      "If-Endpoint-Policy-Version": "w17-p1-test-bbox-v1"
+    },
+    "offline_expectation": {
+      "resolve_valid": true,
+      "same_physical_endpoint": false,
+      "directed_reachable": true,
+      "reverse_reachable": false
+    }
+  },
+  {
+    "id": "eu-2",
+    "purpose": "nonzero_route",
+    "resolve_request": {
+      "data_pack": "eu-nl-de-be-2024",
+      "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+      "network_release_id": "2026110803",
+      "endpoint_policy_version": "w17-p1-test-bbox-v1",
+      "origin": {
+        "lat": 51.43738055555555,
+        "lon": 6.758066666666667
+      },
+      "destination": {
+        "lat": 51.440165,
+        "lon": 6.768793
+      }
+    },
+    "optional_route_headers": {
+      "If-Routing-Graph-Version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+      "If-Routing-Network-Release": "2026110803",
+      "If-Endpoint-Policy-Version": "w17-p1-test-bbox-v1"
+    },
+    "offline_expectation": {
+      "resolve_valid": true,
+      "same_physical_endpoint": false,
+      "directed_reachable": true,
+      "reverse_reachable": true
+    }
+  },
+  {
+    "id": "hou-zero",
+    "purpose": "zero_length_regression",
+    "resolve_request": {
+      "data_pack": "osm-houston-downtown",
+      "graph_version": "osm-houston-downtown-20261012",
+      "network_release_id": "2026101201",
+      "endpoint_policy_version": "w17-p1-test-bbox-v1",
+      "origin": {
+        "lat": 29.75229,
+        "lon": -95.37058
+      },
+      "destination": {
+        "lat": 29.75207,
+        "lon": -95.36923
+      }
+    },
+    "optional_route_headers": {
+      "If-Routing-Graph-Version": "osm-houston-downtown-20261012",
+      "If-Routing-Network-Release": "2026101201",
+      "If-Endpoint-Policy-Version": "w17-p1-test-bbox-v1"
+    },
+    "offline_expectation": {
+      "resolve_valid": true,
+      "same_physical_endpoint": true,
+      "directed_reachable": true,
+      "reverse_reachable": true
+    }
+  }
+]

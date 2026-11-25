@@ -684,6 +684,10 @@ for (const extension of ["html", "js"]) {
   await copyFile(resolve(root, `src/features/risk-factors/risk-factors.${extension}`), resolve(root, `dist/risk-factors.${extension}`));
 }
 
+// W17 shared map module and integration preview.
+const { buildSharedMap } = await import("./shared-map-build.mjs");
+await buildSharedMap(root);
+
 await (await import("./build-unified.mjs")).buildUnifiedSite({root, apiUrl: process.env.VITE_API_URL ?? "/api/v1"});
 
 await copyFile(resolve(root, "src/api/api-base.js"), resolve(root, "dist/api-base.js"));
