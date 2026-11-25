@@ -15,7 +15,7 @@ try{
  const options=await(await page.request.get(`${api}/api/v1/exposure/options`)).json();const q=report.mvp.query;
  assert.ok(options.freight_periods.some(p=>String(p.freight_release_id)===q.freight_release_id&&p.period_start===q.period_start&&p.period_end===q.period_end));
  const number=async label=>Number((await page.locator('#u-analytics-slot .analytics-kpi').filter({hasText:label}).locator('strong').innerText()).replace(/[^\d.,-]/g,'').replace(',','.'));
- const geometry=async()=>{await page.locator('#u-map canvas').waitFor();assert.equal(await page.locator('canvas').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);};
+ const geometry=async()=>{await page.locator('#u-map canvas').waitFor();await page.waitForFunction(()=>document.querySelector('#u-map').dataset.layersState==='ready');assert.equal(await page.locator('canvas').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);};
  for(const width of[320,768,1280]){
   await page.setViewportSize({width,height:900});const query=new URLSearchParams({pack:'dev-mini',view:'analytics',...q});await page.goto(`${frontend}/?${query}`);
   await page.locator('#u-analytics-slot .analytics-kpis').waitFor();await geometry();assert.equal(await number('Всего грузов'),report.mvp.tonnage);assert.equal(await number('Затронуто грузов'),report.mvp.exposed);assert.equal(await number('Затронутых переходов'),report.mvp.affected_edges);assert.match(await page.locator('#u-provenance').innerText(),/синтетич/);await page.screenshot({path:`${output}/mvp-${width}.png`,fullPage:true});

@@ -16,8 +16,16 @@ const unavailable = state => ["unavailable", "unsupported"].includes(state);
 const EMPTY = emptyCollection();
 const el = (doc, tag, text, className) => {const n = doc.createElement(tag); if (text !== undefined) n.textContent = text; if (className) n.className = className; return n;};
 
-export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap, mountAnalytics = defaultAnalytics, window: win = doc.defaultView} = {}) {
+export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap, mountAnalytics = defaultAnalytics, measurePerformance = false, window: win = doc.defaultView} = {}) {
   const byId = id => doc.getElementById(`u-${id}`);
+  let performanceObserver;
+  if (measurePerformance && win.PerformanceObserver?.supportedEntryTypes.includes("longtask")) {
+    performanceObserver = new win.PerformanceObserver(list => {
+      const previous = Number(byId("app").dataset.maxLongTaskMs ?? 0);
+      byId("app").dataset.maxLongTaskMs = String(Math.max(previous, ...list.getEntries().map(entry => entry.duration)));
+    });
+    performanceObserver.observe({type:"longtask", buffered:true});
+  }
   const configResponse = await fetcher(new URL("./app-config.json", doc.baseURI), {cache: "no-store"});
   if (!configResponse.ok) throw Error("Настройки приложения недоступны. Повторите загрузку страницы.");
   const config = await configResponse.json();
@@ -29,12 +37,19 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   const store = controller.store, events = new AbortController();
   const listen = (target, name, fn) => target.addEventListener(name, fn, {signal: events.signal});
   const compactMedia = win.matchMedia("(max-width:600px)");
-  const compactLayers = () => {if (compactMedia.matches) doc.querySelector(".layer-control").open = false;};
+  const compactLayers = () => {if (compactMedia.matches) doc.querySelector(".layer-control").open = false; byId("map-legend").open = !compactMedia.matches;};
   compactLayers(); listen(compactMedia, "change", compactLayers);
-  listen(doc, "keydown", event => {if (event.key === "Escape") doc.querySelector(".layer-control").open = false;});
+  listen(doc, "keydown", event => {
+    if (event.key !== "Escape" || byId("about").open) return;
+    doc.querySelector(".layer-control").open = false;
+    if (compactMedia.matches) byId("map-legend").open = false;
+    if (store.get().map.pick || store.get().map.drawing) {const previous = store.get().map; event.preventDefault(); store.update(s => ({...s, map: {...s.map, pick: null, drawing: false, polygon: []}})); showPanel(true); byId(previous.drawing ? "draw" : `${previous.pick}-pick`).focus();}
+  });
   const fail = error => store.update({notice: error.message});
   const run = task => Promise.resolve().then(task).catch(fail);
   let adapter, analytics, disposed = false, mapContextKey, fittedPack, fittedRoute, fittedVariant, detailsMode = "about", selectedEdgeId = "";
+  const seenResponses = new WeakSet();
+  const responseForView = s => s.view === "scenarios" ? s.route.comparison ?? s.route.baseline : s.route.baseline;
   let previousRoads, roadsIndex = new Map(), previousOverrides, mapOverrides, mapOverrideRoads, editedCollection = EMPTY, routeKey, currentCollection = EMPTY, baselineCollection = EMPTY;
   let endpointKey, endpointCollection = EMPTY, connections = EMPTY, polygonKey, selection = EMPTY, coverageKey, coverage = EMPTY;
   const candidateRefs = new Map();
@@ -123,6 +138,20 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
       card.append(text); listen(card, "click", () => controller.selectVariant(key)); target.append(card);
     }
   }
+  function renderLegend(s) {
+    const layers = s.view === "analytics" && s.analytics.status === "ready" ? s.analytics.data?.layers : null;
+    const count = collection => collection?.features?.length ?? 0;
+    const visible = name => doc.querySelector(`[data-layer="${name}"]`)?.checked !== false;
+    const counts = {route:count(currentCollection), baseline:count(baselineCollection), connections:count(connections),
+      closures:s.view === "scenarios" && visible("edits") && s.scenario.overrides.filter(e => e.blocked).length, edits:s.view === "scenarios" && visible("edits") && s.scenario.overrides.filter(e => !e.blocked).length,
+      roads:visible("roads") && count(s.roads), hazards:visible("hazards") && count(layers?.hazards),
+      freight:visible("freight") && count(layers?.freight ?? layers?.zones), affected:visible("affected") && count(layers?.affected),
+      load:visible("load") && count(layers?.load), coverage:visible("coverage") && count(coverage)};
+    let available = false;
+    for (const row of doc.querySelectorAll("[data-legend]")) {row.hidden = !counts[row.dataset.legend]; available ||= !row.hidden;}
+    byId("map-legend").hidden = !available;
+    byId("hazard-legend").textContent = s.pack === "eu-nl-de-be-2024" ? "Центроиды GDACS" : "Геометрия угроз";
+  }
   function renderScenarios(s) {
     const endpointLabel = side => {const p = s.endpoints[side]; return p.selected?.label ?? (p.mode === "id" ? `ID ${p.text || "не задан"}` : p.lat && p.lon ? `${p.lat}, ${p.lon}` : "не выбрана");};
     byId("scenario-context").textContent = `A: ${endpointLabel("origin")}\nБ: ${endpointLabel("destination")}`;
@@ -141,7 +170,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     }
     const historical = s.route.historical;
     byId("scenario-status").textContent = s.scenario.error ?? (s.route.unreachable ? "После изменений маршрут недоступен. Сохранённый результат можно открыть по ссылке."
-      : historical ? `Сохранённый результат от ${historical.created_at}. Новый расчёт не выполнялся.` : s.scenario.status === "saved" ? "Прочитаны сохранённые изменения. Для нового расчёта нажмите кнопку ниже." : s.route.status === "loading" ? "Выполняется расчёт…" : s.scenario.record ? "Сценарий сохранён. Правки создадут новую копию." : "Изменения пока локальные.");
+      : historical ? `Сохранённый результат от ${historical.created_at}. Новый расчёт не выполнялся.` : s.scenario.status === "saved" ? "Прочитаны сохранённые изменения. Для нового расчёта нажмите кнопку ниже." : s.route.status === "loading" ? "Выполняется расчёт…" : s.scenario.record ? "Сценарий сохранён. Правки создадут новую копию." : !s.route.baseline ? "Сначала постройте базовый маршрут во вкладке «Маршрут»." : "Изменения пока локальные.");
     byId("scenario-status").dataset.state = s.scenario.error || s.route.unreachable ? "error" : "ready";
     value("scenario-name", s.scenario.name);
     byId("use-saved").hidden = !s.scenario.record || s.scenario.status !== "saved";
@@ -164,10 +193,10 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     if (!routeKey || nextRouteKey.some((x, i) => x !== routeKey[i])) {
       routeKey = nextRouteKey;
       const scenarioDraft = s.view === "scenarios" && (s.scenario.overrides.length || s.route.unreachable);
-      const active = s.route.comparison ?? (scenarioDraft ? null : s.route.baseline);
+      const active = s.view === "scenarios" ? s.route.comparison ?? (scenarioDraft ? null : s.route.baseline) : s.route.baseline;
       currentCollection = active ? {...routeCollection(active, graphVersion), features: routeCollection(active, graphVersion).features.filter(f => f.properties.variant === s.route.selected)} : EMPTY;
-      const baseline = s.route.comparison || scenarioDraft ? s.route.baseline : active;
-      baselineCollection = baseline ? {...routeCollection(baseline, graphVersion), features: routeCollection(baseline, graphVersion).features.filter(f => s.route.comparison || scenarioDraft ? f.properties.variant === s.route.selected : f.properties.variant !== s.route.selected)} : EMPTY;
+      const original = s.view === "scenarios" && (s.route.comparison || scenarioDraft), baseline = original ? s.route.baseline : active;
+      baselineCollection = baseline ? {...routeCollection(baseline, graphVersion), features: routeCollection(baseline, graphVersion).features.filter(f => original ? f.properties.variant === s.route.selected : f.properties.variant !== s.route.selected)} : EMPTY;
     }
     const nextEndpointKey = JSON.stringify([s.endpoints, s.route.resolution]);
     if (endpointKey !== nextEndpointKey) {
@@ -191,12 +220,13 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     const analytical = analyticIdentity && (!identity || (identity.graph_version === graphVersion
       && identity.network_release_id === s.capabilities?.graph?.network_release_id)) ? a?.layers : null;
     adapter.updateLayers({context, collections: {roads: s.roads?.graph_version === graphVersion ? s.roads : EMPTY,
-      coverage, route: currentCollection, baseline: baselineCollection, edits: editedCollection, endpoints: endpointCollection, connections, selection,
+      coverage, route: currentCollection, baseline: baselineCollection, edits: s.view === "scenarios" ? editedCollection : EMPTY, endpoints: endpointCollection, connections, selection,
       freight: analytical?.freight ?? EMPTY, zones: analytical?.zones ?? EMPTY, hazards: analytical?.hazards ?? EMPTY, affected: analytical?.affected ?? EMPTY, load: analytical?.load ?? EMPTY}});
     const packIdentity = `${s.pack}:${graphVersion}`;
     if (fittedPack !== packIdentity && s.capabilities?.coverage) {fittedPack = packIdentity; void adapter.ready.then(() => {if (!disposed && fittedPack === packIdentity) adapter.fitCoverage?.(s.capabilities.coverage.bbox);});}
-    const response = s.route.comparison ?? s.route.baseline;
-    if (response && (response !== fittedRoute || s.route.selected !== fittedVariant)) {fittedRoute = response; fittedVariant = s.route.selected; void adapter.ready.then(() => {if (!disposed && fittedRoute === response) adapter.fitRoute(response[s.route.selected]?.geometry);});}
+    const response = responseForView(s), unseen = response && !seenResponses.has(response);
+    if (s.route.baseline) seenResponses.add(s.route.baseline); if (s.route.comparison) seenResponses.add(s.route.comparison);
+    if (response && (unseen || s.route.selected !== fittedVariant)) {fittedRoute = response; fittedVariant = s.route.selected; void adapter.ready.then(() => {if (!disposed && fittedRoute === response && responseForView(store.get()) === response) adapter.fitRoute(response[s.route.selected]?.geometry);});}
   }
   function render(s) {
     for (const button of doc.querySelectorAll("[data-pack]")) button.setAttribute("aria-pressed", String(button.dataset.pack === s.pack));
@@ -210,11 +240,15 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     byId("calculate").disabled = s.capabilityStatus !== "ready" || s.capabilities?.capabilities.routing.state !== "ready" || s.route.status === "loading";
     byId("calculate").textContent = s.route.status === "loading" ? "Расчёт…" : "Построить маршрут";
     for (const id of ["route-diagnostics", "scenario-diagnostics"]) byId(id).disabled = !s.route.diagnostics || !s.roads;
-    byId("fit").disabled = !(s.route.comparison ?? s.route.baseline)?.[s.route.selected]?.geometry;
+    byId("fit").disabled = !responseForView(s)?.[s.route.selected]?.geometry;
     byId("route-status").dataset.state = s.route.error ? "error" : s.route.status;
     byId("route-status").textContent = s.route.error ?? (s.route.status === "loading" ? "Проверка координат и расчёт маршрута…" : s.route.status === "historical" ? "Прочитан сохранённый результат. Новый расчёт не выполнялся." : s.route.baseline ? "Маршрут рассчитан по выбранному графу." : s.capabilityError ?? "Выберите точки A и Б.");
     routeCards(byId("route-results"), s.route.baseline, s.route.selected);
-    if (s.route.resolution) for (const side of ["origin", "destination"]) {const snap = s.route.resolution[side]; byId(`${side}-status`).textContent += snap.valid ? ` Привязка: ${metres(snap.snap_distance_m)}; предел ${metres(snap.max_snap_distance_m)}.` : ` ${snap.reason?.message ?? "Точка отклонена"}`;}
+    if (s.route.resolution) for (const side of ["origin", "destination"]) {
+      const snap = s.route.resolution[side], letter = side === "origin" ? "A" : "Б";
+      const reason = {outside_coverage:`Точка ${letter} находится вне границы выбранной территории.`, snap_distance_exceeded:`Точка ${letter} дальше допустимого расстояния от сети (${metres(s.capabilities.endpoint_policy.max_snap_distance_m)}).`}[snap.reason?.code] ?? `Точка ${letter} отклонена.`;
+      byId(`${side}-status`).textContent += snap.valid ? ` Привязка: ${metres(snap.snap_distance_m)}; предел ${metres(snap.max_snap_distance_m)}.` : ` ${reason}`;
+    }
     renderScenarios(s);
     const labels = {routing: "Маршрутизация", geocoding: "Поиск адресов", analytics: "Аналитика", ml: "ML-риск"}; byId("capabilities").replaceChildren();
     for (const [key, title] of Object.entries(labels)) {const c = s.capabilities?.capabilities[key], row = el(doc, "div", undefined, "capability-row"); row.append(el(doc, "strong", title)); row.append(el(doc, "span", !c ? "Не проверено" : c.state === "ready" ? "Готово" : c.reasons.map(r => r.message).join("; "))); byId("capabilities").append(row);}
@@ -223,7 +257,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     byId("map-status").textContent = s.map.message; byId("retry-map").hidden = s.map.status !== "warning";
     const analyticalLayers = s.view === "analytics" && s.analytics.status === "ready" ? s.analytics.data?.layers : null;
     const layerState = {basemap:["Географическая подложка",config.map?.enabled !== false],roads:["Дорожная сеть",Boolean(s.roads?.features.length)],
-      hazards:["Угрозы / центроиды",Boolean(analyticalLayers?.hazards?.features.length)],edits:["Ручные изменения",Boolean(s.scenario.overrides.length)],
+      hazards:["Угрозы / центроиды",Boolean(analyticalLayers?.hazards?.features.length)],edits:["Ручные изменения",s.view === "scenarios" && Boolean(s.scenario.overrides.length)],
       freight:["Грузовые зоны",Boolean((analyticalLayers?.freight ?? analyticalLayers?.zones)?.features.length)],
       affected:["Затронутые дороги",Boolean(analyticalLayers?.affected?.features.length)],load:["Нагрузка по рёбрам",Boolean(analyticalLayers?.load?.features.length)],coverage:["Граница исходных координат",Boolean(s.capabilities?.coverage)]};
     for (const toggle of doc.querySelectorAll("[data-layer]")) {const [label,available]=layerState[toggle.dataset.layer];toggle.disabled=!available;toggle.parentElement.lastChild.textContent=` ${label}${available ? "" : " — нет активных данных"}`;}
@@ -235,12 +269,17 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
       for (const [amount, label] of rows) {const card = el(doc, "div", undefined, "map-metric"); card.append(el(doc, "strong", amount), el(doc, "span", label)); metrics.append(card);}
     }
     if (byId("about").open && detailsMode === "about") about(s);
-    try {renderMap(s);} catch (error) {byId("map-status").textContent = `Слой отклонён: ${error.message}`;}
+    try {renderMap(s); renderLegend(s);} catch (error) {byId("map-status").textContent = `Слой отклонён: ${error.message}`;}
   }
   const unsubscribe = store.subscribe(render);
   analytics = mountAnalytics({root: byId("analytics-slot"), store, api, showDetails: details, onNavigate: () => {const href = locationFor(store.get(), win.location.href); win.history.replaceState({}, "", href);}});
   for (const button of doc.querySelectorAll("[data-pack]")) listen(button, "click", () => run(() => controller.setPack(button.dataset.pack)));
-  for (const button of doc.querySelectorAll("[data-view]")) listen(button, "click", () => {controller.setView(button.dataset.view); showPanel(true);});
+  for (const button of doc.querySelectorAll("[data-view]")) listen(button, "click", () => {
+    const startedAt = win.performance.now(), pack = store.get().pack, view = button.dataset.view;
+    const cached = Boolean(store.get().roads) && (view !== "analytics" || store.get().analytics.status === "ready");
+    controller.setView(view); showPanel(true); byId("panel").scrollTop = 0;
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => {if (!disposed && store.get().pack === pack && store.get().view === view) Object.assign(byId("app").dataset, {viewSwitchMs:String(win.performance.now() - startedAt), viewSwitchCached:String(cached), measuredView:view});}));
+  });
   listen(byId("route-form"), "submit", event => {event.preventDefault(); void run(controller.calculate);});
   listen(byId("swap"), "click", controller.swap);
   for (const id of ["use-risk", "lambda"]) listen(byId(id), id === "lambda" ? "input" : "change", () => controller.setRisk(byId("use-risk").checked, byId("lambda").value));
@@ -258,7 +297,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   listen(byId("finish-draw"), "click", () => run(() => controller.polygon(store.get().map.polygon)));
   listen(byId("cancel-draw"), "click", () => store.update(s => ({...s, map: {...s.map, drawing: false, polygon: []}})));
   listen(byId("toggle-panel"), "click", () => showPanel(byId("app").classList.contains("panel-collapsed")));
-  listen(byId("fit"), "click", () => {if (win.matchMedia("(max-width:600px)").matches) showPanel(false); const s = store.get(), comparison = s.route.comparison ?? s.route.baseline; adapter?.fitRoute(comparison?.[s.route.selected]?.geometry);});
+  listen(byId("fit"), "click", () => {if (win.matchMedia("(max-width:600px)").matches) showPanel(false); const s = store.get(); adapter?.fitRoute(responseForView(s)?.[s.route.selected]?.geometry);});
   listen(byId("fullscreen"), "click", () => run(() => doc.fullscreenElement ? doc.exitFullscreen() : doc.querySelector(".map-area").requestFullscreen()));
   listen(byId("retry-map"), "click", () => adapter?.retryBasemap?.());
   listen(byId("about-open"), "click", () => {detailsMode = "about"; about(store.get()); byId("about").showModal();});
@@ -274,7 +313,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     for (const label of ["Путь / ребро", "Метры", "База", "Модель", "Ручной", "Итог", "Источник"]) head.append(el(doc, "th", label)); table.append(head);
     for (const scope of ["baseline", "scenario"]) for (const segment of envelope[scope]?.segments?.[s.route.selected] ?? []) {
       const row = el(doc, "tr"), pick = el(doc, "button", `${scope === "baseline" ? "Исходный" : "Сценарий"} ${segment.ordinal + 1}: ${segment.edge_id}`); pick.type = "button";
-      listen(pick, "click", () => {const context = {pack:s.pack, graphVersion:s.roads.graph_version, generation:s.generation, analyticsIdentity:s.view === "analytics" ? s.analytics.identity : null}; adapter?.updateLayers({context, collections:{selection:segmentCollection(segment)}}); adapter?.fitRoute(segment.geometry); byId("about").close(); value("edge",segment.edge_id);});
+      listen(pick, "click", () => {const context = {pack:s.pack, graphVersion:s.roads.graph_version, generation:s.generation, analyticsIdentity:s.view === "analytics" ? s.analytics.identity : null}; adapter?.updateLayers({context, collections:{selection:segmentCollection(segment)}}); adapter?.fitRoute(segment.geometry); byId("about").close(); value("edge",segment.edge_id); byId("edge").dispatchEvent(new Event("change"));});
       const cell=el(doc,"td"); cell.append(pick); row.append(cell);
       for (const v of [segment.distance_m, segment.base_risk, segment.model_risk ?? "—", segment.manual_risk ?? "Наследовать", segment.effective_risk, {base:"База",model:"Модель",scenario:"Ручной"}[segment.source]]) row.append(el(doc,"td",typeof v === "number" ? diagnosticFormat.format(v) : v)); table.append(row);
     }
@@ -288,11 +327,11 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
       onPoint(point) {const s = store.get(); if (s.map.drawing) {store.update(v => ({...v, map: {...v.map, polygon: [...v.map.polygon, [point.lon, point.lat]]}})); return true;} if (s.map.pick) {controller.pick(s.map.pick, point); showPanel(true); return true;} return false;},
       onEdge(id) {if (store.get().view === "scenarios") {value("edge", id); byId("edge").dispatchEvent(new Event("change"));}}});
     if (disposed) adapter.dispose(); else {render(store.get()); void adapter.ready.then(() => {if (!disposed) renderMap(store.get());});}
-    for (const toggle of doc.querySelectorAll("[data-layer]")) {adapter.setLayerVisibility(toggle.dataset.layer, toggle.checked); listen(toggle, "change", () => {adapter.setLayerVisibility(toggle.dataset.layer, toggle.checked); if (toggle.dataset.layer === "freight") adapter.setLayerVisibility("zones", toggle.checked);});}
+    for (const toggle of doc.querySelectorAll("[data-layer]")) {adapter.setLayerVisibility(toggle.dataset.layer, toggle.checked); listen(toggle, "change", () => {adapter.setLayerVisibility(toggle.dataset.layer, toggle.checked); if (toggle.dataset.layer === "freight") adapter.setLayerVisibility("zones", toggle.checked); renderLegend(store.get());});}
   } catch {store.update(s => ({...s, map: {...s.map, status: "error", message: "Карта WebGL недоступна. Форма, результаты и таблицы продолжают работать."}}));}
   await restored;
   if (store.get().restoration?.about) {detailsMode = "about"; about(store.get()); byId("about").showModal();}
-  function dispose() {if (disposed) return; disposed = true; events.abort(); unsubscribe(); analytics?.dispose(); controller.dispose(); adapter?.dispose();}
+  function dispose() {if (disposed) return; disposed = true; events.abort(); performanceObserver?.disconnect(); unsubscribe(); analytics?.dispose(); controller.dispose(); adapter?.dispose();}
   listen(win, "pagehide", event => {if (!event.persisted) dispose();});
   return {store, controller, dispose};
 }

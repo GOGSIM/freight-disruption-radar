@@ -13,12 +13,12 @@ export function mountMapControls({container, adapter, getRouteGeometry = () => n
   const names = {coverage: 'Граница территории', analytics: 'Аналитические области', roads: 'Дорожная сеть', hazards: 'Угрозы', closures: 'Перекрытия', baseline: 'Альтернативный маршрут', route: 'Основной маршрут', endpoints: 'Точки А и Б', selection: 'Выбранный объект'};
   for (const [name, item] of Object.entries(GROUPS)) {
     const label = doc.createElement('label'), input = doc.createElement('input');
-    input.type = 'checkbox'; input.checked = true; label.append(input, doc.createTextNode(names[name])); layers.append(label);
+    input.type = 'checkbox'; input.checked = true; label.append(input, doc.createTextNode(names[name] ?? item.label)); layers.append(label);
     const row = doc.createElement('div'), swatch = doc.createElement('span');
     row.className = 'fdr-legend-row';
     swatch.className = `fdr-swatch fdr-swatch-${name}`; swatch.style.setProperty('--swatch-color', item.color);
     if (item.dash) swatch.classList.add('fdr-dashed');
-    row.append(swatch, doc.createTextNode(names[name])); legend.append(row);
+    row.append(swatch, doc.createTextNode(names[name] ?? item.label)); legend.append(row);
     entries[name] = {label, input, row};
     listen(input, 'change', () => adapter.setLayerVisibility(name, input.checked));
   }

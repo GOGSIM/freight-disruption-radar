@@ -209,8 +209,8 @@ export function createController({api, store = createStore(), onNavigate = () =>
           || data.edge_ids.some(id => !isId(id))) throw Error("Выбор полигоном относится к другому snapshot.");
       if (!data.edge_ids.length) throw Error("Полигон не пересекает доступные дороги.");
       if (new Set(data.edge_ids).size !== data.edge_ids.length) throw Error("В выборе полигоном повторяются ID переходов.");
-      scenarioOverrides(state.roads, data.edge_ids.map(edge_id => ({edge_id, blocked: true, risk_override: null})));
       if (new Set([...workspaceState.overrides.map(e => e.edge_id), ...data.edge_ids]).size > 500) throw Error("Максимум 500 изменений. Уменьшите полигон.");
+      scenarioOverrides(state.roads, data.edge_ids.map(edge_id => ({edge_id, blocked: true, risk_override: null})));
       muted = true;
       try {for (const id of data.edge_ids) workspace.edit(id, true, null);} finally {muted = false; workspaceChanged(workspaceState, token);}
       store.update(s => ({...s, map: {...s.map, drawing: false, polygon: []}})); navigate(true);
@@ -235,7 +235,9 @@ export function createController({api, store = createStore(), onNavigate = () =>
       let target;
       try {target = readLocation(href);} catch (error) {store.update({notice: error.message}); return;}
       edited(); stopSearch("origin"); stopSearch("destination");
+      const previous = store.get();
       store.update({...initialState(target.pack, target.view),
+        generation: previous.generation + 1, map: {...previous.map, pick: null, drawing: false, polygon: []},
         ...(target.request ? {endpoints: endpointsFromRequest(target.request), useRisk: Boolean(target.request.risk_context), riskContext: target.request.risk_context ?? initialState().riskContext, lambda: String(target.request.risk_context?.risk_lambda ?? 2)} : {}),
         restoration: target, analytics: {...initialState().analytics, selection: target.analytics},
         notice: target.request || target.scenarioId ? "Ссылка восстановлена. Нажмите «Построить», чтобы выполнить новый расчёт." : null});

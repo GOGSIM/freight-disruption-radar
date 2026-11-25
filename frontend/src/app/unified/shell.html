@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Freight Disruption Radar</title>
-  <link rel="stylesheet" href="./maplibre-gl.css"><link rel="stylesheet" href="./modules/app/unified/styles.css">
+  <link rel="stylesheet" href="./maplibre-gl.css"><link rel="stylesheet" href="./modules/features/shared-map/shared-map.css"><link rel="stylesheet" href="./modules/app/unified/styles.css">
 </head>
 <body>
   <a class="skip" href="#u-panel">К рабочей панели</a>
@@ -95,7 +95,20 @@
         <label><input type="checkbox" data-layer="load">Нагрузка по рёбрам</label>
         <label><input type="checkbox" data-layer="coverage" checked> Граница исходных координат</label>
       </details>
-      <div class="floating map-legend"><span><i class="legend-line current"></i>Текущий маршрут</span><span><i class="legend-line baseline"></i>Альтернатива / baseline</span><span><i class="legend-line closure"></i>Ручное изменение</span><span><i class="legend-line connection"></i>Привязка к сети</span><span><i class="legend-line coverage"></i>Bbox исходной точки</span></div>
+      <details class="floating map-legend" id="u-map-legend" aria-label="Условные обозначения" open hidden>
+        <summary>Условные обозначения</summary>
+        <span data-legend="route"><i class="legend-line current"></i>Текущий маршрут</span>
+        <span data-legend="baseline"><i class="legend-line baseline"></i>Альтернатива / baseline</span>
+        <span data-legend="closures"><i class="legend-line closure"></i>Ручное перекрытие</span>
+        <span data-legend="edits"><i class="legend-line manual-risk"></i>Ручной риск</span>
+        <span data-legend="connections"><i class="legend-line connection"></i>Привязка к сети</span>
+        <span data-legend="roads"><i class="legend-line roads"></i>Дорожная сеть</span>
+        <span data-legend="hazards"><i class="legend-point"></i><b id="u-hazard-legend">Геометрия угроз</b></span>
+        <span data-legend="freight"><i class="legend-area"></i>Грузовые зоны</span>
+        <span data-legend="affected"><i class="legend-line affected"></i>Затронутые дороги</span>
+        <span data-legend="load"><i class="legend-line load"></i>Нагрузка по рёбрам</span>
+        <span data-legend="coverage"><i class="legend-line coverage"></i>Bbox исходной точки</span>
+      </details>
       <div class="map-actions"><button type="button" id="u-fit" class="floating">Показать весь маршрут</button><button type="button" id="u-fullscreen" class="floating" aria-label="Карта на весь экран">⛶</button></div>
       <div class="map-message"><span id="u-map-status" role="status">Загрузка карты…</span><button type="button" id="u-retry-map" class="link-button" hidden>Повторить</button></div>
     </section>

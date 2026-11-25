@@ -14,6 +14,7 @@ export async function buildUnifiedSite({root, apiUrl}) {
   await cp(resolve(dist, "demo.html"), resolve(dist, "learning-demo.html"));
   await cp(resolve(root, "src"), resolve(dist, "modules"), {recursive: true});
   await writeFile(resolve(dist, "index.html"), await readFile(resolve(root, "src/app/unified/shell.html"), "utf8"));
-  await writeFile(resolve(dist, "app-config.json"), JSON.stringify({apiUrl: raw, map: {enabled: process.env.VITE_BASEMAP_ENABLED !== "false"}}));
+  const mapConfig = JSON.parse(await readFile(resolve(dist, "shared-map-config.json"), "utf8"));
+  await writeFile(resolve(dist, "app-config.json"), JSON.stringify({apiUrl: raw, map: mapConfig.basemap}));
   for (const page of legacyPages) await writeFile(resolve(dist, page), legacyHtml);
 }
