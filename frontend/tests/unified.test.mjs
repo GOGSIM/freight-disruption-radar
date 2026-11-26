@@ -32,7 +32,7 @@ const response = (data, status = 200, headers = {}) => new Response(JSON.stringi
 const pending = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function harness({route, search, resolve: resolveOverride, selectionRelease = 1, selectionIds = ["101", "103"], roadData = roadsFixture, catalog = caps(), historical = null} = {}) {
+function harness({route, search, resolve: resolveOverride, selection, selectionRelease = 1, selectionIds = ["101", "103"], roadData = roadsFixture, catalog = caps(), historical = null} = {}) {
   const calls = [], saved = new Map();
   const record = {id: scenarioId, data_pack: catalog.id, graph_version: catalog.graph.graph_version, network_release_id: 1, name: "Закрытие",
     overrides: [{edge_id: "101", blocked: true, risk_override: null}], created_at: "2026-11-24T12:00:00Z"};
@@ -47,7 +47,10 @@ function harness({route, search, resolve: resolveOverride, selectionRelease = 1,
       return response({data_pack: catalog.id, query: u.searchParams.get("q"), provider: "demo-catalog", candidates: [{id: "demo:1", label: "Учебный терминал A", lat: 29.75, lon: -95.4, synthetic: true, coverage: "inside", source: {provider: "demo-catalog", attribution: "Synthetic", object_id: "1", attribution_url: null}}]});
     }
     if (path === "/route-endpoints/resolve") return resolveOverride ? resolveOverride(body) : response(resolution(body, catalog));
-    if (path === "/scenarios/resolve-edges") return response({data_pack: body.data_pack, graph_version: body.graph_version, network_release_id: selectionRelease, edge_ids: body.polygon ? selectionIds : body.edge_ids});
+    if (path === "/scenarios/resolve-edges") {
+      if (body.polygon && selection) return selection(body, options);
+      return response({data_pack: body.data_pack, graph_version: body.graph_version, network_release_id: selectionRelease, edge_ids: body.polygon ? selectionIds : body.edge_ids});
+    }
     if (path === "/scenarios" && body) {const value = {...body, id: scenarioId, created_at: record.created_at}; saved.set(scenarioId, value); return response(value, 201);}
     if (path === `/scenarios/${scenarioId}`) return response(saved.get(scenarioId));
     if (path === `/scenarios/${scenarioId}/results/${resultId}`) return response(historical);
@@ -78,6 +81,37 @@ test("capabilities preserve independent unknown/unavailable states and string gr
   assert.throws(() => validateCapabilities({...value, graph: {...value.graph, network_release_id: 1}}, "dev-mini"));
   assert.throws(() => validateCapabilities(value, "eu-nl-de-be-2024"));
   value.capabilities.analytics.reasons = []; assert.throws(() => validateCapabilities(value, "dev-mini"));
+});
+
+test("unknown routing loads geometry and permits an explicit native request without claiming readiness", async () => {
+  const catalog = caps(); catalog.ready = false;
+  catalog.capabilities.routing = {state:"unknown", reasons:[{code:"geometry_not_verified",message:"Geometry not verified"}]};
+  const h = harness({catalog}); await h.controller.loadPack();
+  assert.ok(h.controller.store.get().roads, "unknown geometry is verified by a real GET");
+  h.coordinates(); await h.controller.calculate();
+  assert.equal(h.calls.filter(c => c.path === "/routes/compare").length, 1);
+  assert.equal(h.controller.store.get().route.status, "ready");
+  assert.equal(h.controller.store.get().capabilities.ready, false);
+  assert.deepEqual(h.controller.store.get().capabilities.capabilities.routing, catalog.capabilities.routing);
+  h.controller.dispose();
+});
+
+test("an explicit unknown-routing request still propagates backend rejection", async () => {
+  const catalog = caps(); catalog.ready = false;
+  catalog.capabilities.routing = {state:"unknown",reasons:[{code:"geometry_not_verified",message:"Geometry not verified"}]};
+  const h = harness({catalog,route:() => response({error:{message:"Geometry snapshot is incompatible"}},503)});
+  await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  assert.equal(h.calls.filter(c => c.path === "/routes/compare").length,1);
+  assert.equal(h.controller.store.get().route.baseline,null);
+  assert.match(h.controller.store.get().route.error,/Geometry snapshot is incompatible/);
+  h.controller.dispose();
+});
+
+for (const state of ["unavailable", "unsupported"]) test(`${state} routing never attempts geometry, resolve or route`, async () => {
+  const catalog=caps(); catalog.ready=false; catalog.capabilities.routing={state,reasons:[{code:"not_available",message:"Native not available"}]};
+  const h=harness({catalog}); await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  assert.equal(h.calls.some(c=>["/roads","/route-endpoints/resolve","/routes/compare"].includes(c.path)),false);
+  assert.equal(h.controller.store.get().route.baseline,null); h.controller.dispose();
 });
 
 test("editing text, changing territory and swapping invalidate old routes and draft baseline", () => {
@@ -182,6 +216,65 @@ test("polygon selection uses server exact directed IDs and applies a bounded bat
   await h.controller.polygon([[-95.4,29.75],[-95.38,29.75],[-95.38,29.77]]);
   assert.deepEqual(h.controller.store.get().scenario.overrides.map(e => e.edge_id), ["101", "103"]);
   const sent = h.calls.find(c => c.path === "/scenarios/resolve-edges" && c.body.polygon); assert.deepEqual(sent.body.polygon.coordinates[0][0], [-95.4,29.75]); h.controller.dispose();
+});
+
+const vertices = [[-95.4,29.75],[-95.38,29.75],[-95.38,29.77]];
+const selectedEdges = ids => response({data_pack:"dev-mini",graph_version:roadsFixture.graph_version,network_release_id:1,edge_ids:ids});
+
+test("reset invalidates a pending polygon even if transport ignores abort; only subsequent explicit edits are saved", async () => {
+  const deferred=pending(), h=harness({selection:()=>deferred.promise});
+  await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  const baseline=h.controller.store.get().route.baseline;
+  h.controller.edit("107",true,null);
+  h.controller.store.update(s=>({...s,map:{...s.map,drawing:true,polygon:vertices}}));
+  const work=h.controller.polygon(vertices); await tick();
+  h.controller.resetScenario();
+  assert.deepEqual(h.controller.store.get().scenario.overrides,[]);
+  deferred.resolve(selectedEdges(["101","103"])); await work;
+  assert.deepEqual(h.controller.store.get().scenario.overrides,[]);
+  assert.equal(h.controller.store.get().route.baseline,baseline);
+  assert.equal(h.controller.store.get().map.drawing,false);
+  assert.deepEqual(h.controller.store.get().map.polygon,[]);
+  assert.equal(h.calls.find(c=>c.path==="/scenarios/resolve-edges"&&c.body.polygon).signal.aborted,true);
+  h.controller.edit("103",false,"0"); await h.controller.applyScenario("Only my new edit");
+  assert.deepEqual(h.calls.find(c=>c.path==="/scenarios"&&c.body).body.overrides,[{edge_id:"103",blocked:false,risk_override:0}]);
+  h.controller.dispose();
+});
+
+test("cancelled polygon failures are ignored and cannot replace current UI state", async () => {
+  const deferred=pending(), h=harness({selection:()=>deferred.promise});
+  await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  h.controller.startDrawing(); const work=h.controller.polygon(vertices); await tick();
+  h.controller.cancelDrawing(); deferred.resolve(response({error:{message:"Delayed selection failure"}},503));
+  await work; assert.deepEqual(h.controller.store.get().scenario.overrides,[]);
+  assert.equal(h.controller.store.get().notice,null); assert.equal(h.controller.store.get().map.drawing,false);
+  h.controller.dispose();
+});
+
+test("a newer polygon supersedes a late selection and cancellation preserves existing manual edits", async () => {
+  const first=pending(); let count=0;
+  const h=harness({selection:()=>++count===1?first.promise:Promise.resolve(selectedEdges(["103"]))});
+  await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  h.controller.edit("107",false,"0"); h.controller.startDrawing();
+  const old=h.controller.polygon(vertices); await tick();
+  h.controller.startDrawing(); await h.controller.polygon(vertices);
+  first.resolve(selectedEdges(["101"])); await old;
+  assert.deepEqual(h.controller.store.get().scenario.overrides.map(e=>e.edge_id),["103","107"]);
+  h.controller.cancelDrawing(); assert.equal(h.controller.store.get().scenario.overrides.find(e=>e.edge_id==="107").risk_override,0);
+  h.controller.dispose();
+});
+
+for (const action of ["endpoint", "pack", "view", "dispose"]) test(`polygon result is ignored after ${action} changes its context`, async () => {
+  const deferred=pending(),h=harness({selection:()=>deferred.promise});
+  await h.controller.loadPack(); h.coordinates(); await h.controller.calculate();
+  h.controller.startDrawing(); const work=h.controller.polygon(vertices); await tick();
+  if(action==="endpoint") h.controller.updateEndpoint("origin",{lat:"29.76"});
+  else if(action==="pack") await h.controller.setPack("eu-nl-de-be-2024");
+  else if(action==="view") h.controller.setView("analytics");
+  else h.controller.dispose();
+  deferred.resolve(selectedEdges(["101","103"])); await work;
+  assert.deepEqual(h.controller.store.get().scenario.overrides,[]);
+  if(action!=="dispose") h.controller.dispose();
 });
 
 test("polygon rejects 501 edits atomically and accepts exactly 500 including an existing edit", async () => {

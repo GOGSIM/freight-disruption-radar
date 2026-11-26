@@ -1,6 +1,6 @@
 import {createApi} from "./api.js";
 import {createController} from "./controller.js";
-import {PACKS, coordinate} from "./contracts.js";
+import {PACKS, coordinate, canRequestRouting} from "./contracts.js";
 import {locationFor} from "./navigation.js";
 import {createMap as defaultMap} from "./map-host.js";
 import {mountAnalytics as defaultAnalytics} from "./analytics-slot.js";
@@ -43,7 +43,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     if (event.key !== "Escape" || byId("about").open) return;
     doc.querySelector(".layer-control").open = false;
     if (compactMedia.matches) byId("map-legend").open = false;
-    if (store.get().map.pick || store.get().map.drawing) {const previous = store.get().map; event.preventDefault(); store.update(s => ({...s, map: {...s.map, pick: null, drawing: false, polygon: []}})); showPanel(true); byId(previous.drawing ? "draw" : `${previous.pick}-pick`).focus();}
+    if (store.get().map.pick || store.get().map.drawing) {const previous = store.get().map; event.preventDefault(); controller.cancelDrawing(); store.update(s => ({...s, map: {...s.map, pick: null}})); showPanel(true); byId(previous.drawing ? "draw" : `${previous.pick}-pick`).focus();}
   });
   const fail = error => store.update({notice: error.message});
   const run = task => Promise.resolve().then(task).catch(fail);
@@ -237,7 +237,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     for (const side of ["origin", "destination"]) renderEndpoint(s, side);
     byId("use-risk").checked = s.useRisk; byId("use-risk").disabled = s.pack !== "dev-mini" || unavailable(s.capabilities?.capabilities.ml.state); value("lambda", s.lambda);
     byId("risk-note").textContent = s.pack === "dev-mini" ? "Только учебный маршрутный ML-контекст. Базовый риск непрогнозируемых рёбер наследуется; ноль не означает безопасность." : "Для выбранной территории ML-риск недоступен. Кратчайший путь работает независимо.";
-    byId("calculate").disabled = s.capabilityStatus !== "ready" || s.capabilities?.capabilities.routing.state !== "ready" || s.route.status === "loading";
+    byId("calculate").disabled = s.capabilityStatus !== "ready" || !canRequestRouting(s.capabilities) || s.route.status === "loading";
     byId("calculate").textContent = s.route.status === "loading" ? "Расчёт…" : "Построить маршрут";
     for (const id of ["route-diagnostics", "scenario-diagnostics"]) byId(id).disabled = !s.route.diagnostics || !s.roads;
     byId("fit").disabled = !responseForView(s)?.[s.route.selected]?.geometry;
@@ -293,9 +293,9 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   listen(byId("open-saved"), "click", () => run(() => controller.readSaved(byId("saved-id").value.trim(), byId("result-id").value.trim() || null)));
   listen(byId("use-saved"), "click", () => run(controller.useSavedEdits));
   listen(byId("reload"), "click", () => run(controller.reload));
-  listen(byId("draw"), "click", () => {store.update(s => ({...s, map: {...s.map, drawing: true, polygon: [], pick: null}})); if (win.matchMedia("(max-width:600px)").matches) showPanel(false);});
+  listen(byId("draw"), "click", () => {controller.startDrawing(); if (win.matchMedia("(max-width:600px)").matches) showPanel(false);});
   listen(byId("finish-draw"), "click", () => run(() => controller.polygon(store.get().map.polygon)));
-  listen(byId("cancel-draw"), "click", () => store.update(s => ({...s, map: {...s.map, drawing: false, polygon: []}})));
+  listen(byId("cancel-draw"), "click", controller.cancelDrawing);
   listen(byId("toggle-panel"), "click", () => showPanel(byId("app").classList.contains("panel-collapsed")));
   listen(byId("fit"), "click", () => {if (win.matchMedia("(max-width:600px)").matches) showPanel(false); const s = store.get(); adapter?.fitRoute(responseForView(s)?.[s.route.selected]?.geometry);});
   listen(byId("fullscreen"), "click", () => run(() => doc.fullscreenElement ? doc.exitFullscreen() : doc.querySelector(".map-area").requestFullscreen()));

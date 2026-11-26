@@ -6,6 +6,8 @@ export const PACKS = Object.freeze({
   "eu-nl-de-be-2024": {label: "Европа", synthetic: false},
 });
 export const VIEWS = Object.freeze(["route", "scenarios", "analytics"]);
+export const canRequestRouting = capabilities => Boolean(capabilities?.graph)
+  && ["ready", "unknown"].includes(capabilities.capabilities.routing.state);
 export const isUuid = value => typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export const isId = value => typeof value === "string" && value.length <= 20
   && /^(?:0|[1-9]\d*|-[1-9]\d*)$/.test(value) && BigInt(value) >= -(2n ** 63n) && BigInt(value) < 2n ** 63n;

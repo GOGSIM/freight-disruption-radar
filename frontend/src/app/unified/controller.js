@@ -1,5 +1,5 @@
 import {createStore, initialState, changePack, changeEndpoint, swapEndpoints, invalidateRoute, blankEndpoint, blankRoute, blankScenario} from "./state.js";
-import {routeRequest, identityHeaders, validateResolution, isUuid, isId} from "./contracts.js";
+import {routeRequest, identityHeaders, validateResolution, isUuid, isId, canRequestRouting} from "./contracts.js";
 import {readLocation, endpointsFromRequest} from "./navigation.js";
 import {createScenarioWorkspace, scenarioOverrides} from "../../features/scenarios/scenario-workspace.js";
 import {routeCollection} from "../../features/map/road-map.js";
@@ -12,10 +12,13 @@ const canonical = value => JSON.stringify(value, function(_key, item) {
 export function createController({api, store = createStore(), onNavigate = () => {}, diagnostics = false}) {
   let disposed = false, packEpoch = 0, routeEpoch = 0, restoreEpoch = 0, activePack, activeRoute, activeRestore;
   let workspace = null, workspaceState = null, muted = false;
+  let polygonEpoch = 0, activePolygon;
   const searches = {origin: {epoch: 0}, destination: {epoch: 0}};
   const live = (pack, epoch) => !disposed && store.get().pack === pack && packEpoch === epoch;
   const navigate = replace => onNavigate(store.get(), replace);
-  function stopRoute() {routeEpoch++; activeRoute?.abort(); workspace?.dispose(); workspace = null; workspaceState = null;}
+  function stopPolygon() {polygonEpoch++; activePolygon?.abort(); activePolygon = null;}
+  function cancelDrawing() {stopPolygon(); store.update(s => ({...s, map: {...s.map, drawing: false, polygon: []}}));}
+  function stopRoute() {stopPolygon(); routeEpoch++; activeRoute?.abort(); workspace?.dispose(); workspace = null; workspaceState = null;}
   function stopSearch(side) {searches[side].epoch++; searches[side].active?.abort();}
   function edited() {stopRoute(); activeRestore?.abort(); restoreEpoch++;}
   const updateEndpoint = (side, fields) => {edited(); stopSearch(side); store.update(s => changeEndpoint(s, side, fields)); navigate(true);};
@@ -28,7 +31,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
       const caps = await api.capabilities(pack, activePack.signal);
       if (!live(pack, epoch)) return;
       store.update(s => ({...s, capabilities: caps, capabilityStatus: "ready", useRisk: s.useRisk && !["unsupported", "unavailable"].includes(caps.capabilities.ml.state)}));
-      if (caps.graph && caps.capabilities.routing.state === "ready") {
+      if (canRequestRouting(caps)) {
         const roads = await api.roads(pack, caps, activePack.signal);
         if (live(pack, epoch)) store.update({roads});
       }
@@ -56,7 +59,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
     let request;
     try {
       request = routeRequest(before);
-      if (caps?.capabilities.routing.state !== "ready") throw Error("Маршрутизатор не готов. Повторно загрузите территорию.");
+      if (!canRequestRouting(caps)) throw Error("Маршрутизатор не готов. Повторно загрузите территорию.");
       identityHeaders(caps, Boolean(request.origin));
     } catch (error) {
       edited(); store.update(s => ({...invalidateRoute(s), route: {...blankRoute(), status: "error", error: error.message}})); return;
@@ -157,6 +160,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
     },
     setView(view) {
       if (!["route", "scenarios", "analytics"].includes(view)) throw Error("Неизвестная вкладка.");
+      if (view !== store.get().view) cancelDrawing();
       store.update({view}); navigate(false);
     },
     updateEndpoint,
@@ -196,14 +200,24 @@ export function createController({api, store = createStore(), onNavigate = () =>
       if (["unavailable", "unsupported"].includes(admission.state)) throw Error("Это изменение недоступно в текущем окружении.");
       workspace.edit(edgeId, blocked, risk); navigate(true);
     },
+    startDrawing() {stopPolygon(); store.update(s => ({...s, map: {...s.map, drawing: true, polygon: [], pick: null}}));},
+    cancelDrawing,
     async polygon(vertices) {
+      stopPolygon();
       if (!workspaceState?.baseline || vertices.length < 3) throw Error("Сначала постройте маршрут и выберите не менее трёх вершин.");
       const token = routeEpoch, state = store.get();
+      const selectionToken = polygonEpoch;
+      const current = () => !disposed && token === routeEpoch && selectionToken === polygonEpoch;
       if (["unavailable", "unsupported"].includes(state.capabilities.capabilities.scenarios.blocking.state)) throw Error("Блокировки недоступны для этой территории.");
       const polygon = {type: "Polygon", coordinates: [[...vertices, vertices[0]]]};
-      const {data} = await api.json("/scenarios/resolve-edges", {body: {data_pack: state.pack,
-        graph_version: state.capabilities.graph.graph_version, edge_ids: [], polygon}, signal: activeRoute?.signal});
-      if (disposed || token !== routeEpoch) return;
+      activePolygon = new AbortController();
+      let data;
+      try {
+        ({data} = await api.json("/scenarios/resolve-edges", {body: {data_pack: state.pack,
+          graph_version: state.capabilities.graph.graph_version, edge_ids: [], polygon}, signal: activePolygon.signal}));
+      } catch (error) {if (!current()) return; throw error;}
+      finally {if (current()) activePolygon = null;}
+      if (!current()) return;
       if (data.data_pack !== state.pack || data.graph_version !== state.capabilities.graph.graph_version
           || String(data.network_release_id) !== state.capabilities.graph.network_release_id || !Array.isArray(data.edge_ids)
           || data.edge_ids.some(id => !isId(id))) throw Error("Выбор полигоном относится к другому snapshot.");
@@ -215,11 +229,12 @@ export function createController({api, store = createStore(), onNavigate = () =>
       try {for (const id of data.edge_ids) workspace.edit(id, true, null);} finally {muted = false; workspaceChanged(workspaceState, token);}
       store.update(s => ({...s, map: {...s.map, drawing: false, polygon: []}})); navigate(true);
     },
-    resetScenario() {if (workspace) workspace.reset(); else store.update({scenario: blankScenario(), route: blankRoute()}); navigate(true);},
+    resetScenario() {cancelDrawing(); if (workspace) workspace.reset(); else store.update({scenario: blankScenario(), route: blankRoute()}); navigate(true);},
     async applyScenario(name) {
       if (!workspaceState?.baseline) throw Error("Сначала постройте базовый маршрут. Сохранённая история не пересчитывается автоматически.");
       const caps = store.get().capabilities.capabilities.scenarios;
       if (["unsupported", "unavailable"].includes(caps.write.state)) throw Error("Сохранение сценариев сейчас недоступно.");
+      cancelDrawing();
       store.update(s => ({...s, scenario: {...s.scenario, name}}));
       await workspace.apply(name); navigate(true);
     },
