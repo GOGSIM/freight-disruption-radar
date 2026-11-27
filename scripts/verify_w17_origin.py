@@ -1002,6 +1002,7 @@ raise SystemExit(pytest.main(sys.argv[1:]))
         "backend/tests/" + name + ".py"
         for name in (
             "test_w17_origin",
+            "test_road_responses",
             "test_route_endpoints",
             "test_geocoding_api",
             "test_data_pack_capabilities",
