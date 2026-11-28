@@ -10,7 +10,7 @@ export function mountMapControls({container, adapter, getRouteGeometry = () => n
   const legendHeading = doc.createElement('summary'); legendHeading.textContent = 'Условные обозначения'; legend.append(legendHeading);
   const listeners = [], entries = {};
   const listen = (el, event, fn) => { el.addEventListener(event, fn); listeners.push(() => el.removeEventListener(event, fn)); };
-  const names = {coverage: 'Граница территории', analytics: 'Аналитические области', roads: 'Дорожная сеть', hazards: 'Угрозы', closures: 'Перекрытия', baseline: 'Альтернативный маршрут', route: 'Основной маршрут', endpoints: 'Точки А и Б', selection: 'Выбранный объект'};
+  const names = {coverage: 'Граница территории', analytics: 'Аналитические области', roads: 'Дорожная сеть', loads: 'Нагрузка рёбер', affected: 'Затронутые участки', hazards: 'Угрозы', closures: 'Перекрытия', baseline: 'Альтернативный маршрут', route: 'Основной маршрут', endpoints: 'Точки А и Б', selection: 'Выбранный объект'};
   for (const [name, item] of Object.entries(GROUPS)) {
     const label = doc.createElement('label'), input = doc.createElement('input');
     input.type = 'checkbox'; input.checked = true; label.append(input, doc.createTextNode(names[name] ?? item.label)); layers.append(label);
@@ -19,7 +19,7 @@ export function mountMapControls({container, adapter, getRouteGeometry = () => n
     swatch.className = `fdr-swatch fdr-swatch-${name}`; swatch.style.setProperty('--swatch-color', item.color);
     if (item.dash) swatch.classList.add('fdr-dashed');
     row.append(swatch, doc.createTextNode(names[name] ?? item.label)); legend.append(row);
-    entries[name] = {label, input, row};
+    entries[name] = {label, input, row, swatch};
     listen(input, 'change', () => adapter.setLayerVisibility(name, input.checked));
   }
   const fit = doc.createElement('button'); fit.type = 'button'; fit.className = 'fdr-fit'; fit.textContent = '⛶  Показать весь маршрут';
@@ -28,6 +28,7 @@ export function mountMapControls({container, adapter, getRouteGeometry = () => n
   const text = doc.createElement('span'), retry = doc.createElement('button'); retry.type = 'button'; retry.textContent = 'Повторить'; retry.hidden = true;
   listen(retry, 'click', () => adapter.retryBasemap()); status.append(text, retry);
   const unsubscribe = adapter.subscribe(state => {
+    if(state.roads) entries.roads.swatch.style.setProperty('--swatch-color', state.demoNodes?.count ? GROUPS.demoNodes.color : GROUPS.roads.color);
     let visibleCount = 0;
     for (const [name, {count, visible}] of Object.entries(state)) {
       const e = entries[name]; e.input.checked = visible; e.label.hidden = count === 0;

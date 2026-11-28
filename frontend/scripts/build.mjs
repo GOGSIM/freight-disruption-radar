@@ -625,6 +625,10 @@ await copyFile(resolve(root, "src/features/eu-map/eu-map.js"), resolve(root, "di
 
 const mapMode = process.env.VITE_MAP_MODE ?? "api";
 if (!["preview", "api"].includes(mapMode)) throw new Error("VITE_MAP_MODE must be preview or api");
+// W17 shared map module and integration preview.
+const { buildSharedMap } = await import("./shared-map-build.mjs");
+await buildSharedMap(root);
+
 const mapConfig = { apiUrl, mode: mapMode, routeContext: mapMode === "preview"
   ? buildRouteRequest("zone-west", "zone-east").risk_context
   : routeRequest.risk_context };
