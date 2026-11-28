@@ -187,9 +187,9 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     const doc = map.getContainer().ownerDocument;
     const card = doc.createElement('div'); card.className = 'fdr-popup';
     const title = doc.createElement('strong'); title.textContent = GROUPS[name]?.label ?? 'Объект'; card.append(title);
-    for (const key of ['name', 'label', 'id', 'edge_id', 'node_id', 'source', 'source_code', 'geometry_method', 'type', 'start_at', 'end_at', 'computed_at', 'tonnage', 'risk_override', 'snap_distance_m']) {
+    for (const key of ['name', 'label', 'id', 'edge_id', 'node_id', 'source', 'source_code', 'geometry_method', 'type', 'start_at', 'end_at', 'computed_at', 'zone_id', 'source_record_id', 'outbound_tonnage', 'tonnage', 'risk_override', 'snap_distance_m']) {
       if (f.properties?.[key] == null) continue;
-      const row = doc.createElement('p'); const labels = {name: 'Название', label: 'Объект', id: 'ID', edge_id: 'Ребро', node_id: 'Узел', source: 'Источник', source_code: 'Источник', geometry_method: 'Геометрия', type: 'Тип', start_at: 'Начало события', end_at: 'Окончание', computed_at: 'Расчёт', tonnage: 'Нагрузка по ребру, т', risk_override: 'Ручной риск', snap_distance_m: 'Привязка, м'}; row.textContent = `${labels[key]}: ${String(f.properties[key]).slice(0, 400)}`; card.append(row);
+      const row = doc.createElement('p'); const labels = {name: 'Название', label: 'Объект', id: 'ID', edge_id: 'Ребро', node_id: 'Узел', source: 'Источник', source_code: 'Источник', geometry_method: 'Геометрия', type: 'Тип', start_at: 'Начало события', end_at: 'Окончание', computed_at: 'Расчёт', zone_id: 'Зона', source_record_id: 'Запись источника', outbound_tonnage: 'Исходящий объём, т', tonnage: 'Нагрузка по ребру, т', risk_override: 'Ручной риск', snap_distance_m: 'Привязка, м'}; row.textContent = `${labels[key]}: ${String(f.properties[key]).slice(0, 400)}`; card.append(row);
     }
     if (name === 'coverage') { const p = doc.createElement('p'); p.textContent = 'Bbox не гарантирует наличие дороги или маршрута.'; card.append(p); }
     if (name === 'hazards' && context?.pack === 'eu-nl-de-be-2024') { const p = doc.createElement('p'); p.textContent = 'Центроид GDACS, не контур затопления. Воздействие на дорогу не рассчитано.'; card.append(p); }

@@ -5,8 +5,13 @@ export async function buildSharedMap(root) {
   const source = resolve(root, 'src/features/shared-map'), dist = resolve(root, 'dist');
   for (const name of ['shared-map.js', 'map-controls.js', 'shared-map-preview.js', 'shared-map.css', 'shared-map-preview.html']) {
     const text = (await readFile(resolve(source, name), 'utf8'))
-      .replaceAll('../map/road-map.js', './road-map.js').replaceAll('../hazards/hazard-map.js', './hazard-map.js');
+      .replaceAll('../unified-analytics/analytics-view.js', './analytics-view.js').replaceAll('../map/road-map.js', './road-map.js').replaceAll('../hazards/hazard-map.js', './hazard-map.js');
     await writeFile(resolve(dist, name), text);
+  }
+  for (const name of ['analytics-model.js','analytics-view.js','analytics-view.css']) {
+    let content=await readFile(resolve(root,'src/features/unified-analytics',name),'utf8');
+    for (const [a,b] of [['../freight/analytics.js','./analytics.js'],['../international/international.js','./international.js'],['../mvp/mvp.js','./mvp.js'],['../hazards/hazard-map.js','./hazard-map.js']]) content=content.replaceAll(a,b);
+    await writeFile(resolve(dist,name),content);
   }
   await copyFile(resolve(source, 'coverage.json'), resolve(dist, 'shared-map-coverage.json'));
   const enabled = process.env.VITE_MAP_BASEMAP_ENABLED !== 'false';

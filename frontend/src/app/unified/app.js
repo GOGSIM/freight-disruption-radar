@@ -5,7 +5,6 @@ import {locationFor} from "./navigation.js";
 import {createMap as defaultMap} from "./map-host.js";
 import {mountAnalytics as defaultAnalytics} from "./analytics-slot.js";
 import {emptyCollection, routeCollection} from "../../features/map/road-map.js";
-import {totals} from "../../features/mvp/mvp.js";
 import {validateDiagnostics, segmentCollection} from "../../features/routing/risk-segments.js";
 import {validateRouteRequest} from "../../features/routing/route-planner.js";
 
@@ -138,8 +137,16 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
       card.append(text); listen(card, "click", () => controller.selectVariant(key)); target.append(card);
     }
   }
+  function analyticsLayers(s, graphVersion = s.route.historical?.graph_version ?? s.capabilities?.graph?.graph_version) {
+    if (s.view !== "analytics" || s.analytics.status !== "ready" || !graphVersion) return null;
+    const snapshot = s.analytics.data;
+    const identity = snapshot?.context;
+    if (identity && (identity.graph_version !== graphVersion
+      || identity.network_release_id !== s.capabilities?.graph?.network_release_id)) return null;
+    return snapshot?.layers ?? null;
+  }
   function renderLegend(s) {
-    const layers = s.view === "analytics" && s.analytics.status === "ready" ? s.analytics.data?.layers : null;
+    const layers = analyticsLayers(s);
     const count = collection => collection?.features?.length ?? 0;
     const visible = name => doc.querySelector(`[data-layer="${name}"]`)?.checked !== false;
     const counts = {route:count(currentCollection), baseline:count(baselineCollection), connections:count(connections),
@@ -216,9 +223,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
       mapOverrides = s.scenario.overrides; mapOverrideRoads = s.roads;
       editedCollection = {type: "FeatureCollection", features: s.scenario.overrides.map(e => {const f = roadsIndex.get(e.edge_id); return f ? {...f, properties: {...f.properties, ...e}} : null;}).filter(Boolean)};
     }
-    const a = s.analytics.data, identity = a?.context;
-    const analytical = analyticIdentity && (!identity || (identity.graph_version === graphVersion
-      && identity.network_release_id === s.capabilities?.graph?.network_release_id)) ? a?.layers : null;
+    const analytical = analyticsLayers(s, graphVersion);
     adapter.updateLayers({context, collections: {roads: s.roads?.graph_version === graphVersion ? s.roads : EMPTY,
       coverage, route: currentCollection, baseline: baselineCollection, edits: s.view === "scenarios" ? editedCollection : EMPTY, endpoints: endpointCollection, connections, selection,
       freight: analytical?.freight ?? EMPTY, zones: analytical?.zones ?? EMPTY, hazards: analytical?.hazards ?? EMPTY, affected: analytical?.affected ?? EMPTY, load: analytical?.load ?? EMPTY}});
@@ -255,7 +260,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     if (s.capabilities && !s.capabilities.endpoint_policy) byId("capabilities").append(el(doc, "p", "Привязка координат не настроена. Диагностический ввод ID узлов остаётся доступен.", "hint"));
     byId("map-context").textContent = s.map.pick ? `Выберите точку ${s.map.pick === "origin" ? "A" : "Б"} на карте.` : s.map.drawing ? "Кликните вершины области, затем замкните полигон." : s.pack === "dev-mini" ? "Учебная территория. Данные не описывают реальную ситуацию." : s.pack === "osm-houston-downtown" ? "Houston downtown extract. Маршруты только в доступной сети." : "EU major-road corridor. ML-риск недоступен.";
     byId("map-status").textContent = s.map.message; byId("retry-map").hidden = s.map.status !== "warning";
-    const analyticalLayers = s.view === "analytics" && s.analytics.status === "ready" ? s.analytics.data?.layers : null;
+    const analyticalLayers = analyticsLayers(s);
     const layerState = {basemap:["Географическая подложка",config.map?.enabled !== false],roads:["Дорожная сеть",Boolean(s.roads?.features.length)],
       hazards:["Угрозы / центроиды",Boolean(analyticalLayers?.hazards?.features.length)],edits:["Ручные изменения",s.view === "scenarios" && Boolean(s.scenario.overrides.length)],
       freight:["Грузовые зоны",Boolean((analyticalLayers?.freight ?? analyticalLayers?.zones)?.features.length)],
@@ -263,16 +268,14 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     for (const toggle of doc.querySelectorAll("[data-layer]")) {const [label,available]=layerState[toggle.dataset.layer];toggle.disabled=!available;toggle.parentElement.lastChild.textContent=` ${label}${available ? "" : " — нет активных данных"}`;}
     const metrics = byId("map-metrics"); metrics.replaceChildren(); metrics.hidden = s.view !== "analytics" || s.analytics.status !== "ready";
     if (!metrics.hidden && s.analytics.data) {
-      const data = s.analytics.data, t = s.pack === "dev-mini" ? totals(data.exposure) : null;
-      const rows = t ? [[`${nf.format(t.tonnage)} т`, "Всего грузов · учебные данные"], [data.exposure.temporal_overlap ? `${nf.format(t.exposed)} т` : "Периоды различаются", "Затронутые грузы"], [String(t.flows), "Уникальных грузопотоков"]]
-        : [[`${nf.format(data.total_tonnage)} т`, "Закреплённый срез Eurostat"], [String(data.layers.hazards.total), "Центроидов GDACS"], ["Нет данных", "Денежная стоимость (NULL)"]];
+      const rows = s.analytics.data.metrics.map(({value, unit, label}) => [value === null ? "Нет данных" : `${nf.format(value)}${unit ? " " + unit : ""}`, label]);
       for (const [amount, label] of rows) {const card = el(doc, "div", undefined, "map-metric"); card.append(el(doc, "strong", amount), el(doc, "span", label)); metrics.append(card);}
     }
     if (byId("about").open && detailsMode === "about") about(s);
     try {renderMap(s); renderLegend(s);} catch (error) {byId("map-status").textContent = `Слой отклонён: ${error.message}`;}
   }
   const unsubscribe = store.subscribe(render);
-  analytics = mountAnalytics({root: byId("analytics-slot"), store, api, showDetails: details, onNavigate: () => {const href = locationFor(store.get(), win.location.href); win.history.replaceState({}, "", href);}});
+  analytics = mountAnalytics({root: byId("analytics-slot"), store, api, fetcher, onNavigate: () => {const href = locationFor(store.get(), win.location.href); win.history.replaceState({}, "", href);}});
   for (const button of doc.querySelectorAll("[data-pack]")) listen(button, "click", () => run(() => controller.setPack(button.dataset.pack)));
   for (const button of doc.querySelectorAll("[data-view]")) listen(button, "click", () => {
     const startedAt = win.performance.now(), pack = store.get().pack, view = button.dataset.view;

@@ -1,12 +1,14 @@
+import {mountAnalyticsView} from '../unified-analytics/analytics-view.js';
 import * as maplibre from './maplibre-gl.mjs';
 import { createMap } from './shared-map.js';
 import { mountMapControls } from './map-controls.js';
 import { routeCollection } from './road-map.js';
 import { hazardCollection } from './hazard-map.js';
 const $ = s => document.querySelector(s);
+let analyticsView, activeView='map';
 let adapter, controls, active, generation = 0, route = null, disposed = false, pack = 'dev-mini';
 const startup = new AbortController();
-window.addEventListener('pagehide', e => { if (!e.persisted) { disposed = true; startup.abort(); active?.abort(); controls?.dispose(); adapter?.dispose(); } });
+window.addEventListener('pagehide', e => { if (!e.persisted) { disposed = true; startup.abort(); active?.abort(); analyticsView?.dispose(); controls?.dispose(); adapter?.dispose(); } });
 async function json(url, signal) { const r = await fetch(url, {signal}); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }
 $('#about-open').addEventListener('click', () => $('#about').showModal());
 try {
@@ -15,6 +17,25 @@ try {
     adapter = createMap({container: 'shared-map', config: config.basemap, maplibre, onStatus: s => controls?.report(s)});
     controls = mountMapControls({container: $('#map-region'), adapter, getRouteGeometry: () => route});
     await adapter.ready;
+    function boundaryForPack(){return coverage.features.find(f=>f.properties.data_pack===pack&&f.properties.kind==='declared_search_bbox');}
+    analyticsView=mountAnalyticsView({container:$('#analytics-container'),apiUrl:config.apiUrl,demoSource:'fixture',onMapData:payload=>{
+      if(disposed||activeView!=='analytics')return;
+      const boundary=boundaryForPack(),context={pack,graphVersion:boundary.properties.graph_version,generation:++generation,analyticsIdentity:payload?.identity??null};
+      adapter.setContext(context);route=null;
+      const collections={coverage:{type:'FeatureCollection',features:[boundary]},...(payload?.collections??{})};
+      if(collections.loads){collections.load=collections.loads;delete collections.loads;}
+      if(collections.roads)collections.roads={...collections.roads,graph_version:context.graphVersion};
+      adapter.updateLayers({context,collections});
+    }});
+    function openAnalytics(){const b=boundaryForPack();active?.abort();analyticsView.setContext({pack,graphVersion:b.properties.graph_version});adapter.fitRoute(b.geometry,{padding:70});}
+    document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{
+      if(activeView===button.dataset.view)return;
+      activeView=button.dataset.view;
+      document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+      $('#map-sidebar').hidden=activeView!=='map';$('#analytics-container').hidden=activeView!=='analytics';
+      if(activeView==='analytics')openAnalytics();else{analyticsView.suspend();load();}
+      adapter.resize();
+    }));
     async function load() {
       active?.abort(); active = new AbortController(); const signal = active.signal;
       const boundary = coverage.features.find(f => f.properties.data_pack === pack && f.properties.kind === 'declared_search_bbox');
@@ -69,9 +90,9 @@ try {
     document.querySelectorAll('[data-pack]').forEach(button => button.addEventListener('click', () => {
       pack = button.dataset.pack;
       document.querySelectorAll('[data-pack]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-      load();
+      if(activeView==='analytics')openAnalytics();else load();
     }));
     $('#reload').addEventListener('click', load);
     await load();
   }
-} catch (error) { if (!disposed) $('#data-status').textContent = `Карта недоступна: ${error.message}`; controls?.dispose(); adapter?.dispose(); }
+} catch (error) { if (!disposed) $('#data-status').textContent = `Карта недоступна: ${error.message}`; analyticsView?.dispose(); controls?.dispose(); adapter?.dispose(); }

@@ -323,17 +323,25 @@ test("Back/Forward restoration advances the shell generation and preserves the l
   assert.equal(s.route.baseline, null); assert.equal(h.calls.some(c => c.body), false); h.controller.dispose();
 });
 
-test("restoring analytics on the same territory reloads options instead of leaving an empty panel", async () => {
-  const store = createStore(initialState("dev-mini", "analytics")), calls = [];
-  const doc = {createElement() {return {append() {}, addEventListener() {}, setAttribute() {}, style: {}, dataset: {}};}};
-  const root = {ownerDocument: doc, replaceChildren() {}, append() {}};
-  const api = {async json(path) {calls.push(path); return {data: path.startsWith("/impacts")
-    ? [{run_id:"1", graph_version:"dev-mini-v1", network_release_id:"1", event:"demo", impact_version:"intersects-v1"}]
-    : {freight_periods:[{freight_release_id:"3", period_start:"2026-01-01", period_end:"2027-01-01", provenance_kind:"synthetic"}], assignment_versions:[{graph_version:"dev-mini-v1", network_release_id:"1", assignment_version:"dev-mini-shortest-v1"}]}};}};
-  const view = mountAnalytics({root, store, api, showDetails() {}}); await tick();
-  assert.equal(store.get().analytics.status, "options"); assert.equal(calls.length, 2);
-  store.update(initialState("dev-mini", "scenarios")); store.update(s => ({...s, view:"analytics"})); await tick();
-  assert.equal(store.get().analytics.status, "options"); assert.equal(calls.length, 4); assert.equal(store.get().analytics.runs.length, 1);
+test("restoring analytics on the same territory cancels the old view and reopens the saved selection", () => {
+  const store = createStore(initialState("dev-mini", "analytics"));
+  const events = [];
+  const mountView = ({onResult}) => ({
+    setContext(context) {events.push(context); onResult({state: "selection"});},
+    suspend() {events.push("suspend"); onResult({state: "idle"});},
+    hide() {},
+    dispose() {},
+  });
+  const view = mountAnalytics({root: {}, store, api: {url: "/api/v1"}, mountView});
+  assert.equal(store.get().analytics.status, "selection");
+  const saved = {run_id: "1", freight_release_id: "2", assignment_version: "v1", period_start: "2026-01-01", period_end: "2027-01-01"};
+  const next = initialState("dev-mini", "scenarios"); next.analytics.selection = saved;
+  store.update(next);
+  assert.equal(store.get().analytics.status, "idle");
+  assert.equal(events.at(-1), "suspend");
+  store.update({view: "analytics"});
+  assert.deepEqual(events.at(-1).query, saved);
+  assert.equal(store.get().analytics.status, "selection");
   view.dispose(); store.dispose();
 });
 
