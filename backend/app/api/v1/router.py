@@ -20,7 +20,6 @@ from backend.app.routing import (
     RouterBindingUnavailable,
     UnknownDataPack,
     compare_shortest_route,
-    road_feature_collection,
 )
 from backend.app.routing_preconditions import routing_preconditions
 from backend.app.schemas import (
@@ -241,9 +240,13 @@ def compare_routes(
 
 
 @router.get("/roads", response_model=RoadFeatureCollection)
-def roads(data_pack: str, request: Request) -> RoadFeatureCollection:
+def roads(data_pack: str, request: Request) -> Response:
     try:
-        return road_feature_collection(data_pack, registry=request.app.state.router_registry)
+        return request.app.state.road_responses.response(
+            data_pack,
+            ",".join(request.headers.getlist("accept-encoding")),
+            registry=request.app.state.router_registry,
+        )
     except UnknownDataPack as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:

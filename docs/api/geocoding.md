@@ -166,6 +166,15 @@ DB metadata alone does not prove an analytics context, EU release completeness,
 PostGIS geometry compatibility or successful scenario write: these remain `unknown`
 until separately verified. Houston/EU ML guards remain in effect.
 
+Unverified PostGIS geometry keeps routing `unknown / geometry_not_verified`.
+With a successful native self-check, callable `scenario_path`, an enabled Scenario
+API, an allowed Origin and observed DB availability, blocking remains `unknown`
+with `write_not_verified` and `geometry_not_verified`: the client may explicitly
+request a block or polygon selection, and the server still validates the action.
+Missing/failed native or a missing/non-callable `scenario_path` keeps blocking
+unavailable. Geometry uncertainty never masks native failure, and neither DB
+metadata nor this admission marks scenario writes ready.
+
 Photon configured but not recently observed is `unknown`; success/empty marks it
 available for 60 seconds, errors/cooldown explain unavailability. Cache hits do not
 renew network evidence. Missing policy is null and called out in coverage.note.
