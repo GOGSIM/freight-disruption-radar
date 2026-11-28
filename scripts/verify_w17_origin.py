@@ -725,6 +725,8 @@ def native_phase(compose, evidence):
             "-T",
             "-e",
             "WEEK8_DISPOSABLE_TEST_DB=1",
+            "-e", "ROUTING_EU_GRAPH_MANIFEST=",
+            "-e", "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
             "api",
             "python",
             "-c",

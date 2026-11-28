@@ -1,6 +1,21 @@
 import {isUuid, identityHeaders, validateCapabilities, validateSearch, validateResolution} from "./contracts.js";
-import {validateRoads} from "../../features/map/road-map.js";
+import {validateRoadLayer} from "../../features/shared-map/road-layer.js";
 import {normalizeApiBase} from "../../api/api-base.js";
+
+const roadIndexes = new WeakMap();
+export const getRoadIndex = data => roadIndexes.get(data) ?? new Map();
+async function indexRoads(data, signal, progress) {
+  const index = new Map();
+  for (let start=0; start<data.features.length; start+=2048) {
+    if (signal?.aborted) throw Error("Загрузка графа отменена.");
+    const end = Math.min(start+2048,data.features.length);
+    for (let i=start;i<end;i++) index.set(data.features[i].properties.edge_id,data.features[i]);
+    progress?.({phase:"index",completed:end,total:data.features.length});
+    if (end<data.features.length) await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  if (signal?.aborted) throw Error("Загрузка графа отменена.");
+  roadIndexes.set(data,index);
+}
 
 export class ApiError extends Error {
   constructor(message, status, details = null, resultId = null, retryAfter = null) {
@@ -62,7 +77,7 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
         origin: request.origin, destination: request.destination};
       return validateResolution((await json("/route-endpoints/resolve", {body, signal})).data, request, caps);
     },
-    async roads(pack, caps, signal) {
+    async roads(pack, caps, signal, onProgress) {
       const key = `${pack}:${caps.graph.graph_version}:${caps.graph.network_release_id}`;
       if (roads.has(key)) return roads.get(key);
       const pending = loadingRoads.get(key);
@@ -70,11 +85,13 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
       const entry = {signal};
       entry.promise = (async () => {
         try {
-          const data = validateRoads((await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal})).data);
+          const data = (await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal})).data;
+          await validateRoadLayer(data,signal,(completed,total)=>onProgress?.({phase:"validation",completed,total}));
           if (data.graph_version !== caps.graph.graph_version) throw Error("Дороги относятся к другой версии графа.");
+          await indexRoads(data,signal,onProgress);
           if (signal?.aborted) throw Error("Загрузка графа отменена.");
           for (const k of roads.keys()) if (k.startsWith(pack + ":")) roads.delete(k);
-          roads.set(key, data); return data;
+          roads.set(key, data); onProgress?.({phase:"ready",completed:data.features.length,total:data.features.length}); return data;
         } finally {if (loadingRoads.get(key) === entry) loadingRoads.delete(key);}
       })();
       loadingRoads.set(key, entry); return entry.promise;

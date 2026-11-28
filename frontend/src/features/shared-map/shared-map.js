@@ -178,7 +178,7 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     if (!Array.isArray(names) || names.some(n => !Object.hasOwn(GROUPS, n))) throw new Error('Неизвестный слой');
     if (names.includes('roads')) cancelRoadPreparation();
     names.forEach(n => { data[n] = emptyCollection(); });
-    if (names.includes('roads')) { roadRenderStart = null; if (container.dataset) { container.dataset.roadsState = 'empty'; delete container.dataset.roadsReadyMs; } }
+    if (names.includes('roads')) { roadRenderStart = null; if (container.dataset) { container.dataset.roadsState = 'empty'; container.dataset.roadsFeatures = '0'; delete container.dataset.roadsReadyMs; } }
     if (names.includes('endpoints')) syncPins();
     closePopup(); onSelect(null); flush(names); notify();
   }
@@ -194,6 +194,7 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
       if (!current() || !blob) return;
       roadUrl = URL.createObjectURL(blob);
       roadCount = collection.features.length;
+      if (container.dataset) container.dataset.roadsState = 'loading';
       flush(['roads']);
       notify();
     }).catch(error => {
@@ -248,8 +249,8 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
   function onLost(event) { (event.originalEvent ?? event).preventDefault?.(); report('webgl-error', 'WebGL недоступен. Таблицы остаются доступны; перезагрузите карту.'); }
   function onRestored() { report(degraded ? 'tiles-error' : 'ready', 'Отображение карты восстановлено.'); }
   function onRender() {
-    if (pendingLayers.size && styleReady && [...pendingLayers].every(name => map.isSourceLoaded?.(sourceId(name)))) {container.dataset.layersState = 'ready'; pendingLayers.clear();}
-    if (!roadRenderStart || !styleReady || !map.isSourceLoaded?.(sourceId('roads'))) return;
+    if (pendingLayers.size && styleReady && container.dataset?.roadsState !== 'preparing' && [...pendingLayers].every(name => map.isSourceLoaded?.(sourceId(name)))) {container.dataset.layersState = 'ready'; pendingLayers.clear();}
+    if (!roadRenderStart || !styleReady || container.dataset?.roadsState === 'preparing' || !map.isSourceLoaded?.(sourceId('roads'))) return;
     Object.assign(container.dataset, {roadsState:'ready', roadsReadyMs:String(performance.now() - roadRenderStart.at), roadsGraph:roadRenderStart.graph, roadsFeatures:String(roadRenderStart.features)});
     roadRenderStart = null;
   }

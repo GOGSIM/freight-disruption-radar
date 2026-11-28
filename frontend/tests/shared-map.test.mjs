@@ -137,3 +137,26 @@ test('MapLibre WebGL wrapper events report degradation without losing data or th
   map.fire('webglcontextrestored', {originalEvent:{}}); assert.equal(statuses.at(-1).state, 'ready');
   a.dispose();
 });
+
+test('an empty source frame cannot mark deferred full roads ready before the blob is submitted', async () => {
+  const container = {dataset:{}};
+  const a = createMap({container,maplibre:library});
+  const map = MapFake.last; map.isSourceLoaded = () => true;
+  map.fire('style.load'); await a.ready; a.setContext(context);
+  const full = {...roads,features:Array.from({length:10000},(_,i)=>({...roads.features[0],properties:{edge_id:String(i)}}))};
+  a.updateLayers({context,collections:{roads:full}});
+  map.fire('render');
+  assert.equal(container.dataset.roadsState,'preparing');
+  assert.equal(container.dataset.roadsReadyMs,undefined);
+  for(let i=0;i<200 && typeof map.sources['fdr-roads'].data!=='string';i++) await new Promise(resolve=>setTimeout(resolve,5));
+  assert.match(map.sources['fdr-roads'].data,/^blob:/);
+  assert.equal(container.dataset.roadsState,'loading');
+  map.fire('render');
+  assert.equal(container.dataset.roadsState,'ready');
+  assert.equal(container.dataset.roadsFeatures,'10000');
+  assert.ok(Number(container.dataset.roadsReadyMs)>=0);
+  a.clearLayers(['roads']);
+  assert.equal(container.dataset.roadsState,'empty');
+  assert.equal(container.dataset.roadsFeatures,'0');
+  a.dispose();
+});
