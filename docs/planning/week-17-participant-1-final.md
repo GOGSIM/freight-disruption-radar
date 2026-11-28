@@ -47,6 +47,8 @@
 
 ## Воспроизведение
 
+Этот раздел относится к историческому совместному checkout [`6ea0064`](https://github.com/GOGSIM/freight-disruption-radar/tree/6ea00649f6569461769b7fb99aa65624641eb0db). Для текущей ветки №69 и обновлённого shell см. [команды повторной проверки](week-17-participant-1-review-followup.md).
+
 В интеграционной ветке на Node 24:
 
 ```sh
@@ -63,5 +65,3 @@ EU_ROADS_GZIP=/tmp/w17-eu-roads.json.gz ANALYTICS_SCREENSHOT_DIR=/tmp/w17-eviden
 Браузерные скрипты принимают `PLAYWRIGHT_MODULE` и `CHROMIUM_EXECUTABLE`, если Playwright или Chromium установлены вне проекта. Для живого теста укажите `FDR_TEST_ORIGIN` изолированного frontend; `check-analytics-live.cjs --before-import` проверяет 409, тот же скрипт после импорта проверяет загрузку, фильтр, таблицу и атрибуцию. Для native сценариев и отрицательных проб используйте `rehearse-unified.mjs --origin … --cases …`. Скрипт записывает сценарии, поэтому его запуск относится только к отдельной тестовой БД.
 
 Артефакты проверки: девять desktop-состояний, EU на 320/390/768 px, живые скриншоты `live-demo-db.jpg`, `live-eu-analytics.jpg`, `live-eu-390.jpg`, `live-eu-409.jpg`. Живой Compose project `freight-w17-p1-final-check` использовал существующий образ с compiled C++ и read-only mount обновлённых backend sources. Это не новый запуск clean build / restore другим участником. Production policy, пользовательская БД, main и ветки коллег не менялись.
-
-[Зафиксированная совместная сборка #69 + #71](https://github.com/GOGSIM/freight-disruption-radar/tree/6ea00649f6569461769b7fb99aa65624641eb0db).

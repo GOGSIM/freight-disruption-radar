@@ -5,7 +5,7 @@ import { DEFAULT_API_BASE, normalizeApiBase } from '../src/api/api-base.js';
 export async function buildSharedMap(root) {
   const apiUrl = normalizeApiBase(process.env.VITE_API_URL ?? DEFAULT_API_BASE);
   const source = resolve(root, 'src/features/shared-map'), dist = resolve(root, 'dist');
-  for (const name of ['shared-map.js', 'map-controls.js', 'shared-map-preview.js', 'shared-map.css', 'shared-map-preview.html']) {
+  for (const name of ['shared-map.js', 'demo-nodes.js', 'road-layer.js', 'map-controls.js', 'shared-map-preview.js', 'shared-map.css', 'shared-map-preview.html']) {
     const text = (await readFile(resolve(source, name), 'utf8'))
       .replaceAll('../unified-analytics/analytics-view.js', './analytics-view.js').replaceAll('../map/road-map.js', './road-map.js').replaceAll('../hazards/hazard-map.js', './hazard-map.js');
     await writeFile(resolve(dist, name), text);

@@ -1,4 +1,6 @@
 import { emptyCollection, validateRoads, collectionBounds } from '../map/road-map.js';
+import { demoNodes } from './demo-nodes.js';
+import { LARGE_ROAD_LAYER, prepareRoadLayer } from './road-layer.js';
 import { validateGeometry } from '../hazards/hazard-map.js';
 
 export const GROUPS = Object.freeze({
@@ -11,6 +13,7 @@ export const GROUPS = Object.freeze({
   closures: { label: 'Перекрытые участки', color: '#e33145', dash: true },
   baseline: { label: 'Исходный / альтернативный маршрут', color: '#777e87', dash: true },
   route: { label: 'Основной маршрут', color: '#f5820a' },
+  demoNodes: { label: 'Учебные узлы', color: '#7349c7' },
   endpoints: { label: 'Точки А и Б', color: '#f5820a' },
   selection: { label: 'Выбранный объект', color: '#2563eb' },
 });
@@ -25,11 +28,11 @@ export function layerDefinitions() {
       layers.push({id: `${source}-fill`, source, type: 'fill', filter: polygon,
         paint: {'fill-color': color, 'fill-opacity': name === 'coverage' ? 0.035 : 0.23}});
     }
-    if (name !== 'endpoints') layers.push({id: `${source}-line`, source, type: 'line',
+    if (!['endpoints', 'demoNodes'].includes(name)) layers.push({id: `${source}-line`, source, type: 'line',
       filter: ['any', line, polygon],
       paint: {'line-color': color, 'line-width': ['route', 'baseline', 'closures'].includes(name) ? 4 : 2,
         ...(dash ? {'line-dasharray': [2, 1.5]} : {})}});
-    if (['hazards', 'endpoints', 'selection'].includes(name)) layers.push({
+    if (['hazards', 'endpoints', 'demoNodes', 'selection'].includes(name)) layers.push({
       id: `${source}-point`, source, type: 'circle', filter: point,
       paint: {'circle-color': color, 'circle-radius': name === 'endpoints' ? 9 : 6,
         'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2},
@@ -92,11 +95,33 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
   catch (error) { onStatus({state: 'webgl-error', message: 'Карта недоступна: не удалось запустить WebGL.'}); throw error; }
   const definitions = layerDefinitions();
   const subscribers = new Set();
-  function snapshot() { return Object.fromEntries(Object.keys(GROUPS).map(name => [name, {visible: visibility[name], count: data[name].features.length}])); }
+  function snapshot() { return Object.fromEntries(Object.keys(GROUPS).map(name => [name, {visible: visibility[name], count: name === 'roads' && roadUrl ? roadCount : data[name].features.length}])); }
   function notify() { const state = snapshot(); for (const listener of subscribers) listener(state); }
   const data = Object.fromEntries(Object.keys(GROUPS).map(n => [n, emptyCollection()]));
   const visibility = Object.fromEntries(Object.keys(GROUPS).map(n => [n, true]));
   let context = null, disposed = false, popup = null, styleReady = false, settled = false, degraded = false;
+  let roadEpoch = 0, roadUrl = null, roadCount = 0;
+  function cancelRoadPreparation() {
+    roadEpoch++;
+    if (roadUrl) URL.revokeObjectURL(roadUrl);
+    roadUrl = null; roadCount = 0;
+  }
+  function roadSourceData(name) {
+    return name === 'roads' && roadUrl ? roadUrl : data[name];
+  }
+  function refreshRoadPaint() {
+    if (!styleReady || !map.getLayer('fdr-roads-line')) return;
+    const synthetic = context?.pack === 'dev-mini';
+    map.setPaintProperty?.('fdr-roads-line', 'line-color', synthetic ? '#7349c7' : GROUPS.roads.color);
+    map.setPaintProperty?.('fdr-roads-line', 'line-width', synthetic ? 3 : 2);
+  }
+  function setDemoNodes() {
+    const next = context?.pack === demoNodes.data_pack && context.graphVersion === demoNodes.graph_version;
+    data.demoNodes = next ? demoNodes : emptyCollection();
+    refreshRoadPaint();
+    flush(['demoNodes']);
+    notify();
+  }
   let resolveReady, rejectReady;
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
   // Avoid an unhandled rejection if the shell is destroyed before awaiting ready.
@@ -106,7 +131,7 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
   function installLayers() {
     if (disposed || !styleReady) return false;
     for (const name of Object.keys(GROUPS)) {
-      if (!map.getSource(sourceId(name))) map.addSource(sourceId(name), {type: 'geojson', data: data[name]});
+      if (!map.getSource(sourceId(name))) map.addSource(sourceId(name), {type: 'geojson', data: emptyCollection()});
     }
     for (const def of definitions) {
       if (!map.getLayer(def.id)) map.addLayer({...def, layout: {visibility: visibility[def.source.slice(4)] ? 'visible' : 'none'}});
@@ -115,17 +140,38 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
   }
   function flush(names) {
     if (!styleReady || disposed) return;
-    for (const name of names) map.getSource(sourceId(name))?.setData(data[name]);
+    for (const name of names) map.getSource(sourceId(name))?.setData(roadSourceData(name));
   }
   function clearLayers(names = Object.keys(GROUPS)) {
     if (disposed) return;
     if (!Array.isArray(names) || names.some(n => !Object.hasOwn(GROUPS, n))) throw new Error('Неизвестный слой');
+    if (names.includes('roads')) cancelRoadPreparation();
     names.forEach(n => { data[n] = emptyCollection(); });
     closePopup(); onSelect(null); flush(names); notify();
   }
+  function beginRoadPreparation(collection) {
+    cancelRoadPreparation();
+    const token = roadEpoch;
+    const current = () => !disposed && roadEpoch === token;
+    data.roads = emptyCollection();
+    if (container.dataset) container.dataset.roadsState = 'preparing';
+    // Clear previous geometry before any asynchronous work.
+    flush(['roads']);
+    void prepareRoadLayer(collection, current).then(blob => {
+      if (!current() || !blob) return;
+      roadUrl = URL.createObjectURL(blob);
+      roadCount = collection.features.length;
+      flush(['roads']);
+      notify();
+    }).catch(error => {
+      if (current()) {
+        report('data-error', `Не удалось подготовить дорожную сеть: ${error.message}`);
+      }
+    });
+  }
   function onStyle() {
     if (disposed) return;
-    styleReady = true; installLayers(); flush(Object.keys(GROUPS));
+    styleReady = true; installLayers(); refreshRoadPaint(); flush(Object.keys(GROUPS));
     if (!settled) { settled = true; resolveReady(); }
     report(degraded ? 'tiles-error' : 'ready', degraded
       ? 'Подложка недоступна. Данные сохранены; повторите загрузку подложки.' : 'Карта готова');
@@ -179,15 +225,25 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
       if (context && next.generation < context.generation) return false;
       if (context && stable(next) !== stable(context) && next.generation === context.generation) throw new Error('Смена контекста требует нового generation');
       if (stable(next) !== stable(context)) clearLayers();
-      context = next; return true;
+      context = next;
+      setDemoNodes();
+      return true;
     },
     updateLayers({context: incoming, collections}) {
       if (disposed || !context || stable(incoming) !== stable(context)) return false;
       const pending = {};
+      let deferredRoads;
       for (const [name, collection] of Object.entries(collections)) {
         if (!Object.hasOwn(GROUPS, name)) throw new Error('Неизвестный слой');
-        pending[name] = validateCollection(name, collection, context);
+        if (name === 'roads' && collection?.features?.length >= LARGE_ROAD_LAYER) {
+          if (collection.graph_version !== context.graphVersion || (collection.data_pack !== undefined && collection.data_pack !== context.pack)) throw Error('Несовместимая версия дорог');
+          deferredRoads = collection;
+        } else {
+          pending[name] = validateCollection(name, collection, context);
+        }
       }
+      if (pending.roads) cancelRoadPreparation();
+      if (deferredRoads) beginRoadPreparation(deferredRoads);
       Object.assign(data, pending); closePopup(); flush(Object.keys(pending)); notify(); return true;
     },
     setLayerVisibility(name, visible) {
@@ -207,7 +263,7 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     retryBasemap() { if (!disposed) { degraded = false; styleReady = false; report('loading', 'Загрузка подложки…'); map.setStyle(basemapStyle(config)); } },
     dispose() {
       if (disposed) return;
-      disposed = true; subscribers.clear(); observer?.disconnect(); closePopup();
+      disposed = true; cancelRoadPreparation(); subscribers.clear(); observer?.disconnect(); closePopup();
       map.off('style.load', onStyle); map.off('error', onError); map.off('click', onClick);
       map.off('webglcontextlost', onLost); map.off('webglcontextrestored', onRestored);
       if (!settled) { settled = true; rejectReady(new Error('Карта закрыта')); }
