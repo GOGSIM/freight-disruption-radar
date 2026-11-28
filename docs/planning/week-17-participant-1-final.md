@@ -47,6 +47,8 @@
 
 ## Воспроизведение
 
+Этот раздел относится к историческому совместному checkout [`6ea0064`](https://github.com/GOGSIM/freight-disruption-radar/tree/6ea00649f6569461769b7fb99aa65624641eb0db). Для текущей ветки №69 и обновлённого shell см. [команды повторной проверки](week-17-participant-1-review-followup.md).
+
 В интеграционной ветке на Node 24:
 
 ```sh

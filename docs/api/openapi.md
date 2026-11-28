@@ -59,3 +59,29 @@ W17 Day 2 adds the three discovery endpoints, optional routing identity headers 
 validation now rejects boolean/string values. Coordinate requests require explicit
 snap-policy configuration, including from older forms; ID-only routing is retained.
 See [search, policy and capabilities](geocoding.md) for defaults, setup and limitations.
+
+## Road geometry transport
+
+`GET /api/v1/roads` retains the complete `RoadFeatureCollection` schema, directed
+edges, string int64 IDs and original geometry. A client accepting gzip receives
+losslessly compressed JSON with `Content-Encoding: gzip` and `Vary: Accept-Encoding`;
+empty/absent encoding and `gzip;q=0` retain uncompressed JSON. Browser fetch decodes
+gzip before `response.json()`; the frontend needs no schema migration.
+
+The API keeps encoded immutable **file** snapshots in an app-local LRU: at most
+three entries and 64 MiB of encoded bodies per worker. Replacing the snapshot
+object invalidates its entry, including when version text is unchanged. This is
+not a browser/proxy cache: `Cache-Control: no-store` remains in force. Every
+response has its own request ID. Concurrent first requests share construction;
+an oversized response is served without being retained.
+
+PostGIS geometry is read and validated for every request. Its successful bodies
+and errors are not cached, and source-mode changes cannot reuse a file response
+to conceal a missing database or incomplete geometry. Route/scenario results,
+policy, coverage and graph algorithms are unaffected.
+
+Compression reduces network bytes, while the file cache avoids repeated server
+validation/serialization. Neither removes browser JSON expansion, main-thread
+validation/indexing/cloning or MapLibre processing. First-load UI long tasks must
+be measured separately and addressed in the shared UI; HTTP duration is not a
+measurement of interface blocking.

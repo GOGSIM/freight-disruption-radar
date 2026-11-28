@@ -1,5 +1,5 @@
 import {isUuid, identityHeaders, validateCapabilities, validateSearch, validateResolution} from "./contracts.js";
-import {validateRoads} from "../../features/map/road-map.js";
+import {validateRoadLayer} from "../../features/shared-map/road-layer.js";
 import {normalizeApiBase} from "../../api/api-base.js";
 
 export class ApiError extends Error {
@@ -70,7 +70,7 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
       const entry = {signal};
       entry.promise = (async () => {
         try {
-          const data = validateRoads((await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal})).data);
+          const data = await validateRoadLayer((await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal})).data, signal);
           if (data.graph_version !== caps.graph.graph_version) throw Error("Дороги относятся к другой версии графа.");
           if (signal?.aborted) throw Error("Загрузка графа отменена.");
           for (const k of roads.keys()) if (k.startsWith(pack + ":")) roads.delete(k);

@@ -44,7 +44,7 @@ try {
       $('#route-cards').replaceChildren(); $('#hazard-list').replaceChildren();
       adapter.updateLayers({context, collections: {coverage: {type: 'FeatureCollection', features: [boundary]}}});
       adapter.fitRoute(boundary.geometry, {padding: 70});
-      $('#provenance').textContent = pack === 'dev-mini' ? 'Демо: синтетические данные' : pack === 'osm-houston-downtown' ? 'Хьюстон: дорожная сеть OSM' : 'Европа: коридор основных дорог';
+      $('#provenance').textContent = pack === 'dev-mini' ? 'Демо: синтетические данные' : pack === 'osm-houston-downtown' ? 'Хьюстон: дорожная сеть OSM' : 'Европа: коридор основных дорог NL–DE · ML-риск недоступен';
       $('#demo-route').hidden = pack !== 'dev-mini'; $('#real-note').hidden = pack === 'dev-mini';
       $('#data-status').textContent = 'Загрузка дорог…';
       try {

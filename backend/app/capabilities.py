@@ -118,8 +118,10 @@ class CapabilityService:
         except ValueError:
             entry = None
         routing = self.native(entry) if entry else state("unavailable", "graph_not_loaded")
+        native_ready = routing["state"] == "ready"
         # A forced PostGIS geometry source can make the complete route response unavailable.
-        if entry:
+        # It cannot turn a failed/missing native self-check into unknown readiness.
+        if entry and native_ready:
             from backend.app.routing import _uses_postgis
 
             try:
@@ -174,10 +176,13 @@ class CapabilityService:
             blocking = (
                 state("unknown", "write_not_verified")
                 if entry
-                and routing["state"] == "ready"
+                and native_ready
+                and routing["state"] in {"ready", "unknown"}
                 and callable(getattr(entry.graph, "scenario_path", None))
                 else state("unavailable", "scenario_native_unavailable")
             )
+            if blocking["state"] == "unknown" and routing["state"] == "unknown":
+                blocking["reasons"].extend(routing["reasons"])
         if pack == "eu-nl-de-be-2024":
             manual = state("unsupported", "eu_ml_not_validated")
         elif pack == "osm-houston-downtown" and pack not in getattr(

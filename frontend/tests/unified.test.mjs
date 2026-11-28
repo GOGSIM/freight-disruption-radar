@@ -8,7 +8,7 @@ import {routeRequest, validateCapabilities, validateResolution, isId} from "../s
 import {readLocation, locationFor} from "../src/app/unified/navigation.js";
 import {legacyLocation} from "../src/app/unified/legacy-adapter.js";
 import {createMap} from "../src/app/unified/map-host.js";
-import {mountAnalytics} from "../src/app/unified/analytics-slot.js";
+import {mountAnalytics} from "../src/features/unified-analytics/analytics-shell-slot.js";
 
 const roadsFixture = JSON.parse(await readFile(new URL("../../contracts/examples/roads-preview.json", import.meta.url)));
 const comparison = JSON.parse(await readFile(new URL("../../contracts/examples/route-comparison.json", import.meta.url)));

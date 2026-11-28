@@ -17,3 +17,9 @@
 
 /* Territory provenance is already shown at the top of the shell sidebar. */
 #u-analytics-slot .analytics-badge{display:none}
+
+#u-road-progress {display:none}
+.map-area:has(#u-map[data-roads-state="preparing"]) #u-road-progress {display:inline}
+.map-area:has(#u-map[data-roads-state="preparing"]) #u-map-status {display:none}
+.legend-point.demo-dot {background:#7349c7}
+.map-area[data-road-pack="dev-mini"] .legend-line.roads {border-color:#7349c7}

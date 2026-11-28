@@ -92,6 +92,7 @@ def create_app(
     from backend.app.endpoint_policy import EndpointError, PackCatalog, load_policies
     from backend.app.geocoding import GeocodingError, GeocodingRateLimited, GeocodingService
     from backend.app.risk import build_risk_service
+    from backend.app.road_responses import RoadResponses
     from backend.app.routing import build_router_registry
     from backend.app.settings import GeocodingSettings, env_value, geocoding_settings
 
@@ -132,6 +133,7 @@ def create_app(
         router_registry if router_registry is not None else build_router_registry()
     )
     app.state.risk_service = risk_service if risk_service is not None else build_risk_service()
+    app.state.road_responses = RoadResponses()
     app.state.geocoding_service = None
     app.state.geocoding_error = False
     app.state.endpoint_policy_error = False

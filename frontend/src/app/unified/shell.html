@@ -32,6 +32,10 @@
       <section id="u-route-view" aria-labelledby="u-route-heading">
         <h1 id="u-route-heading" class="visually-hidden">Построение маршрута</h1>
         <form id="u-route-form">
+          <div id="u-demo-example-box">
+            <p class="hint">Фиолетовые точки — учебные узлы. Улицы OSM служат ориентиром и не входят в учебную сеть.</p>
+            <button type="button" id="u-demo-example" class="quiet full">Подставить пример: терминал А → Б</button>
+          </div>
           <div id="u-origin" class="endpoint"></div>
           <div class="swap-row"><button type="button" id="u-swap" class="quiet" aria-label="Поменять точки A и Б местами">⇅ <span>Поменять местами</span></button></div>
           <div id="u-destination" class="endpoint"></div>
@@ -103,7 +107,8 @@
         <span data-legend="closures"><i class="legend-line closure"></i>Ручное перекрытие</span>
         <span data-legend="edits"><i class="legend-line manual-risk"></i>Ручной риск</span>
         <span data-legend="connections"><i class="legend-line connection"></i>Привязка к сети</span>
-        <span data-legend="roads"><i class="legend-line roads"></i>Дорожная сеть</span>
+        <span data-legend="roads"><i class="legend-line roads"></i><b id="u-road-legend">Дорожная сеть</b></span>
+        <span data-legend="demoNodes"><i class="legend-point demo-dot"></i>Учебные узлы</span>
         <span data-legend="hazards"><i class="legend-point"></i><b id="u-hazard-legend">Геометрия угроз</b></span>
         <span data-legend="freight"><i class="legend-area"></i>Грузовые зоны</span>
         <span data-legend="affected"><i class="legend-line affected"></i>Затронутые дороги</span>
@@ -111,7 +116,7 @@
         <span data-legend="coverage"><i class="legend-line coverage"></i>Bbox исходной точки</span>
       </details>
       <div class="map-actions"><button type="button" id="u-fit" class="floating">Показать весь маршрут</button><button type="button" id="u-fullscreen" class="floating" aria-label="Карта на весь экран">⛶</button></div>
-      <div class="map-message"><span id="u-map-status" role="status">Загрузка карты…</span><button type="button" id="u-retry-map" class="link-button" hidden>Повторить</button></div>
+      <div class="map-message"><span id="u-road-progress" role="status">Подготовка дорожной сети…</span><span id="u-map-status" role="status">Загрузка карты…</span><button type="button" id="u-retry-map" class="link-button" hidden>Повторить</button></div>
     </section>
   </main>
   <dialog id="u-about"><div class="dialog-header"><h2>О данных</h2><button type="button" id="u-about-close" class="quiet">Закрыть</button></div><div id="u-about-content"></div></dialog>

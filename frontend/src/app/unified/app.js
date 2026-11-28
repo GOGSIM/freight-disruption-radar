@@ -3,7 +3,8 @@ import {createController} from "./controller.js";
 import {PACKS, coordinate, canRequestRouting} from "./contracts.js";
 import {locationFor} from "./navigation.js";
 import {createMap as defaultMap} from "./map-host.js";
-import {mountAnalytics as defaultAnalytics} from "./analytics-slot.js";
+import {mountAnalytics as defaultAnalytics} from "../../features/unified-analytics/analytics-shell-slot.js";
+import {demoExample, demoNodes} from "../../features/shared-map/demo-nodes.js";
 import {emptyCollection, routeCollection} from "../../features/map/road-map.js";
 import {validateDiagnostics, segmentCollection} from "../../features/routing/risk-segments.js";
 import {validateRouteRequest} from "../../features/routing/route-planner.js";
@@ -151,12 +152,13 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     const visible = name => doc.querySelector(`[data-layer="${name}"]`)?.checked !== false;
     const counts = {route:count(currentCollection), baseline:count(baselineCollection), connections:count(connections),
       closures:s.view === "scenarios" && visible("edits") && s.scenario.overrides.filter(e => e.blocked).length, edits:s.view === "scenarios" && visible("edits") && s.scenario.overrides.filter(e => !e.blocked).length,
-      roads:visible("roads") && count(s.roads), hazards:visible("hazards") && count(layers?.hazards),
+      roads:visible("roads") && count(s.roads), demoNodes:s.pack === demoNodes.data_pack && s.capabilities?.graph?.graph_version === demoNodes.graph_version, hazards:visible("hazards") && count(layers?.hazards),
       freight:visible("freight") && count(layers?.freight ?? layers?.zones), affected:visible("affected") && count(layers?.affected),
       load:visible("load") && count(layers?.load), coverage:visible("coverage") && count(coverage)};
     let available = false;
     for (const row of doc.querySelectorAll("[data-legend]")) {row.hidden = !counts[row.dataset.legend]; available ||= !row.hidden;}
     byId("map-legend").hidden = !available;
+    byId("road-legend").textContent = s.pack === "dev-mini" ? "Учебная сеть" : "Дорожная сеть";
     byId("hazard-legend").textContent = s.pack === "eu-nl-de-be-2024" ? "Центроиды GDACS" : "Геометрия угроз";
   }
   function renderScenarios(s) {
@@ -195,7 +197,19 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     const analyticIdentity = s.view === "analytics" && s.analytics.status === "ready" ? s.analytics.identity : null;
     const context = {pack: s.pack, graphVersion, generation: s.generation, analyticsIdentity: analyticIdentity};
     const key = JSON.stringify(context); if (key !== mapContextKey) {adapter.setContext(context); mapContextKey = key;}
-    if (s.roads !== previousRoads) {previousRoads = s.roads; roadsIndex = new Map((s.roads?.features ?? []).map(f => [f.properties.edge_id, f])); byId("edge-list").replaceChildren(); for (const id of [...roadsIndex.keys()].slice(0, 100)) {const option = doc.createElement("option"); option.value = id; byId("edge-list").append(option);}}
+    if (s.roads !== previousRoads) {
+      previousRoads = s.roads;
+      const features = s.roads?.features ?? [];
+      roadsIndex = new Map();
+      for (const feature of features) roadsIndex.set(feature.properties.edge_id, feature);
+      const edgeList = byId("edge-list");
+      edgeList.replaceChildren();
+      for (const {properties:{edge_id:id}} of features.slice(0, 100)) {
+        const option = doc.createElement("option");
+        option.value = id;
+        edgeList.append(option);
+      }
+    }
     const nextRouteKey = [s.route.baseline, s.route.comparison, s.route.selected, s.route.unreachable, s.view, Boolean(s.scenario.overrides.length)];
     if (!routeKey || nextRouteKey.some((x, i) => x !== routeKey[i])) {
       routeKey = nextRouteKey;
@@ -238,6 +252,8 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     for (const button of doc.querySelectorAll("[data-view]")) button.setAttribute("aria-pressed", String(button.dataset.view === s.view));
     for (const view of ["route", "scenarios", "analytics"]) byId(`${view}-view`).hidden = s.view !== view;
     byId("provenance").textContent = PACKS[s.pack].synthetic ? "Демо: синтетические данные" : `${PACKS[s.pack].label}: закреплённые источники`;
+    byId("demo-example-box").hidden = s.pack !== "dev-mini";
+    byId("map").parentElement.dataset.roadPack = s.pack;
     byId("notice").hidden = !s.notice; byId("notice").textContent = s.notice ?? "";
     for (const side of ["origin", "destination"]) renderEndpoint(s, side);
     byId("use-risk").checked = s.useRisk; byId("use-risk").disabled = s.pack !== "dev-mini" || unavailable(s.capabilities?.capabilities.ml.state); value("lambda", s.lambda);
@@ -252,16 +268,18 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     if (s.route.resolution) for (const side of ["origin", "destination"]) {
       const snap = s.route.resolution[side], letter = side === "origin" ? "A" : "Б";
       const reason = {outside_coverage:`Точка ${letter} находится вне границы выбранной территории.`, snap_distance_exceeded:`Точка ${letter} дальше допустимого расстояния от сети (${metres(s.capabilities.endpoint_policy.max_snap_distance_m)}).`}[snap.reason?.code] ?? `Точка ${letter} отклонена.`;
-      byId(`${side}-status`).textContent += snap.valid ? ` Привязка: ${metres(snap.snap_distance_m)}; предел ${metres(snap.max_snap_distance_m)}.` : ` ${reason}`;
+      const rejectedDistance = !snap.valid && snap.reason?.code === "snap_distance_exceeded" && Number.isFinite(snap.snap_distance_m) && snap.snap_distance_m >= 0;
+      const nearest = rejectedDistance ? ` Ближайший узел${s.pack === "dev-mini" && /^[1-6]$/.test(snap.physical_node_id) ? " №" + snap.physical_node_id : ""}: ${metres(snap.snap_distance_m)}. Выберите точку ближе к узлу.` : "";
+      byId(`${side}-status`).textContent += snap.valid ? ` Привязка: ${metres(snap.snap_distance_m)}; предел ${metres(snap.max_snap_distance_m)}.` : ` ${reason}${nearest}`;
     }
     renderScenarios(s);
     const labels = {routing: "Маршрутизация", geocoding: "Поиск адресов", analytics: "Аналитика", ml: "ML-риск"}; byId("capabilities").replaceChildren();
     for (const [key, title] of Object.entries(labels)) {const c = s.capabilities?.capabilities[key], row = el(doc, "div", undefined, "capability-row"); row.append(el(doc, "strong", title)); row.append(el(doc, "span", !c ? "Не проверено" : c.state === "ready" ? "Готово" : c.reasons.map(r => r.message).join("; "))); byId("capabilities").append(row);}
     if (s.capabilities && !s.capabilities.endpoint_policy) byId("capabilities").append(el(doc, "p", "Привязка координат не настроена. Диагностический ввод ID узлов остаётся доступен.", "hint"));
-    byId("map-context").textContent = s.map.pick ? `Выберите точку ${s.map.pick === "origin" ? "A" : "Б"} на карте.` : s.map.drawing ? "Кликните вершины области, затем замкните полигон." : s.pack === "dev-mini" ? "Учебная территория. Данные не описывают реальную ситуацию." : s.pack === "osm-houston-downtown" ? "Houston downtown extract. Маршруты только в доступной сети." : "EU major-road corridor. ML-риск недоступен.";
+    byId("map-context").textContent = s.map.pick ? `Выберите точку ${s.map.pick === "origin" ? "A" : "Б"} на карте.` : s.map.drawing ? "Кликните вершины области, затем замкните полигон." : s.pack === "dev-mini" ? "Учебная сеть: 6 узлов. Улицы OSM — ориентир." : s.pack === "osm-houston-downtown" ? "Houston downtown extract. Маршруты только в доступной сети." : "Европа: направленный коридор основных дорог NL–DE. ML-риск недоступен.";
     byId("map-status").textContent = s.map.message; byId("retry-map").hidden = s.map.status !== "warning";
     const analyticalLayers = analyticsLayers(s);
-    const layerState = {basemap:["Географическая подложка",config.map?.enabled !== false],roads:["Дорожная сеть",Boolean(s.roads?.features.length)],
+    const layerState = {basemap:["Географическая подложка",config.map?.enabled !== false],roads:[s.pack === "dev-mini" ? "Учебная сеть" : "Дорожная сеть",Boolean(s.roads?.features.length)],
       hazards:["Угрозы / центроиды",Boolean(analyticalLayers?.hazards?.features.length)],edits:["Ручные изменения",s.view === "scenarios" && Boolean(s.scenario.overrides.length)],
       freight:["Грузовые зоны",Boolean((analyticalLayers?.freight ?? analyticalLayers?.zones)?.features.length)],
       affected:["Затронутые дороги",Boolean(analyticalLayers?.affected?.features.length)],load:["Нагрузка по рёбрам",Boolean(analyticalLayers?.load?.features.length)],coverage:["Граница исходных координат",Boolean(s.capabilities?.coverage)]};
@@ -285,6 +303,14 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   });
   listen(byId("route-form"), "submit", event => {event.preventDefault(); void run(controller.calculate);});
   listen(byId("swap"), "click", controller.swap);
+  listen(byId("demo-example"), "click", () => {
+    if (store.get().pack !== "dev-mini") return;
+    for (const [index, side] of ["origin", "destination"].entries()) {
+      const [lon, lat] = demoExample[index].geometry.coordinates;
+      controller.updateEndpoint(side, {mode: "coordinates", text: "", lat: String(lat), lon: String(lon)});
+    }
+    byId("calculate").focus();
+  });
   for (const id of ["use-risk", "lambda"]) listen(byId(id), id === "lambda" ? "input" : "change", () => controller.setRisk(byId("use-risk").checked, byId("lambda").value));
   listen(byId("edit-endpoints"), "click", () => controller.setView("route"));
   listen(byId("edit-edge"), "click", () => run(() => controller.edit(byId("edge").value.trim(), byId("blocked").checked, byId("override").value)));

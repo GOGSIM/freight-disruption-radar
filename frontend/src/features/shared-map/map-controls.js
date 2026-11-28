@@ -19,7 +19,7 @@ export function mountMapControls({container, adapter, getRouteGeometry = () => n
     swatch.className = `fdr-swatch fdr-swatch-${name}`; swatch.style.setProperty('--swatch-color', item.color);
     if (item.dash) swatch.classList.add('fdr-dashed');
     row.append(swatch, doc.createTextNode(names[name] ?? item.label)); legend.append(row);
-    entries[name] = {label, input, row};
+    entries[name] = {label, input, row, swatch};
     listen(input, 'change', () => adapter.setLayerVisibility(name, input.checked));
   }
   const fit = doc.createElement('button'); fit.type = 'button'; fit.className = 'fdr-fit'; fit.textContent = '⛶  Показать весь маршрут';
@@ -28,6 +28,7 @@ export function mountMapControls({container, adapter, getRouteGeometry = () => n
   const text = doc.createElement('span'), retry = doc.createElement('button'); retry.type = 'button'; retry.textContent = 'Повторить'; retry.hidden = true;
   listen(retry, 'click', () => adapter.retryBasemap()); status.append(text, retry);
   const unsubscribe = adapter.subscribe(state => {
+    if(state.roads) entries.roads.swatch.style.setProperty('--swatch-color', state.demoNodes?.count ? GROUPS.demoNodes.color : GROUPS.roads.color);
     let visibleCount = 0;
     for (const [name, {count, visible}] of Object.entries(state)) {
       const e = entries[name]; e.input.checked = visible; e.label.hidden = count === 0;

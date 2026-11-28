@@ -28,7 +28,10 @@ function capabilities(pack) {
     capabilities:{routing:ready,analytics:ready,ml:ready,geocoding:{...ready,provider:'demo-catalog',mode:'explicit-search'},
       scenarios:{read:ready,write:ready,blocking:ready,manual_risk:ready}}};
 }
-let euReady=false;
+let euReady=false, databaseNetwork='3';
+snapshot.layers.freight = {type:'FeatureCollection',total:1,truncated:false,features:[{
+  type:'Feature',properties:{zone_id:'11'},geometry:{type:'Polygon',coordinates:[[[-95.38,29.74],[-95.36,29.74],[-95.36,29.75],[-95.38,29.74]]]},
+}]};
 const roadsCalls = [];
 const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.geojson':'application/geo+json'};
 function json(res, value, status=200) {res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value));}
@@ -51,7 +54,7 @@ const server=http.createServer((req,res)=>{
   if (name==='/api/v1/exposure/options') return json(res,{freight_periods:[{...query,provenance_kind:'synthetic'}],assignment_versions:[{assignment_version:'v1',network_release_id:'3',graph_version:'dev-mini-v1'}]});
   if (name==='/api/v1/mvp') {
     assert.deepEqual(Object.fromEntries(url.searchParams),query);
-    return json(res,snapshot);
+    return json(res,{...snapshot,context:{...snapshot.context,network_release_id:databaseNetwork}});
   }
   const file=path.resolve(dist,'.'+(name==='/'?'/index.html':name));
   if (!file.startsWith(dist+path.sep)) return res.writeHead(403).end();
@@ -94,6 +97,13 @@ const server=http.createServer((req,res)=>{
     assert.ok(await page.getByRole('link',{name:'OpenStreetMap contributors'}).count());
     allowTiles=true;
     await page.locator('#u-retry-map').click();
+    await page.locator('[data-legend="demoNodes"]').waitFor();
+    await page.locator('#u-demo-example').click();
+    assert.equal(await page.locator('#u-origin-lat').inputValue(),'29.75');
+    assert.equal(await page.locator('#u-origin-lon').inputValue(),'-95.4');
+    assert.equal(await page.locator('#u-destination-lon').inputValue(),'-95.34');
+    await page.locator('#u-origin-mode').selectOption('address');
+    await page.locator('#u-destination-mode').selectOption('address');
     const originInput=page.locator('#u-origin-text');
     await originInput.fill(demoSearch.query);
     await originInput.press('Enter');
@@ -108,6 +118,13 @@ const server=http.createServer((req,res)=>{
     assert.equal(new URL(page.url()).searchParams.get('run_id'),'1');
     await page.reload();
     await panel.getByText('Данные загружены.',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-layer=freight]').isEnabled(),true);
+    databaseNetwork='77';
+    await panel.getByRole('button',{name:'Обновить данные'}).click();
+    await panel.getByText('Данные загружены.',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-layer=freight]').isEnabled(),false);
+    assert.equal(await page.locator('[data-legend=freight]').isVisible(),false);
+    databaseNetwork='3';
     const source=panel.getByLabel('Источник Демо',{exact:true});
     await source.selectOption('fixture');
     await panel.getByText('Данные загружены.',{exact:true}).waitFor();
@@ -182,7 +199,24 @@ const server=http.createServer((req,res)=>{
       await page.screenshot({path:path.join(out,'eu-analytics-'+width+'.jpg'),quality:80});
     }
     assert.equal(roadsCalls.filter(p=>p===europe).length,2,'warm view/pack navigation reuses EU roads until a full page load');
+    let cold=null;
+    if(realRoads) {
+      await page.setViewportSize({width:1280,height:900});
+      await page.goto(origin+'/?measure=1&pack='+europe+'&view=route');
+      await page.waitForFunction(()=>document.querySelector('#u-map').dataset.roadsState==='preparing');
+      const input=page.locator('#u-origin-text'), started=Date.now();
+      await input.fill('Rotterdam');
+      const inputMs=Date.now()-started;
+      await page.waitForFunction(()=>document.querySelector('#u-map').dataset.roadsState==='ready',{},{timeout:60000});
+      cold=await page.evaluate(()=>{
+        const map=document.querySelector('#u-map').dataset;
+        return {features:Number(map.roadsFeatures), maxLongTaskMs:Math.max(0,...window.longTasks.map(t=>t.duration)),
+          readyMs:Number(map.roadsReadyMs),submitMs:Number(map.roadsSubmitMs)};
+      });
+      cold.inputMs=inputMs;
+      assert.equal(cold.features,162787);
+    }
     assert.deepEqual(errors,[]);assert.deepEqual(posts,[]);assert.deepEqual(foreign,[]);
-    console.log(JSON.stringify({result:'pass',roadsCalls,performance,warmSwitchMs}));
+    console.log(JSON.stringify({result:'pass',roadsCalls,performance,cold,warmSwitchMs}));
   }finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
