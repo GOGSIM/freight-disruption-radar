@@ -162,7 +162,7 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     popup = new maplibre.Popup({maxWidth: '300px'}).setLngLat(event.lngLat).setDOMContent(card).addTo(map);
     onSelect({group: name, feature: f, context: structuredClone(context)});
   }
-  function onLost(event) { event.preventDefault(); report('webgl-error', 'WebGL недоступен. Таблицы остаются доступны; перезагрузите карту.'); }
+  function onLost(event) { (event.originalEvent ?? event).preventDefault?.(); report('webgl-error', 'WebGL недоступен. Таблицы остаются доступны; перезагрузите карту.'); }
   function onRestored() { report(degraded ? 'tiles-error' : 'ready', 'Отображение карты восстановлено.'); }
   map.addControl(new maplibre.AttributionControl({compact: false, customAttribution: config.attribution ?? 'Дороги © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}), 'bottom-right');
   map.addControl(new maplibre.NavigationControl({showCompass: false}), 'bottom-right');

@@ -104,3 +104,15 @@ test('controls subscribers track availability, visibility, clearing and unsubscr
   const count = states.length; off(); a.setLayerVisibility('roads', true); assert.equal(states.length, count);
   a.dispose();
 });
+
+test('MapLibre context-loss wrapper reports WebGL failure and allows restoration', () => {
+  const {adapter, map, statuses} = setup();
+  map.fire('style.load');
+  let prevented = false;
+  map.fire('webglcontextlost', {originalEvent: {preventDefault() { prevented = true; }}});
+  assert.equal(prevented, true);
+  assert.equal(statuses.at(-1).state, 'webgl-error');
+  map.fire('webglcontextrestored');
+  assert.notEqual(statuses.at(-1).state, 'webgl-error');
+  adapter.dispose();
+});
