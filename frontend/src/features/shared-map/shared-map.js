@@ -5,6 +5,8 @@ export const GROUPS = Object.freeze({
   coverage: { label: 'Граница территории (bbox)', color: '#64748b', dash: true },
   analytics: { label: 'Аналитические области', color: '#a78bfa' },
   roads: { label: 'Дорожная сеть', color: '#94a3b8' },
+  loads: { label: 'Нагрузка рёбер', color: '#9b72cb' },
+  affected: { label: 'Затронутые участки', color: '#db6b4d' },
   hazards: { label: 'Угрозы', color: '#38a4e8' },
   closures: { label: 'Перекрытые участки', color: '#e33145', dash: true },
   baseline: { label: 'Исходный / альтернативный маршрут', color: '#777e87', dash: true },
@@ -62,7 +64,7 @@ function validateCollection(name, value, context) {
       if (f.properties?.[key] !== undefined && typeof f.properties[key] !== 'string') throw new Error('IDs должны быть строками');
     }
     const allowed = name === 'coverage' || name === 'analytics' ? ['Polygon', 'MultiPolygon']
-      : ['roads', 'route', 'baseline', 'closures'].includes(name) ? ['LineString']
+      : ['roads', 'route', 'baseline', 'closures', 'loads', 'affected'].includes(name) ? ['LineString']
       : name === 'endpoints' ? ['Point'] : null;
     if (allowed && !allowed.includes(f.geometry.type)) throw new Error(`Неподдерживаемая геометрия ${name}`);
   }
@@ -152,9 +154,9 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     const doc = map.getContainer().ownerDocument;
     const card = doc.createElement('div'); card.className = 'fdr-popup';
     const title = doc.createElement('strong'); title.textContent = GROUPS[name]?.label ?? 'Объект'; card.append(title);
-    for (const key of ['name', 'label', 'id', 'edge_id', 'node_id', 'source', 'geometry_method', 'type']) {
+    for (const key of ['name', 'label', 'id', 'edge_id', 'node_id', 'source', 'geometry_method', 'type', 'zone_id', 'source_record_id', 'outbound_tonnage', 'tonnage']) {
       if (f.properties?.[key] == null) continue;
-      const row = doc.createElement('p'); const labels = {name: 'Название', label: 'Объект', id: 'ID', edge_id: 'Ребро', node_id: 'Узел', source: 'Источник', geometry_method: 'Геометрия', type: 'Тип'}; row.textContent = `${labels[key]}: ${String(f.properties[key]).slice(0, 400)}`; card.append(row);
+      const row = doc.createElement('p'); const labels = {name: 'Название', label: 'Объект', id: 'ID', edge_id: 'Ребро', node_id: 'Узел', source: 'Источник', geometry_method: 'Геометрия', type: 'Тип', zone_id: 'Зона', source_record_id: 'Запись источника', outbound_tonnage: 'Исходящий объём, т', tonnage: 'Нагрузка, т'}; row.textContent = `${labels[key]}: ${String(f.properties[key]).slice(0, 400)}`; card.append(row);
     }
     if (name === 'coverage') { const p = doc.createElement('p'); p.textContent = 'Bbox не гарантирует наличие дороги или маршрута.'; card.append(p); }
     popup = new maplibre.Popup({maxWidth: '300px'}).setLngLat(event.lngLat).setDOMContent(card).addTo(map);
