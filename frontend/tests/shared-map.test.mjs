@@ -137,3 +137,15 @@ test('MapLibre WebGL wrapper events report degradation without losing data or th
   map.fire('webglcontextrestored', {originalEvent:{}}); assert.equal(statuses.at(-1).state, 'ready');
   a.dispose();
 });
+
+test('MapLibre context-loss wrapper reports WebGL failure and allows restoration', () => {
+  const {adapter, map, statuses} = setup();
+  map.fire('style.load');
+  let prevented = false;
+  map.fire('webglcontextlost', {originalEvent: {preventDefault() { prevented = true; }}});
+  assert.equal(prevented, true);
+  assert.equal(statuses.at(-1).state, 'webgl-error');
+  map.fire('webglcontextrestored');
+  assert.notEqual(statuses.at(-1).state, 'webgl-error');
+  adapter.dispose();
+});
