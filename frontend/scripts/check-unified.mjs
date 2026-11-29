@@ -10,6 +10,6 @@ async function walk(path) {for (const entry of await readdir(path, {withFileType
 await walk(resolve(root, "src/app/unified"));
 await walk(resolve(root, "src/features/shared-map"));
 await walk(resolve(root, "src/features/unified-analytics"));
-for (const name of ["shared-map-build.mjs", "check-analytics-shell.cjs", "check-analytics-live.cjs", "check-demo-shell.cjs"]) paths.push(resolve(root, "scripts", name));
+paths.push(resolve(root, "scripts/shared-map-build.mjs"));
 for (const path of paths) {const result = spawnSync(process.execPath, ["--check", path], {encoding: "utf8"}); if (result.status !== 0) {process.stderr.write(result.stderr || `Syntax check failed: ${path}\n`); process.exit(1);}}
 process.stdout.write(`Unified application syntax: ${paths.length} modules checked.\n`);

@@ -23,7 +23,6 @@ try {
       const boundary=boundaryForPack(),context={pack,graphVersion:boundary.properties.graph_version,generation:++generation,analyticsIdentity:payload?.identity??null};
       adapter.setContext(context);route=null;
       const collections={coverage:{type:'FeatureCollection',features:[boundary]},...(payload?.collections??{})};
-      if(collections.loads){collections.load=collections.loads;delete collections.loads;}
       if(collections.roads)collections.roads={...collections.roads,graph_version:context.graphVersion};
       adapter.updateLayers({context,collections});
     }});

@@ -10,7 +10,7 @@ export function mountMapControls({container, adapter, getRouteGeometry = () => n
   const legendHeading = doc.createElement('summary'); legendHeading.textContent = 'Условные обозначения'; legend.append(legendHeading);
   const listeners = [], entries = {};
   const listen = (el, event, fn) => { el.addEventListener(event, fn); listeners.push(() => el.removeEventListener(event, fn)); };
-  const names = {coverage: 'Граница территории', analytics: 'Аналитические области', roads: 'Дорожная сеть', hazards: 'Угрозы', closures: 'Перекрытия', baseline: 'Альтернативный маршрут', route: 'Основной маршрут', endpoints: 'Точки А и Б', selection: 'Выбранный объект'};
+  const names = {coverage: 'Граница территории', analytics: 'Аналитические области', roads: 'Дорожная сеть', loads: 'Нагрузка рёбер', affected: 'Затронутые участки', hazards: 'Угрозы', closures: 'Перекрытия', baseline: 'Альтернативный маршрут', route: 'Основной маршрут', endpoints: 'Точки А и Б', selection: 'Выбранный объект'};
   for (const [name, item] of Object.entries(GROUPS)) {
     const label = doc.createElement('label'), input = doc.createElement('input');
     input.type = 'checkbox'; input.checked = true; label.append(input, doc.createTextNode(names[name] ?? item.label)); layers.append(label);

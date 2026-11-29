@@ -4,6 +4,7 @@ WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend ./
+COPY scripts/week16_browser.mjs /app/scripts/week16_browser.mjs
 COPY contracts /app/contracts
 COPY data/sample/dev-mini /app/data/sample/dev-mini
 COPY data/sample/eu-osm-offline /app/data/sample/eu-osm-offline
