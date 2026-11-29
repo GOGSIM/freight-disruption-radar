@@ -9,8 +9,6 @@ export const GROUPS = Object.freeze({
   freight: { label: 'Грузовые зоны', color: '#609c8d' },
   zones: { label: 'Границы грузовых зон', color: '#609c8d' },
   roads: { label: 'Дорожная сеть', color: '#94a3b8' },
-  loads: { label: 'Нагрузка рёбер', color: '#9b72cb' },
-  affected: { label: 'Затронутые участки', color: '#db6b4d' },
   hazards: { label: 'Угрозы', color: '#38a4e8' },
   affected: { label: 'Затронутые дороги', color: '#c68a42' },
   load: { label: 'Нагрузка по рёбрам', color: '#388f79' },
@@ -74,7 +72,7 @@ function validateCollection(name, value, context) {
       if (f.properties?.[key] !== undefined && typeof f.properties[key] !== 'string') throw new Error('IDs должны быть строками');
     }
     const allowed = ['coverage', 'analytics', 'freight', 'zones'].includes(name) ? ['Polygon', 'MultiPolygon']
-      : ['roads', 'route', 'baseline', 'closures', 'affected', 'load', 'loads', 'edits', 'connections'].includes(name) ? ['LineString']
+      : ['roads', 'route', 'baseline', 'closures', 'affected', 'load', 'edits', 'connections'].includes(name) ? ['LineString']
       : name === 'endpoints' ? ['Point'] : null;
     if (allowed && !allowed.includes(f.geometry.type)) throw new Error(`Неподдерживаемая геометрия ${name}`);
   }
@@ -178,13 +176,15 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     if (!Array.isArray(names) || names.some(n => !Object.hasOwn(GROUPS, n))) throw new Error('Неизвестный слой');
     if (names.includes('roads')) cancelRoadPreparation();
     names.forEach(n => { data[n] = emptyCollection(); });
-    if (names.includes('roads')) { roadRenderStart = null; if (container.dataset) { container.dataset.roadsState = 'empty'; container.dataset.roadsFeatures = '0'; delete container.dataset.roadsReadyMs; } }
+    if (names.includes('roads')) { roadRenderStart = null; if (container.dataset) { container.dataset.roadsState = 'empty'; delete container.dataset.roadsReadyMs; } }
     if (names.includes('endpoints')) syncPins();
     closePopup(); onSelect(null); flush(names); notify();
   }
   function beginRoadPreparation(collection) {
     cancelRoadPreparation();
     const token = roadEpoch;
+    const startedAt = performance.now();
+    roadRenderStart = null;
     const current = () => !disposed && roadEpoch === token;
     data.roads = emptyCollection();
     if (container.dataset) container.dataset.roadsState = 'preparing';
@@ -194,11 +194,16 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
       if (!current() || !blob) return;
       roadUrl = URL.createObjectURL(blob);
       roadCount = collection.features.length;
-      if (container.dataset) container.dataset.roadsState = 'loading';
+        if (container.dataset) {
+          roadRenderStart = {at: startedAt, graph: context.graphVersion, features: roadCount};
+          container.dataset.roadsSubmitMs = String(performance.now() - startedAt);
+          container.dataset.roadsState = 'loading';
+        }
       flush(['roads']);
       notify();
     }).catch(error => {
       if (current()) {
+        if (container.dataset) container.dataset.roadsState = 'error';
         report('data-error', `Не удалось подготовить дорожную сеть: ${error.message}`);
       }
     });
@@ -236,9 +241,9 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     const doc = map.getContainer().ownerDocument;
     const card = doc.createElement('div'); card.className = 'fdr-popup';
     const title = doc.createElement('strong'); title.textContent = GROUPS[name]?.label ?? 'Объект'; card.append(title);
-    for (const key of ['name', 'label', 'id', 'edge_id', 'node_id', 'source', 'source_code', 'geometry_method', 'type', 'start_at', 'end_at', 'computed_at', 'tonnage', 'risk_override', 'snap_distance_m', 'zone_id', 'source_record_id', 'outbound_tonnage']) {
+    for (const key of ['name', 'label', 'id', 'edge_id', 'node_id', 'source', 'source_code', 'geometry_method', 'type', 'start_at', 'end_at', 'computed_at', 'zone_id', 'source_record_id', 'outbound_tonnage', 'tonnage', 'risk_override', 'snap_distance_m']) {
       if (f.properties?.[key] == null) continue;
-      const row = doc.createElement('p'); const labels = {zone_id:'Зона',source_record_id:'Запись источника',outbound_tonnage:'Исходящий объём, т',name: 'Название', label: 'Объект', id: 'ID', edge_id: 'Ребро', node_id: 'Узел', source: 'Источник', source_code: 'Источник', geometry_method: 'Геометрия', type: 'Тип', start_at: 'Начало события', end_at: 'Окончание', computed_at: 'Расчёт', tonnage: 'Нагрузка по ребру, т', risk_override: 'Ручной риск', snap_distance_m: 'Привязка, м'}; row.textContent = `${labels[key]}: ${String(f.properties[key]).slice(0, 400)}`; card.append(row);
+      const row = doc.createElement('p'); const labels = {name: 'Название', label: 'Объект', id: 'ID', edge_id: 'Ребро', node_id: 'Узел', source: 'Источник', source_code: 'Источник', geometry_method: 'Геометрия', type: 'Тип', start_at: 'Начало события', end_at: 'Окончание', computed_at: 'Расчёт', zone_id: 'Зона', source_record_id: 'Запись источника', outbound_tonnage: 'Исходящий объём, т', tonnage: 'Нагрузка по ребру, т', risk_override: 'Ручной риск', snap_distance_m: 'Привязка, м'}; row.textContent = `${labels[key]}: ${String(f.properties[key]).slice(0, 400)}`; card.append(row);
     }
     if (name === 'coverage') { const p = doc.createElement('p'); p.textContent = 'Bbox не гарантирует наличие дороги или маршрута.'; card.append(p); }
     if (name === 'hazards' && context?.pack === 'eu-nl-de-be-2024') { const p = doc.createElement('p'); p.textContent = 'Центроид GDACS, не контур затопления. Воздействие на дорогу не рассчитано.'; card.append(p); }
@@ -249,8 +254,8 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
   function onLost(event) { (event.originalEvent ?? event).preventDefault?.(); report('webgl-error', 'WebGL недоступен. Таблицы остаются доступны; перезагрузите карту.'); }
   function onRestored() { report(degraded ? 'tiles-error' : 'ready', 'Отображение карты восстановлено.'); }
   function onRender() {
-    if (pendingLayers.size && styleReady && container.dataset?.roadsState !== 'preparing' && [...pendingLayers].every(name => map.isSourceLoaded?.(sourceId(name)))) {container.dataset.layersState = 'ready'; pendingLayers.clear();}
-    if (!roadRenderStart || !styleReady || container.dataset?.roadsState === 'preparing' || !map.isSourceLoaded?.(sourceId('roads'))) return;
+    if (pendingLayers.size && styleReady && [...pendingLayers].every(name => map.isSourceLoaded?.(sourceId(name)))) {container.dataset.layersState = 'ready'; pendingLayers.clear();}
+    if (!roadRenderStart || !styleReady || !map.isSourceLoaded?.(sourceId('roads'))) return;
     Object.assign(container.dataset, {roadsState:'ready', roadsReadyMs:String(performance.now() - roadRenderStart.at), roadsGraph:roadRenderStart.graph, roadsFeatures:String(roadRenderStart.features)});
     roadRenderStart = null;
   }
@@ -272,10 +277,12 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
       if (stable(next) !== stable(context)) {
         const sameSnapshot = context?.pack === next.pack && context?.graphVersion === next.graphVersion;
         const sameAnalytics = sameSnapshot && stable(context?.analyticsIdentity) === stable(next.analyticsIdentity);
-        const analytical = ['analytics', 'freight', 'zones', 'hazards', 'affected', 'load', 'loads'];
+        const analytical = ['analytics', 'freight', 'zones', 'hazards', 'affected', 'load'];
         clearLayers(Object.keys(GROUPS).filter(name => !(sameSnapshot && ['roads', 'coverage'].includes(name)) && !(sameAnalytics && analytical.includes(name))));
       }
-      context = next; setDemoNodes(); return true;
+      context = next;
+      setDemoNodes();
+      return true;
     },
     updateLayers({context: incoming, collections}) {
       if (disposed || !context || stable(incoming) !== stable(context)) return false;
@@ -291,12 +298,17 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
           pending[name] = validateCollection(name, collection, context);
         }
       }
-      if (pending.roads) cancelRoadPreparation();
-      const roadCollection = deferredRoads ?? pending.roads;
-      if (roadCollection?.features.length && container.dataset) { roadRenderStart = {at:startedAt, graph:context.graphVersion, features:roadCollection.features.length}; container.dataset.roadsState = 'loading'; }
+      if (pending.roads?.features.length && container.dataset) { roadRenderStart = {at:startedAt, graph:context.graphVersion, features:pending.roads.features.length}; container.dataset.roadsState = 'loading'; }
+      if (pending.roads) {
+        cancelRoadPreparation();
+        if (!pending.roads.features.length) {
+          roadRenderStart = null;
+          if (container.dataset) container.dataset.roadsState = 'empty';
+        }
+      }
       if (deferredRoads) beginRoadPreparation(deferredRoads);
       Object.assign(data, pending); if (pending.endpoints) syncPins(); closePopup(); flush(Object.keys(pending)); notify();
-      if (roadCollection?.features.length && container.dataset) container.dataset.roadsSubmitMs = String(performance.now() - startedAt);
+      if (pending.roads?.features.length && container.dataset) container.dataset.roadsSubmitMs = String(performance.now() - startedAt);
       return true;
     },
     setLayerVisibility(name, visible) {

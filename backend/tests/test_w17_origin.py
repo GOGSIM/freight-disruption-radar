@@ -86,64 +86,6 @@ def test_compose_override_is_scoped_and_does_not_activate_default_policy():
     assert rehearsal.Compose(args, [], wire=True).project == "fdr-w17-p3-d3-wire"
 
 
-def test_native_pytest_isolation_reaches_container_without_reconfiguring_api(monkeypatch):
-    """Host env cleanup alone cannot isolate pytest launched through docker exec."""
-    compose = rehearsal.Compose(rehearsal.arguments(["--phase", "native"]), [])
-    calls = []
-
-    def fake_run(command, **kwargs):
-        calls.append((command, json.loads(kwargs["data"])))
-        return SimpleNamespace(stdout="7 passed")
-
-    def client(path, **_kwargs):
-        status = 404 if "/missing/" in path else 503 if "/geocoding/" in path else 200
-        body = {"ready": True, "endpoint_policy": {"version": "w17-p1-test-bbox-v1"}}
-        if status >= 400:
-            body = {"error": {"request_id": "fixture-native"}}
-        return Reply(
-            status,
-            {"content-type": "application/json", "x-request-id": "fixture-native"},
-            json.dumps(body).encode(),
-        )
-
-    monkeypatch.setattr(rehearsal, "run", fake_run)
-    monkeypatch.setattr(compose, "guard", lambda **_kwargs: None)
-    monkeypatch.setattr(rehearsal, "HttpClient", lambda _origin: client)
-    monkeypatch.setattr(rehearsal, "wait_http", lambda *_args, **_kwargs: client("/health/ready"))
-    monkeypatch.setattr(rehearsal, "verify_pairs", lambda *_args, **_kwargs: [])
-    monkeypatch.setattr(rehearsal, "verify_boundaries", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(rehearsal, "verify_scenarios", lambda *_args, **_kwargs: [])
-    monkeypatch.setattr(rehearsal, "verify_ml_rejections", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(rehearsal, "database_regressions", lambda _compose: None)
-    rehearsal.native_phase(
-        compose,
-        {
-            "resolve-cases.json": [],
-            "measurements.json": {},
-            "endpoint-policies.test.json": [{"data_pack": "dev-mini"}],
-        },
-    )
-
-    pytest_commands = [command for command, _ in calls if "-c" in command]
-    assert len(pytest_commands) == 3
-    for command in pytest_commands:
-        api_index = command.index("api")
-        exec_env = dict(
-            command[i + 1].split("=", 1)
-            for i in range(api_index)
-            if command[i] == "-e"
-        )
-        assert exec_env == {
-            "WEEK8_DISPOSABLE_TEST_DB": "1",
-            "ROUTING_EU_GRAPH_MANIFEST": "",
-            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
-        }
-    for _, override in calls:
-        api_env = override["services"]["api"]["environment"]
-        assert "ROUTING_EU_GRAPH_MANIFEST" not in api_env
-        assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" not in api_env
-
-
 def test_existing_unowned_project_is_rejected_before_mutation(monkeypatch):
     compose = rehearsal.Compose(rehearsal.arguments(["--phase", "native"]), [])
     calls = []

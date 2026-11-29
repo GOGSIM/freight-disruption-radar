@@ -2,7 +2,7 @@ import {PACKS, VIEWS} from "./contracts.js";
 
 export const blankEndpoint = () => ({mode: "address", text: "", lat: "", lon: "", selected: null, candidates: [], status: "idle", error: null});
 export const blankRoute = () => ({status: "idle", request: null, resolution: null, baseline: null, comparison: null, diagnostics: null, error: null, selected: "shortest", resultId: null, historical: null});
-export const blankScenario = () => ({overrides: [], record: null, name: "Перекрытие дороги", status: "idle", error: null, savedId: null, draft: false});
+export const blankScenario = () => ({overrides: [], record: null, name: "Перекрытие дороги", status: "idle", error: null, savedId: null});
 export const blankAnalytics = () => ({status: "idle", data: null, error: null, selection: null, runs: [], options: null});
 
 export function initialState(pack = "dev-mini", view = "route") {
@@ -10,8 +10,8 @@ export function initialState(pack = "dev-mini", view = "route") {
   return {pack, view, generation: 0, capabilities: null, capabilityStatus: "idle", capabilityError: null,
     endpoints: {origin: blankEndpoint(), destination: blankEndpoint()}, useRisk: pack === "dev-mini", lambda: "2",
     riskContext: {hazard_id: "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD", impact_version: "intersects-v1"},
-    route: blankRoute(), scenario: blankScenario(), analytics: blankAnalytics(), roads: null, roadsProgress: null,
-    map: {pick: null, status: "loading", message: "Загрузка карты…", polygon: [], drawing: false, polygonStatus: "idle", polygonError: null},
+    route: blankRoute(), scenario: blankScenario(), analytics: blankAnalytics(), roads: null,
+    map: {pick: null, status: "loading", message: "Загрузка карты…", polygon: [], drawing: false},
     notice: null, restoration: null};
 }
 
@@ -29,13 +29,13 @@ export function createStore(value = initialState()) {
 export function changePack(state, pack) {
   if (!Object.hasOwn(PACKS, pack)) throw Error("Неизвестная территория.");
   if (pack === state.pack) return state;
-  return {...initialState(pack, state.view), generation: state.generation + 1,
-    map: {...state.map, pick: null, polygon: [], drawing: false, polygonStatus: "idle", polygonError: null}};
+  return {...initialState(pack, state.view), generation: state.generation + 1, lambda: state.lambda,
+    map: {...state.map, pick: null, polygon: [], drawing: false}};
 }
 
 export function invalidateRoute(state) {
   return {...state, generation: state.generation + 1, route: blankRoute(), scenario: blankScenario(), restoration: null, notice: null,
-    map: {...state.map, polygon: [], drawing: false, polygonStatus: "idle", polygonError: null}};
+    map: {...state.map, polygon: [], drawing: false}};
 }
 
 export function changeEndpoint(state, side, fields) {
