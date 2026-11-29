@@ -401,7 +401,30 @@ Phases имеют отдельные результаты: `wire` — nginx с f
 
 Для адресной матрицы v2 используйте `--phase houston`: это HTTP/C++ replay записанных candidates Д4 без публичного поиска. Четыре положительных примера включают YMCA → Co-Cathedral; прежний YMCA → Smith Tunnel Entrance сохранён отдельно как отрицательная регрессия (resolve 200, route 404 в обе стороны). Для свежей проверки только новой пары: `--phase live --live-case hou-ymca-cathedral` с теми же project/ports/full `--p1-ref`, что у `config`. Два поиска, явный выбор, максимум 10 минут, остановка при provider error; Photon затем выключается. Подробности и границы evidence — в [address smoke matrix v2](docs/api/geocoding.md#address-smoke-matrix-v2). Исторический failed gate Д4 не переписан; review №1/№2 этим не подтверждается.
 
+Для ручного интерактивного запуска используйте отдельную фазу `interactive`. Она оставляет сайт работающим с явно выбранным provider mode; в отличие от ограниченного `live`, успешный запуск не выключает Photon автоматически. Без `--geocoding-provider` выбран `off`: Demo catalog доступен, поиск реальных адресов выключен. Для Houston/EU нужен явный `photon`; настроенный provider до первого реального запроса остаётся `unknown / provider_not_probed`, это не подтверждение доступности публичного сервиса.
+
+```powershell
+$interactive = @('--project', 'fdr-w17-p3-d3-interactive',
+  '--frontend-port', '18095', '--api-port', '18015', '--postgres-port', '15445',
+  '--p1-ref', '0eec2ef7af3ee6c25af63f333780a86fc8c0d65f')
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase config @interactive
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase interactive --geocoding-provider photon @interactive
+# Открыть http://127.0.0.1:18095/; отдельно проверить capabilities/search через этот origin.
+# Выключить реальные поиски, сохранив сайт:
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase interactive --geocoding-provider off @interactive
+# Остановить только этот тестовый project, сохранив volume:
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase stop @interactive
+```
+
+При необходимости предварительно получите Git objects указанного head #69. Выбирайте свободные ports/project; параметры передаются всем фазам. Запуск печатает origin, provider mode, фактические geocoding capabilities и shutdown arguments, проверяет graph/release/test-policy identity, но не выполняет публичный поиск. Ошибка запуска с выбранным Photon возвращает provider в off. Production defaults и личный `.env` не изменяются. Сохраняются timeout 5 с, ограничение 1 запрос/с и отсутствие автоматических retries; адрес и candidate выбираются явно. `--geocoding-provider` допустим только для `interactive`, чтобы не менять cleanup ограниченного `live`.
+
+Фаза использует уже собранные images: сначала `config` на нужном checkout. Наш backend PR сам по себе не содержит новый shell #71; для UI-проверки запускайте `config` и `interactive` из проверенной совместной сборки. Не подменяйте её ранее собранным frontend image.
+
+Короткая проверка capabilities не подтверждает конкретный аналитический snapshot. EU `analytics=unknown / eu_releases_not_verified` может сосуществовать с успешным `/api/v1/international`: UI должен отдельно показывать результат загрузки выбранной выборки. `geocoder_not_configured` означает выключенный поиск, `eu_ml_not_validated` — отсутствие принятой EU ML-модели, не сломанную shortest-маршрутизацию. [Точные правила статусов и привязки](docs/api/geocoding.md#capabilities-and-errors).
+
 `native` также проверяет отказ координат с доверенным demo ML context без новых scenario/result/prediction записей, реальные DB constraints и MVP regression, затем installed DB catalog через read-only W16 checker. `degraded` отдельно читает ранее сохранённые success/unreachable results при отсутствии модели/native: содержимое и publication counts должны сохраниться. При недоступной БД или выключенном Scenario API ожидается 503. Проверки с перезапуском API выполняйте последовательно, без параллельных browser writes; штатный API восстанавливается в `finally`.
+
+Demo — только 6 учебных узлов/12 направленных рёбер поверх географической подложки. Snap измеряет расстояние до допустимого endpoint, не до любой улицы OSM или точки нарисованного отрезка. Точки `29.769131994115043,-95.38543786668535` и `29.755447257775813,-95.36125785612407` находятся внутри bbox, но дальше допустимых узлов на 533.67/617.76 м при тестовом лимите 500 м: правильный результат — HTTP422 с исходными coordinates, nearest endpoint и расстоянием в resolution. `native` проверяет обе стороны через resolve, baseline/scenario compare и diagnostics без публикаций. Порог не увеличивается ради pass. Для валидного учебного примера выберите terminal A → terminal B из Demo catalog (`29.75,-95.4 →29.75,-95.34`).
 
 W14/MVP SQL fixtures выполняются в отдельной `w17_origin_constraints` database внутри нашего PostGIS project после тех же миграций. Её ownership проверяется по database comment; существующая чужая БД с таким именем отклоняется. Это отделяет fixture-generated IDs от закреплённых IDs bootstrapped приложения, не пересчитывает sequences и не меняет production loader. В основной БД остаются настоящие API/native/scenario/ML проверки и live catalog check. Проверка fixtures не является проверкой повторного bootstrap или restore: это отдельные условия финальной репетиции.
 

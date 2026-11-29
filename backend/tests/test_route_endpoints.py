@@ -192,7 +192,10 @@ def test_zero_route_retains_null_geometry():
     ],
 )
 @pytest.mark.parametrize("with_risk_context", [False, True])
-def test_all_boundaries_reject_before_inference_native_and_save(url, scenario, with_risk_context):
+@pytest.mark.parametrize("point_case", ["outside", "demo-clicks"])
+def test_all_boundaries_reject_before_inference_native_and_save(
+    url, scenario, with_risk_context, point_case
+):
     registry = fixture_registry()
     snapshot = registry.entry_for("dev-mini").snapshot
     graph = registry.entry_for("dev-mini").graph
@@ -200,8 +203,17 @@ def test_all_boundaries_reject_before_inference_native_and_save(url, scenario, w
     graph.scenario_path = Mock(side_effect=AssertionError("scenario must not run"))
     graph.compare_diagnostics = Mock(side_effect=AssertionError("diagnostics must not run"))
     risk = SimpleNamespace(predict=Mock(side_effect=AssertionError("predict must not run")))
-    app = fixture_app(registry=registry, risk_service=risk)
+    policies = None if point_case == "outside" else {"dev-mini": fixture_policy(
+        snapshot, bbox=(-95.4, 29.75, -95.34, 29.77), max_snap_distance_m=500
+    )}
+    app = fixture_app(registry=registry, risk_service=risk, policies=policies)
     body = {"data_pack": "dev-mini", "origin": {"lat": 0, "lon": 0}, "destination_node_id": "6"}
+    if point_case == "demo-clicks":
+        del body["destination_node_id"]
+        body.update(
+            origin={"lat": 29.769131994115043, "lon": -95.38543786668535},
+            destination={"lat": 29.755447257775813, "lon": -95.36125785612407},
+        )
     if with_risk_context:
         body["risk_context"] = {
             "hazard_id": "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD",
@@ -226,6 +238,18 @@ def test_all_boundaries_reject_before_inference_native_and_save(url, scenario, w
             response = client.post(url, json=body)
         assert response.status_code == 422, response.text
         assert response.json()["error"]["details"]["reason_code"] == "endpoint_rejected"
+        if point_case == "demo-clicks":
+            resolution = response.json()["error"]["details"]["resolution"]
+            for side, endpoint, distance in (
+                ("origin", "4", 533.6659548901303),
+                ("destination", "3", 617.7593003616118),
+            ):
+                actual = resolution[side]
+                assert actual["input"] == body[side]
+                assert actual["physical_node_id"] == endpoint and actual["node_ids"] == []
+                assert actual["reason"]["code"] == "snap_distance_exceeded"
+                assert actual["max_snap_distance_m"] == 500
+                assert actual["snap_distance_m"] == pytest.approx(distance, abs=1e-6)
         save.assert_not_called()
         risk.predict.assert_not_called()
         graph.shortest_path.assert_not_called()
