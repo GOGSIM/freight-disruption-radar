@@ -758,6 +758,8 @@ def native_phase(compose, evidence):
         "scripts.verify_compose_mvp",
         timeout=180,
     )
+    # The running API keeps the full EU graph. Isolated Demo/DB TestClient apps
+    # must not reload it per test; the EU regression supplies its own manifest.
     for files in (
         ["backend/tests/test_scenarios_e2e.py", "backend/tests/test_week12_scenario_ml_e2e.py"],
         ["backend/tests/test_week8_db_native_e2e.py"],
@@ -778,13 +780,8 @@ def native_phase(compose, evidence):
             "-T",
             "-e",
             "WEEK8_DISPOSABLE_TEST_DB=1",
-            # The running API above keeps the full EU graph. Isolated TestClient
-            # apps in Demo/DB regressions must not reload it for every test;
-            # test_week10_eu_routing supplies its own verified EU manifest.
-            "-e",
-            "ROUTING_EU_GRAPH_MANIFEST=",
-            "-e",
-            "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+            "-e", "ROUTING_EU_GRAPH_MANIFEST=",
+            "-e", "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
             "api",
             "python",
             "-c",
