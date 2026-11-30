@@ -151,7 +151,7 @@ test("dashboard keeps freight and events on routing failure, clears stale metric
   const routes = JSON.parse(await readFile(new URL("../../contracts/examples/route-comparison.json", import.meta.url)));
   let mode = "ok", pending;
   const fetch = async (url) => {
-    const path = new URL(url).pathname;
+    const path = new URL(url, "http://frontend.test").pathname;
     if (path.endsWith("/routes/compare")) {
       if (mode === "deferred") return new Promise((resolve) => { pending = resolve; });
       if (mode === "network") throw new Error("routing offline");

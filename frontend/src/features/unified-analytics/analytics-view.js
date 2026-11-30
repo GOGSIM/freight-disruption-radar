@@ -56,10 +56,22 @@ export function mountAnalyticsView({container,apiUrl='/api/v1',fetcher=fetch,dem
     const box=el('[data-catalog]');box.replaceChildren();box.hidden=false;
     const selects={};
     for(const [name,title] of [['run','Расчёт события'],['period','Период грузов'],['version','Назначения маршрутов']]){const l=doc.createElement('label'),s=doc.createElement('select');l.append(doc.createTextNode(title),s);s.setAttribute('aria-label',title);selects[name]=s;box.append(l);}
-    fillSelect(selects.run,c.runs.map((r,i)=>[String(i),`${r.event} · ${r.impact_version}`]),c.runs.length?'0':'');
-    fillSelect(selects.period,c.periods.map((p,i)=>[String(i),`${p.period_start} — ${p.period_end} · выпуск ${p.freight_release_id}`]),c.periods.length?'0':'');
+    const numbered = (label, index, list) => list.length > 1 ? `${label} · вариант ${index + 1}` : label;
+    const runLabel = run => run.event === 'dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD'
+      ? 'Подтопление в Хьюстоне' : 'Учебное событие';
+    fillSelect(selects.run,c.runs.map((r,i)=>[String(i),numbered(runLabel(r),i,c.runs)]),c.runs.length?'0':'');
+    fillSelect(selects.period,c.periods.map((p,i)=>[String(i),numbered(`${p.period_start} — ${p.period_end}`,i,c.periods)]),c.periods.length?'0':'');
     const show=doc.createElement('button');show.type='button';show.textContent='Показать снимок';box.append(show);
-    function versions(){const r=c.runs[Number(selects.run.value)];const v=c.versions.filter(v=>v.network_release_id===r?.network_release_id);fillSelect(selects.version,v.map(v=>[v.assignment_version,v.assignment_version]),v[0]?.assignment_version??'');show.disabled=!c.runs.length||!c.periods.length||!v.length;}
+    function versions() {
+      const run = c.runs[Number(selects.run.value)];
+      const list = c.versions.filter(version => version.network_release_id === run?.network_release_id);
+      fillSelect(selects.version, list.map(({assignment_version}, index) => {
+        const label = assignment_version === 'dev-mini-shortest-v1'
+          ? 'Учебные кратчайшие маршруты' : 'Учебные маршруты';
+        return [assignment_version, numbered(label, index, list)];
+      }), list[0]?.assignment_version ?? '');
+      show.disabled = !c.runs.length || !c.periods.length || !list.length;
+    }
     function invalidate(){controller.invalidate();context={...context,query:null};selection={...context,mode:'database',query:null};filterValues={};onSelection(null);}
     selects.run.addEventListener('change',()=>{invalidate();versions();});selects.period.addEventListener('change',invalidate);selects.version.addEventListener('change',invalidate);
     show.addEventListener('click',()=>{const r=c.runs[Number(selects.run.value)],p=c.periods[Number(selects.period.value)];if(!r||!p||!selects.version.value)return;selection={...context,mode:'database',query:{run_id:r.run_id,freight_release_id:p.freight_release_id,assignment_version:selects.version.value,period_start:p.period_start,period_end:p.period_end}};filterValues={};onSelection(selection.query);controller.load(selection);});

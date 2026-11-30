@@ -55,7 +55,7 @@ export function databaseModel(input,query,filters={},expectedGraph='dev-mini-v1'
   return {kind:'database',title:'Демо · снимок БД',synthetic:true,mapContext:{graph_version:c.graph_version,network_release_id:c.network_release_id},
     identity:{mode:'database',...query,networkReleaseId:c.network_release_id,impactVersion:c.impact_version,hazardId:c.hazard_id,computedAt:c.computed_at??null,filters:{...filters}},
     metrics:[metric('Объём',t.tonnage,'т'),metric('Под воздействием',d.exposure.temporal_overlap?t.exposed:null,'т'),metric('Покрытие маршрутами',t.flows?100*t.assigned/t.flows:null,'%')],notes,
-    source:`Сеть ${c.network_release_id}; грузы ${query.freight_release_id}; расчёт ${c.run_id}; назначения ${query.assignment_version}; источник события ${c.hazard_source??'не указан'}.`,
+    source:`Сеть ${c.network_release_id}; грузы ${query.freight_release_id}; расчёт ${c.run_id}; событие ${c.hazard_key}; версия расчёта ${c.impact_version}; назначения ${query.assignment_version}; источник события ${c.hazard_source??'не указан'}.`,
     columns:['Товар','Потоки','С маршрутом','Под воздействием, потоков','Объём, т','Под воздействием, т'],
     rows:rows.map(r=>[r.commodity,r.total_flows,r.assigned_flows,d.exposure.temporal_overlap?r.exposed_flows:null,r.total_tonnage,d.exposure.temporal_overlap?r.exposed_tonnage:null]),
     chart:rows.map(r=>({label:r.commodity,value:r.total_tonnage})),filters:{commodity:d.exposure.commodities.map(r=>[r.commodity_id,r.commodity])},

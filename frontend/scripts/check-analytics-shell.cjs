@@ -8,7 +8,7 @@ const dist = path.resolve(__dirname, '../dist');
 const out = path.resolve(process.env.ANALYTICS_SCREENSHOT_DIR || '/tmp/fdr-shell');
 fs.mkdirSync(out, {recursive: true});
 const eu={data_pack:'eu-nl-de-be-2024',period_start:'2024-01-01',period_end:'2025-01-01',monetary_value:null,currency_code:null,risk_available:false,total_tonnage:44,release_ids:{freight:'1',hazards:'2',boundaries:'3'},commodities:[{code:'agriculture',name:'Agriculture',tonnage:31},{code:'food',name:'Food',tonnage:13}],layers:{zones:{type:'FeatureCollection',total:1,truncated:false,features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[4,50],[5,50],[5,51],[4,50]]]}}]},hazards:{type:'FeatureCollection',total:1,truncated:false,features:[{type:'Feature',properties:{source_record_id:'test-event'},geometry:{type:'Point',coordinates:[5,51]}}]}}};
-const query={run_id:'1',freight_release_id:'2',assignment_version:'v1',period_start:'2026-01-01',period_end:'2027-01-01'};
+const query={run_id:'1',freight_release_id:'2',assignment_version:'dev-mini-shortest-v1',period_start:'2026-01-01',period_end:'2027-01-01'};
 const snapshot={context:{run_id:'1',hazard_id:'9',hazard_key:'flood',graph_version:'dev-mini-v1',impact_version:'i1',network_release_id:'3',routing_data_pack:null,network_provenance:'synthetic',hazard_provenance:'synthetic',freight_provenance:'synthetic'},exposure:{...query,temporal_overlap:true,commodities:[{commodity_id:'1',commodity:'Food',total_flows:3,assigned_flows:2,exposed_flows:1,total_tonnage:175,exposed_tonnage:100}]},layers:Object.fromEntries(['roads','hazards','freight','affected','load'].map(k=>[k,{type:'FeatureCollection',features:[],total:0,truncated:false}])),routes:[],routes_truncated:false};
 const demo='dev-mini', houston='osm-houston-downtown', europe='eu-nl-de-be-2024';
 const realRoads = process.env.EU_ROADS_GZIP ? fs.readFileSync(process.env.EU_ROADS_GZIP) : null;
@@ -50,8 +50,8 @@ const server=http.createServer((req,res)=>{
   }
   if (name==='/api/v1/geocoding/search') return json(res,demoSearch);
   if (name==='/api/v1/international') return json(res,euReady?eu:{detail:'not prepared'},euReady?200:409);
-  if (name==='/api/v1/impacts') return json(res,[{run_id:'1',event:'Test flood',graph_version:'dev-mini-v1',network_release_id:'3',impact_version:'i1',provenance_kind:'synthetic'}]);
-  if (name==='/api/v1/exposure/options') return json(res,{freight_periods:[{...query,provenance_kind:'synthetic'}],assignment_versions:[{assignment_version:'v1',network_release_id:'3',graph_version:'dev-mini-v1'}]});
+  if (name==='/api/v1/impacts') return json(res,[{run_id:'1',event:'dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD',graph_version:'dev-mini-v1',network_release_id:'3',impact_version:'i1',provenance_kind:'synthetic'}]);
+  if (name==='/api/v1/exposure/options') return json(res,{freight_periods:[{...query,provenance_kind:'synthetic'}],assignment_versions:[{assignment_version:'dev-mini-shortest-v1',network_release_id:'3',graph_version:'dev-mini-v1'}]});
   if (name==='/api/v1/mvp') {
     assert.deepEqual(Object.fromEntries(url.searchParams),query);
     return json(res,{...snapshot,context:{...snapshot.context,network_release_id:databaseNetwork}});
@@ -111,13 +111,20 @@ const server=http.createServer((req,res)=>{
     await page.locator('#u-origin-status').getByText(/Выбран:.*синтетический/).waitFor();
     await page.locator('#u-origin-clear').click();
     await selectView('analytics');
+    const event=panel.getByLabel('Расчёт события',{exact:true});
+    const assignments=panel.getByLabel('Назначения маршрутов',{exact:true});
+    await event.getByRole('option',{name:'Подтопление в Хьюстоне',exact:true}).waitFor({state:'attached'});
+    assert.equal(await assignments.locator('option:checked').textContent(),'Учебные кратчайшие маршруты');
+    assert.equal(await assignments.inputValue(),'dev-mini-shortest-v1');
     await panel.getByRole('button',{name:'Показать снимок'}).click();
     await panel.getByText('Данные загружены.',{exact:true}).waitFor();
     assert.match(await panel.locator('[data-metrics]').innerText(),/175 т/);
     assert.match(await page.locator('#u-map-metrics').innerText(),/100 т/);
     assert.equal(new URL(page.url()).searchParams.get('run_id'),'1');
+    assert.equal(new URL(page.url()).searchParams.get('assignment_version'),'dev-mini-shortest-v1');
     await page.reload();
     await panel.getByText('Данные загружены.',{exact:true}).waitFor();
+    assert.equal(await assignments.inputValue(),'dev-mini-shortest-v1');
     assert.equal(await page.locator('[data-layer=freight]').isEnabled(),true);
     databaseNetwork='77';
     await panel.getByRole('button',{name:'Обновить данные'}).click();
@@ -202,6 +209,12 @@ const server=http.createServer((req,res)=>{
     let cold=null;
     if(realRoads) {
       await page.setViewportSize({width:1280,height:900});
+      const cdp=process.env.EU_CPU_PROFILE ? await page.context().newCDPSession(page) : null;
+      if (cdp) {
+        await cdp.send('Performance.enable');
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.start');
+      }
       await page.goto(origin+'/?measure=1&pack='+europe+'&view=route');
       await page.waitForFunction(()=>document.querySelector('#u-map').dataset.roadsState==='preparing');
       const input=page.locator('#u-origin-text'), started=Date.now();
@@ -214,6 +227,18 @@ const server=http.createServer((req,res)=>{
           readyMs:Number(map.roadsReadyMs),submitMs:Number(map.roadsSubmitMs)};
       });
       cold.inputMs=inputMs;
+      if (cdp) {
+        const {profile}=await cdp.send('Profiler.stop');
+        const {metrics}=await cdp.send('Performance.getMetrics');
+        const navigationStart=metrics.find(metric=>metric.name==='NavigationStart')?.value;
+        const timings=await page.evaluate(()=>({
+          longTasks:window.longTasks,
+          roads:performance.getEntriesByType('resource').find(e=>e.name.includes('/roads?'))?.toJSON(),
+        }));
+        fs.writeFileSync(path.join(out,'eu-cold.cpuprofile'),JSON.stringify(profile));
+        fs.writeFileSync(path.join(out,'eu-cold-timings.json'),JSON.stringify({navigationStart,...timings,cold}));
+        await cdp.detach();
+      }
       assert.equal(cold.features,162787);
     }
     assert.deepEqual(errors,[]);assert.deepEqual(posts,[]);assert.deepEqual(foreign,[]);
