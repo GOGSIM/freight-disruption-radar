@@ -2,6 +2,7 @@
 
 Run phases individually. A failed/blocked phase is never converted to success.
 The separate `live` phase enables Photon and requires explicit candidate choices.
+`interactive` leaves an explicitly selected provider mode running for manual use.
 No plan/report/JSON examples are written; evidence inputs come from pinned Git blobs.
 """
 
@@ -53,7 +54,7 @@ FILES = (
     "verify.py",
     "test_verify.py",
 )
-PHASES = ("unit", "config", "wire", "native", "houston", "live", "degraded", "stop")
+PHASES = ("unit", "config", "wire", "native", "houston", "live", "interactive", "degraded", "stop")
 LIVE_CASES = ("hou-1", "hou-ymca-cathedral", "eu-1", "eu-2")
 
 
@@ -442,6 +443,58 @@ def wait_http(client, path="/health/live", status=200, seconds=180, alive=None):
     raise RuntimeError(f"HTTP wait timed out ({path}, expected {status})")
 
 
+def interactive_phase(compose, policies):
+    """Leave an owned test site running; startup never probes the public provider."""
+    require(bool(policies), "Interactive site requires explicit test policies")
+    compose.guard(starting=True)
+    provider = compose.args.geocoding_provider or "off"
+    compose.extra["GEOCODING_PROVIDER"] = provider
+    try:
+        compose("up", "-d", "--no-build", timeout=240)
+        client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
+        expect(wait_http(client, "/health/ready", alive=compose.assert_api_running), 200)
+        observations = []
+        for policy in policies:
+            pack = policy["data_pack"]
+            body = expect(client(f"/api/v1/data-packs/{pack}/capabilities"), 200)
+            graph = body.get("graph") or {}
+            require(
+                graph.get("graph_version") == policy["graph_version"]
+                and graph.get("network_release_id") == policy["network_release_id"]
+                and (body.get("endpoint_policy") or {}).get("version") == policy["version"],
+                "Interactive site does not match the explicit test policy/graph",
+            )
+            geocoding = body["capabilities"]["geocoding"]
+            if pack != "dev-mini":
+                expected = "photon" if provider == "photon" else None
+                require(geocoding["provider"] == expected, "Interactive provider mode not applied")
+                if provider == "off":
+                    require(
+                        geocoding["state"] == "unavailable"
+                        and any(
+                            r["code"] == "geocoder_not_configured" for r in geocoding["reasons"]
+                        ),
+                        "Disabled provider mode was not observed",
+                    )
+            observations.append({"data_pack": pack, "geocoding": geocoding})
+        print(json.dumps({
+            "mode": "interactive",
+            "origin": client.origin,
+            "geocoding_provider": provider,
+            "public_search_performed": False,
+            "policy_scope": "explicit isolated test only; not production activation",
+            "capabilities": observations,
+            "shutdown": f"--phase stop --project {compose.args.project} "
+            f"--frontend-port {compose.args.frontend_port} --api-port {compose.args.api_port} "
+            f"--postgres-port {compose.args.postgres_port}",
+        }), flush=True)
+    except (AssertionError, RuntimeError, ValueError, OSError):
+        if provider == "photon":
+            compose.extra["GEOCODING_PROVIDER"] = "off"
+            compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120, check=False)
+        raise
+
+
 def config_phase(compose):
     compose.guard()
     compose("build", "api", "frontend", timeout=2400, show=True)
@@ -705,6 +758,8 @@ def native_phase(compose, evidence):
         "scripts.verify_compose_mvp",
         timeout=180,
     )
+    # The running API keeps the full EU graph. Isolated Demo/DB TestClient apps
+    # must not reload it per test; the EU regression supplies its own manifest.
     for files in (
         ["backend/tests/test_scenarios_e2e.py", "backend/tests/test_week12_scenario_ml_e2e.py"],
         ["backend/tests/test_week8_db_native_e2e.py"],
@@ -1004,6 +1059,7 @@ raise SystemExit(pytest.main(sys.argv[1:]))
         "backend/tests/" + name + ".py"
         for name in (
             "test_w17_origin",
+            "test_w17_interactive",
             "test_road_responses",
             "test_route_endpoints",
             "test_geocoding_api",
@@ -1036,6 +1092,11 @@ def arguments(argv=None):
     parser.add_argument("--postgres-port", type=int, default=15433)
     parser.add_argument("--p1-ref", default=P1_REF)
     parser.add_argument(
+        "--geocoding-provider",
+        choices=("off", "photon"),
+        help="Interactive site only: explicit persistent provider mode (default: off).",
+    )
+    parser.add_argument(
         "--live-case",
         action="append",
         choices=LIVE_CASES,
@@ -1046,6 +1107,8 @@ def arguments(argv=None):
         parser.error("Use a dedicated fdr-w17-p3-d3[-suffix] project")
     if args.live_case and (args.phase != "live" or len(args.live_case) != len(set(args.live_case))):
         parser.error("Use distinct --live-case values only with --phase live")
+    if args.geocoding_provider is not None and args.phase != "interactive":
+        parser.error("--geocoding-provider is only supported by --phase interactive")
     ports = (args.frontend_port, args.api_port, args.postgres_port)
     if len(set(ports)) != 3 or not all(1024 <= p <= 65535 for p in ports):
         parser.error("Choose three distinct unprivileged host ports")
@@ -1084,6 +1147,8 @@ def main(argv=None):
                 houston_phase(compose, evidence)
             elif args.phase == "live":
                 live_phase(compose, evidence)
+            elif args.phase == "interactive":
+                interactive_phase(compose, evidence["endpoint-policies.test.json"])
             elif args.phase == "degraded":
                 degraded_phase(compose)
             else:

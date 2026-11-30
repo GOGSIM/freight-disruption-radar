@@ -166,6 +166,40 @@ DB metadata alone does not prove an analytics context, EU release completeness,
 PostGIS geometry compatibility or successful scenario write: these remain `unknown`
 until separately verified. Houston/EU ML guards remain in effect.
 
+In particular, EU `analytics=unknown / eu_releases_not_verified` means this cheap
+observation has not verified the selected release set. It does **not** mean that
+the import is absent or that `/international` must fail. A successful GET of
+`/api/v1/international` separately validates that response's pinned releases,
+period, completeness and layers. The client may display that selected dataset as
+loaded, with its release identity, while retaining the independent capability
+observation. It must not promote all analytics contexts to ready or share layers
+with another graph/network release. Missing data (409) and dependency failure
+(503) remain distinct from an unprobed capability.
+
+UI handoff: map stable reason codes to readable messages; `reasons[].message` can
+equal the technical code and is not a localized UI string. Suggested labels:
+`geocoder_not_configured` = search disabled in this environment;
+`eu_releases_not_verified` = analytics readiness not checked yet, open Analytics;
+`eu_ml_not_validated` = no validated EU ML model. Keep codes and graph/release IDs
+in diagnostics. A zero base graph risk is not a validated safety prediction.
+
+The `interactive` origin phase leaves an explicitly chosen `off`/`photon` mode
+running for manual use, reporting the observed configuration without a public
+probe. It defaults to off and does not alter production defaults. The bounded
+`live` phase still turns Photon off in `finally`. See the
+[isolated startup commands](../../README.md#изолированная-проверка-w17-origin).
+
+For rejected coordinates, use `resolution.origin/destination.input`, `snapped`,
+`snap_distance_m`, `max_snap_distance_m` and `reason.code` to explain the refusal.
+`snapped` on an invalid endpoint is diagnostic, not an accepted route point;
+`node_ids` remains empty. Demo clicks at 29.769131994115043,-95.38543786668535 and
+29.755447257775813,-95.36125785612407 are 533.67 and 617.76 metres from admissible
+endpoints, exceeding the explicit 500-metre test limit. Both are inside the bbox.
+Street tiles or nearby line segments do not change endpoint admission. Preserve
+the originals, explain the measured distances and offer the synthetic catalog;
+do not silently move a click or raise the limit. The known catalog pair is
+29.75,-95.4 to 29.75,-95.34; it is not evidence of real Houston access roads.
+
 Unverified PostGIS geometry keeps routing `unknown / geometry_not_verified`.
 With a successful native self-check, callable `scenario_path`, an enabled Scenario
 API, an allowed Origin and observed DB availability, blocking remains `unknown`

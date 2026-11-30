@@ -510,6 +510,36 @@ def verify_ml_rejections(call, demo_policy, *, counts):
         )
         require(counts() == before, "Rejected ML endpoints published scenario/result/predictions")
 
+    # User screenshot regression: both originals are inside the bbox but too far
+    # from an admissible endpoint. A visible OSM street/graph segment is not a node.
+    resolve.update(
+        origin={"lat": 29.769131994115043, "lon": -95.38543786668535},
+        destination={"lat": 29.755447257775813, "lon": -95.36125785612407},
+    )
+    route.update(origin=resolve["origin"], destination=resolve["destination"])
+    for path, payload in (
+        ("/api/v1/route-endpoints/resolve", resolve),
+        ("/api/v1/routes/compare", route),
+        ("/api/v1/routes/compare", {**route, "scenario_id": sid}),
+        ("/api/v1/routes/compare-diagnostics", route),
+        ("/api/v1/routes/compare-diagnostics", {**route, "scenario_id": sid}),
+    ):
+        body = expect(call(path, payload, headers=identity_headers(identity)), 422)
+        for side, node, distance in (
+            ("origin", "4", 533.6659548901303),
+            ("destination", "3", 617.7593003616118),
+        ):
+            endpoint = body["error"]["details"]["resolution"][side]
+            require(
+                endpoint["input"] == resolve[side]
+                and endpoint["reason"]["code"] == "snap_distance_exceeded"
+                and endpoint["physical_node_id"] == node and endpoint["node_ids"] == []
+                and endpoint["max_snap_distance_m"] == 500
+                and abs(endpoint["snap_distance_m"] - distance) < 1e-6,
+                "Demo click rejection lost original coordinates or endpoint distance",
+            )
+        require(counts() == before, "Rejected Demo clicks caused publications")
+
 
 def verify_historical_results(call, captured, *, counts):
     """Read exact saved outcomes without publishing a new calculation."""
