@@ -61,7 +61,7 @@ export async function createMap({container, config = {}, onStatus = () => {}, on
     for (const name of names) sent.delete(name);
   }
   return {ready: shared.ready, installLayers: shared.installLayers, setContext, updateLayers, clearLayers,
-    setLayerVisibility(name, visible) {shared.setLayerVisibility(name, visible); if (name === "edits") shared.setLayerVisibility("closures", visible);},
+    setLayerVisibility(name, visible) {shared.setLayerVisibility(name, visible); if (name === "roads") shared.setLayerVisibility("demoNodes", visible); if (name === "edits") shared.setLayerVisibility("closures", visible);},
     fitRoute: shared.fitRoute, resize: shared.resize, retryBasemap: shared.retryBasemap,
     fitCoverage(bbox) {if (bbox) shared.fitRoute({type: "Polygon", coordinates: [[[bbox[0],bbox[1]],[bbox[2],bbox[1]],[bbox[2],bbox[3]],[bbox[0],bbox[3]],[bbox[0],bbox[1]]]]}, {padding:35});},
     dispose() {if (!disposed) {disposed = true; shared.dispose(); sent.clear(); context = renderContext = null;}}

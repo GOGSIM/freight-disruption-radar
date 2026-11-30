@@ -411,9 +411,14 @@ test("map adapter owns one instance, rejects stale contexts and keeps overlays t
   const context = {pack: "dev-mini", graphVersion: "dev-mini-v1", generation: 1, analyticsIdentity: "run-1"}; adapter.setContext(context);
   assert.equal(adapter.updateLayers({context, collections: {roads: roadsFixture}}), true);
   adapter.setLayerVisibility("roads", false); assert.equal(map.getLayer("fdr-roads-line").layout.visibility, "none");
+  assert.equal(map.getLayer("fdr-demoNodes-point").layout.visibility, "none");
   assert.equal(adapter.updateLayers({context: {...context, generation: 0}, collections: {roads: {features: []}}}), false);
   map.handlers.get("error")({sourceId: "fdr-basemap", error: Error("tile error")}); assert.equal(statuses.at(-1).status, "warning"); assert.deepEqual(map.getSource("fdr-roads").data.features, roadsFixture.features);
   map.handlers.get("style.load")(); assert.equal(map.getLayer("fdr-roads-line").layout.visibility, "none");
+  assert.equal(map.getLayer("fdr-demoNodes-point").layout.visibility, "none");
+  adapter.setLayerVisibility("roads", true);
+  assert.equal(map.getLayer("fdr-roads-line").layout.visibility, "visible");
+  assert.equal(map.getLayer("fdr-demoNodes-point").layout.visibility, "visible");
   adapter.fitRoute(null); assert.equal(map.fits.length, 0, "zero route invents no fit/geometry");
   const renderedRoads = map.getSource("fdr-roads").data;
   const next = {...context, generation: 2}; adapter.setContext(next); adapter.updateLayers({context: next, collections: {roads: roadsFixture}});
@@ -458,15 +463,15 @@ test("cancelled territory navigation preserves edits, pending polygon and all cu
   await work; assert.equal(h.controller.store.get().scenario.overrides.length, 2); h.controller.dispose();
 });
 
-test("cancelled Back/Forward restores the current URL without fetching, clearing or recalculating", async () => {
+test("cancelled history restoration leaves URL rollback to the browser adapter without fetching or clearing", async () => {
   const navigations = [], h = harness({confirmDiscard: () => false, onNavigate: (state, replace) => navigations.push({state, replace})});
   await h.controller.loadPack(); h.coordinates(); await h.controller.calculate(); h.controller.edit("101", true, null);
   const before = h.controller.store.get(), url = locationFor(before, "http://local.test/"), count = h.calls.length;
   navigations.length = 0;
   assert.equal(await h.controller.restore("http://local.test/?pack=eu-nl-de-be-2024&view=scenarios"), false);
   assert.equal(h.controller.store.get(), before); assert.equal(h.calls.length, count);
-  assert.equal(navigations.length, 1); assert.equal(navigations[0].replace, true);
-  assert.equal(locationFor(navigations[0].state, "http://local.test/?pack=eu-nl-de-be-2024"), url); h.controller.dispose();
+  assert.equal(navigations.length, 0, "controller must not replace the traversed history entry");
+  assert.equal(locationFor(h.controller.store.get(), "http://local.test/"), url); h.controller.dispose();
 });
 
 test("view-only Back/Forward preserves the active baseline and unsaved scenario", async () => {

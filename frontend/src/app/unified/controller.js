@@ -26,12 +26,12 @@ export function createController({api, store = createStore(), onNavigate = () =>
   function edited() {navigationEpoch++; stopRoute(); activeRestore?.abort(); restoreEpoch++;}
   const updateEndpoint = (side, fields) => {edited(); stopSearch(side); store.update(s => changeEndpoint(s, side, fields)); navigate(true);};
 
-  async function allowTransition(target, reason, restoreUrl = false) {
+  async function allowTransition(target, reason) {
     const token = ++navigationEpoch;
     if (hasDirtyDraft(store.get())) {
       const accepted = await confirmDiscard({reason, target});
       if (disposed || token !== navigationEpoch) return false;
-      if (!accepted) {if (restoreUrl) navigate(true); return false;}
+      if (!accepted) return false;
     }
     return !disposed && token === navigationEpoch;
   }
@@ -342,7 +342,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
           analytics: {...(canonical(s.analytics.selection) === canonical(target.analytics) ? s.analytics : blankAnalytics()), selection: target.analytics}}));
         return true;
       }
-      if (!await allowTransition(target, "history", true)) return false;
+      if (!await allowTransition(target, "history")) return false;
       drafts.save(store.get());
       edited(); stopSearch("origin"); stopSearch("destination");
       const previous = store.get();

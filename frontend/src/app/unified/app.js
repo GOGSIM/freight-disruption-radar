@@ -2,9 +2,10 @@ import {createApi, getRoadIndex} from "./api.js";
 import {createController} from "./controller.js";
 import {PACKS, coordinate, canRequestRouting} from "./contracts.js";
 import {locationFor} from "./navigation.js";
+import {createHistoryNavigation} from "./history.js";
 import {createMap as defaultMap} from "./map-host.js";
 import {mountAnalytics as defaultAnalytics} from "../../features/unified-analytics/analytics-shell-slot.js";
-import {demoExample} from "../../features/shared-map/demo-nodes.js";
+import {demoExample, demoNodes} from "../../features/shared-map/demo-nodes.js";
 import {userMessage, capabilityMessage, compatibleAnalyticsLayers} from "./ui-messages.js";
 import {emptyCollection, routeCollection} from "../../features/map/road-map.js";
 import {validateDiagnostics, segmentCollection} from "../../features/routing/risk-segments.js";
@@ -31,12 +32,14 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   if (!configResponse.ok) throw Error("Настройки приложения недоступны. Повторите загрузку страницы.");
   const config = await configResponse.json();
   const api = createApi({base: config.apiUrl, origin: win.location.origin, fetcher, geocodingLanguage: config.geocodingLanguage ?? "en"});
+  let historyNavigation;
   const controller = createController({api, diagnostics: true,
     confirmDiscard: () => win.confirm("В сценарии есть несохранённые изменения. Продолжить переход? Черновик этой территории сохранится до закрытия страницы."),
     onNavigate(state, replace) {
     const href = locationFor(state, win.location.href);
-    if (href !== win.location.href) win.history[replace ? "replaceState" : "pushState"]({}, "", href);
+    historyNavigation.navigate(href, replace);
   }});
+  historyNavigation = createHistoryNavigation({window: win, restore: href => controller.restore(href)});
   const store = controller.store, events = new AbortController();
   const listen = (target, name, fn) => target.addEventListener(name, fn, {signal: events.signal});
   const compactMedia = win.matchMedia("(max-width:600px)");
@@ -173,11 +176,14 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   }
   function renderLegend(s) {
     const layers = compatibleAnalyticsLayers(s);
+    const graphVersion = s.route.historical?.graph_version ?? s.capabilities?.graph?.graph_version;
     const count = collection => collection?.features?.length ?? 0;
     const visible = name => doc.querySelector(`[data-layer="${name}"]`)?.checked !== false;
     const counts = {route:count(currentCollection), baseline:count(baselineCollection), connections:count(connections),
       closures:s.view === "scenarios" && visible("edits") && s.scenario.overrides.filter(e => e.blocked).length, edits:s.view === "scenarios" && visible("edits") && s.scenario.overrides.filter(e => !e.blocked).length,
-      roads:visible("roads") && count(s.roads), hazards:visible("hazards") && count(layers?.hazards),
+      roads:visible("roads") && count(s.roads),
+      demoNodes:visible("roads") && s.pack === demoNodes.data_pack && graphVersion === demoNodes.graph_version && demoNodes.features.length,
+      hazards:visible("hazards") && count(layers?.hazards),
       freight:visible("freight") && count(layers?.freight ?? layers?.zones), affected:visible("affected") && count(layers?.affected),
       load:visible("load") && count(layers?.load), coverage:visible("coverage") && count(coverage)};
     let available = false;
@@ -318,7 +324,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     try {renderMap(s); renderLegend(s);} catch (error) {byId("map-status").textContent = `Слой отклонён. ${userMessage(error)}`;}
   }
   const unsubscribe = store.subscribe(render);
-  analytics = mountAnalytics({root: byId("analytics-slot"), store, api, fetcher, showDetails: details, onNavigate: () => {const href = locationFor(store.get(), win.location.href); win.history.replaceState({}, "", href);}});
+  analytics = mountAnalytics({root: byId("analytics-slot"), store, api, fetcher, showDetails: details, onNavigate: () => historyNavigation.navigate(locationFor(store.get(), win.location.href), true)});
   for (const button of doc.querySelectorAll("[data-pack]")) listen(button, "click", () => run(() => controller.setPack(button.dataset.pack)));
   for (const button of doc.querySelectorAll("[data-view]")) listen(button, "click", () => {
     const startedAt = win.performance.now(), pack = store.get().pack, view = button.dataset.view;
@@ -371,7 +377,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     const scroll=el(doc,"div",undefined,"table-scroll");scroll.append(table);content.append(scroll);details("Диагностика направленных рёбер",content);
   }
   for (const id of ["route-diagnostics", "scenario-diagnostics"]) listen(byId(id),"click",()=>run(showDiagnostics));
-  listen(win, "popstate", () => run(() => controller.restore(win.location.href)));
+  listen(win, "popstate", () => run(historyNavigation.pop));
   const restored = controller.restore(win.location.href);
   try {
     adapter = await createMap({container: byId("map"), config: config.map ?? {}, onStatus: status => {if (!disposed) store.update(s => ({...s, map: {...s.map, ...status}}));},
@@ -382,7 +388,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   } catch {store.update(s => ({...s, map: {...s.map, status: "error", message: "Карта WebGL недоступна. Форма, результаты и таблицы продолжают работать."}}));}
   await restored;
   if (store.get().restoration?.about) {detailsMode = "about"; about(store.get()); byId("about").showModal();}
-  function dispose() {if (disposed) return; disposed = true; events.abort(); performanceObserver?.disconnect(); unsubscribe(); analytics?.dispose(); controller.dispose(); adapter?.dispose();}
+  function dispose() {if (disposed) return; disposed = true; events.abort(); performanceObserver?.disconnect(); unsubscribe(); analytics?.dispose(); historyNavigation.dispose(); controller.dispose(); adapter?.dispose();}
   listen(win, "pagehide", event => {if (!event.persisted) dispose();});
   return {store, controller, dispose};
 }

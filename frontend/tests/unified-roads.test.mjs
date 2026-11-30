@@ -34,3 +34,31 @@ test('cross-batch duplicate IDs, invalid geometry and graph drift never enter th
     await assert.rejects(api.roads('test',caps));
   }
 });
+
+for (const size of [1,10001]) test(`validation proof pins coordinates, IDs and the collection binding (${size} roads)`,async()=>{
+  const data=makeRoads(); data.features.length=size;
+  await validateRoadLayer(data);
+  const feature=data.features[0];
+  for(const mutate of [()=>{feature.geometry.coordinates[0][0]=181;},()=>{feature.properties.edge_id='broken';},
+    ()=>{feature.geometry={type:'LineString',coordinates:[[181,50],[5,51]]};},()=>{data.features[0]=null;},
+    ()=>{data.features=[];},()=>{data.graph_version='other';},()=>{data.type='Feature';}]) assert.throws(mutate,TypeError);
+  assert.equal(isValidatedRoadLayer(data),true);
+  assert.equal(await validateRoadLayer(data),data);
+  const blob=await prepareRoadLayer({...data,data_pack:'test'},()=>true,async()=>{});
+  assert.deepEqual(JSON.parse(await blob.text()),{...data,data_pack:'test'});
+  const invalidWrapper={...data,type:'Feature'};
+  assert.equal(isValidatedRoadLayer(invalidWrapper),false);
+  await assert.rejects(validateRoadLayer(invalidWrapper));
+});
+test('a yield cannot mutate an already validated batch, replace features or grant a partial proof',async()=>{
+  const data=makeRoads(),active=new AbortController();let checkpoint=false;
+  await assert.rejects(validateRoadLayer(data,active.signal,(completed)=>{
+    if(completed!==2048)return; checkpoint=true;
+    assert.throws(()=>{data.features=[];},TypeError);
+    assert.throws(()=>{data.features[0].properties.edge_id='broken';},TypeError);
+    assert.throws(()=>{data.features[0].geometry.coordinates[0][0]=181;},TypeError);
+    assert.equal(isValidatedRoadLayer(data),false); active.abort();
+  }),/отменена/);
+  assert.equal(checkpoint,true); assert.equal(isValidatedRoadLayer(data),false);
+  await validateRoadLayer(data); assert.equal(isValidatedRoadLayer(data),true);
+});
