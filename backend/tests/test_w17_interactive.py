@@ -112,6 +112,54 @@ def test_interactive_rejects_missing_provider_configuration(monkeypatch):
     assert site.extra["GEOCODING_PROVIDER"] == "off"
 
 
+@pytest.mark.parametrize("stage", ["compose", "readiness", "capabilities"])
+def test_interactive_interrupt_disables_photon_and_preserves_interrupt(stage, monkeypatch, capsys):
+    site = Site("photon")
+    interrupted = KeyboardInterrupt()
+
+    def interrupt(*_args, **_kwargs):
+        raise interrupted
+
+    configure_http(
+        monkeypatch, site, mutate=interrupt if stage == "capabilities" else lambda _: None
+    )
+    if stage == "readiness":
+        monkeypatch.setattr(rehearsal, "wait_http", interrupt)
+    elif stage == "compose":
+        original_call = Site.__call__
+
+        def interrupted_start(self, *command, **kwargs):
+            original_call(self, *command, **kwargs)
+            if command == ("up", "-d", "--no-build"):
+                interrupt()
+
+        monkeypatch.setattr(Site, "__call__", interrupted_start)
+
+    with pytest.raises(KeyboardInterrupt) as caught:
+        rehearsal.interactive_phase(site, POLICIES)
+    assert caught.value is interrupted
+    assert site.calls[-1] == (
+        ("up", "-d", "--no-deps", "--force-recreate", "api"), {"GEOCODING_PROVIDER": "off"}
+    )
+    assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("missing", ["capabilities", "geocoding"])
+def test_interactive_incomplete_capabilities_disables_photon(missing, monkeypatch, capsys):
+    site = Site("photon")
+
+    def omit(body):
+        (body if missing == "capabilities" else body["capabilities"]).pop(missing)
+
+    configure_http(monkeypatch, site, mutate=omit)
+    with pytest.raises(KeyError, match=missing):
+        rehearsal.interactive_phase(site, POLICIES)
+    assert site.calls[-1] == (
+        ("up", "-d", "--no-deps", "--force-recreate", "api"), {"GEOCODING_PROVIDER": "off"}
+    )
+    assert not capsys.readouterr().out
+
+
 def test_interactive_never_mutates_an_unowned_project(monkeypatch):
     site = Site("photon")
 
