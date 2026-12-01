@@ -1,6 +1,6 @@
 import { emptyCollection, validateRoads, collectionBounds } from '../map/road-map.js';
 import { demoNodes } from './demo-nodes.js';
-import { LARGE_ROAD_LAYER, prepareRoadLayer } from './road-layer.js';
+import { LARGE_ROAD_LAYER, prepareRoadParts } from './road-layer.js';
 import { validateGeometry } from '../hazards/hazard-map.js';
 
 export const GROUPS = Object.freeze({
@@ -18,6 +18,7 @@ export const GROUPS = Object.freeze({
   selection: { label: 'Выбранный объект', color: '#2563eb' },
 });
 const sourceId = name => `fdr-${name}`;
+const groupForSource = id => id.startsWith('fdr-roads-part-') ? 'roads' : id.startsWith('fdr-') ? id.slice(4) : '';
 const polygon = ['==', ['geometry-type'], 'Polygon'];
 const point = ['==', ['geometry-type'], 'Point'];
 const line = ['==', ['geometry-type'], 'LineString'];
@@ -94,20 +95,38 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     zoom: config.zoom ?? 13, attributionControl: false}); }
   catch (error) { onStatus({state: 'webgl-error', message: 'Карта недоступна: не удалось запустить WebGL.'}); throw error; }
   const definitions = layerDefinitions();
+  const roadLayerIndex = definitions.findIndex(layer => layer.source === sourceId('roads'));
+  const roadLayer = definitions[roadLayerIndex];
+  const nextRoadLayerId = definitions[roadLayerIndex + 1].id;
   const subscribers = new Set();
-  function snapshot() { return Object.fromEntries(Object.keys(GROUPS).map(name => [name, {visible: visibility[name], count: name === 'roads' && roadUrl ? roadCount : data[name].features.length}])); }
+  function snapshot() { return Object.fromEntries(Object.keys(GROUPS).map(name => [name, {visible: visibility[name], count: name === 'roads' && roadParts.length ? roadCount : data[name].features.length}])); }
   function notify() { const state = snapshot(); for (const listener of subscribers) listener(state); }
   const data = Object.fromEntries(Object.keys(GROUPS).map(n => [n, emptyCollection()]));
   const visibility = Object.fromEntries(Object.keys(GROUPS).map(n => [n, true]));
   let context = null, disposed = false, popup = null, styleReady = false, settled = false, degraded = false;
-  let roadEpoch = 0, roadUrl = null, roadCount = 0;
+  let roadEpoch = 0, roadParts = [], roadCount = 0;
+  function allLayers() {
+    return [...definitions, ...roadParts.slice(1).map(part => part.layer)];
+  }
+  function installRoadParts() {
+    for (const {layer, url} of roadParts.slice(1)) {
+      if (!map.getSource(layer.source)) map.addSource(layer.source, {type: 'geojson', data: url});
+      if (!map.getLayer(layer.id)) map.addLayer({...layer, layout: {visibility: visibility.roads ? 'visible' : 'none'}}, nextRoadLayerId);
+    }
+  }
   function cancelRoadPreparation() {
     roadEpoch++;
-    if (roadUrl) URL.revokeObjectURL(roadUrl);
-    roadUrl = null; roadCount = 0;
+    if (styleReady) {
+      for (const {layer} of roadParts.slice(1)) {
+        if (map.getLayer(layer.id)) map.removeLayer(layer.id);
+        if (map.getSource(layer.source)) map.removeSource(layer.source);
+      }
+    }
+    for (const {url} of roadParts) URL.revokeObjectURL(url);
+    roadParts = []; roadCount = 0;
   }
   function roadSourceData(name) {
-    return name === 'roads' && roadUrl ? roadUrl : data[name];
+    return name === 'roads' && roadParts.length ? roadParts[0].url : data[name];
   }
   function refreshRoadPaint() {
     if (!styleReady || !map.getLayer('fdr-roads-line')) return;
@@ -136,10 +155,12 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     for (const def of definitions) {
       if (!map.getLayer(def.id)) map.addLayer({...def, layout: {visibility: visibility[def.source.slice(4)] ? 'visible' : 'none'}});
     }
+    installRoadParts();
     return true;
   }
   function flush(names) {
     if (!styleReady || disposed) return;
+    if (names.includes('roads')) installRoadParts();
     for (const name of names) map.getSource(sourceId(name))?.setData(roadSourceData(name));
   }
   function clearLayers(names = Object.keys(GROUPS)) {
@@ -157,9 +178,13 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     if (container.dataset) container.dataset.roadsState = 'preparing';
     // Clear previous geometry before any asynchronous work.
     flush(['roads']);
-    void prepareRoadLayer(collection, current).then(blob => {
-      if (!current() || !blob) return;
-      roadUrl = URL.createObjectURL(blob);
+    void prepareRoadParts(collection, current).then(parts => {
+      if (!current() || !parts) return;
+      roadParts = parts.map((part, index) => {
+        const source = `fdr-roads-part-${index}`;
+        const layer = index ? {...roadLayer, source, id: `${source}-line`} : roadLayer;
+        return {url: URL.createObjectURL(part), layer};
+      });
       roadCount = collection.features.length;
       flush(['roads']);
       notify();
@@ -180,7 +205,7 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     if (disposed) return;
     // Overlay errors must never be misreported as an OSM failure.
     const id = event.sourceId ?? event.source?.id;
-    if (id && Object.keys(GROUPS).some(n => sourceId(n) === id)) {
+    if (typeof id === 'string' && Object.hasOwn(GROUPS, groupForSource(id))) {
       report('data-error', 'Не удалось отобразить слой данных.'); return;
     }
     if (degraded) return;
@@ -192,11 +217,11 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
   }
   function onClick(event) {
     if (disposed || !styleReady) return;
-    const layers = definitions.filter(d => visibility[d.source.slice(4)] && map.getLayer(d.id)).map(d => d.id);
+    const layers = allLayers().filter(d => visibility[groupForSource(d.source)] && map.getLayer(d.id)).map(d => d.id);
     const f = layers.length ? map.queryRenderedFeatures(event.point, {layers})[0] : null;
     closePopup();
     if (!f) { onSelect(null); return; }
-    const name = f.layer.source.slice(4);
+    const name = groupForSource(f.layer.source);
     const doc = map.getContainer().ownerDocument;
     const card = doc.createElement('div'); card.className = 'fdr-popup';
     const title = doc.createElement('strong'); title.textContent = GROUPS[name]?.label ?? 'Объект'; card.append(title);
@@ -250,7 +275,7 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
       if (disposed) return;
       if (!Object.hasOwn(GROUPS, name) || typeof visible !== 'boolean') throw new Error('Некорректная видимость слоя');
       visibility[name] = visible; closePopup(); onSelect(null); notify();
-      if (styleReady) definitions.filter(d => d.source === sourceId(name)).forEach(d => map.setLayoutProperty(d.id, 'visibility', visible ? 'visible' : 'none'));
+      if (styleReady) allLayers().filter(d => groupForSource(d.source) === name).forEach(d => map.setLayoutProperty(d.id, 'visibility', visible ? 'visible' : 'none'));
     },
     fitRoute(geometry, {padding = 48} = {}) {
       if (disposed || !geometry) return false;
