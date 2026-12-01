@@ -3,7 +3,9 @@ import {validateRoadLayer} from "../../features/shared-map/road-layer.js";
 import {normalizeApiBase} from "../../api/api-base.js";
 
 const roadIndexes = new WeakMap();
+const roadTimings = new WeakMap();
 export const getRoadIndex = data => roadIndexes.get(data) ?? new Map();
+export const getRoadTimings = data => roadTimings.get(data) ?? null;
 async function indexRoads(data, signal, progress) {
   const index = new Map();
   for (let start=0; start<data.features.length; start+=2048) {
@@ -18,8 +20,8 @@ async function indexRoads(data, signal, progress) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status, details = null, resultId = null, retryAfter = null) {
-    super(message); Object.assign(this, {status, details, resultId, retryAfter});
+  constructor(message, status, details = null, resultId = null, retryAfter = null, code = null) {
+    super(message); Object.assign(this, {status, details, resultId, retryAfter, code});
   }
 }
 
@@ -45,10 +47,14 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
       headers: requestHeaders,
       ...(body === undefined ? {} : {body: JSON.stringify(body)})});
   }
-  async function json(path, options) {
+  async function json(path, options, timings) {
+    const requestStart = performance.now();
     const r = await response(path, options);
+    if (timings) timings.headersMs = performance.now() - requestStart;
     let data;
+    const bodyStart = performance.now();
     try {data = await r.json();} catch {throw new ApiError(`API вернул некорректный ответ (HTTP ${r.status}).`, r.status);}
+    if (timings) timings.bodyDecodeParseMs = performance.now() - bodyStart;
     const resultId = r.headers?.get("X-Scenario-Result-ID") ?? null;
     if (resultId !== null && !isUuid(resultId)) throw Error("Некорректная идентичность результата API.");
     if (!r.ok) {
@@ -56,13 +62,14 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
       const messages = {endpoint_policy_unavailable: "Привязка координат не настроена для этой территории.",
         geocoder_not_configured: "Поиск адресов выключен. Используйте координаты или выбор на карте.",
         rate_limited: "Поиск временно ограничен. Повторите позже.", geocoder_timeout: "Поиск адресов не ответил вовремя. Можно ввести координаты.",
+        provider_rate_limited: "Сервис адресов временно ограничил запросы.", local_rate_limited: "Поиск временно ограничен из-за частых запросов.",
         geocoder_unavailable: "Поиск адресов временно недоступен. Повторите запрос или используйте координаты.",
         geocoder_bad_response: "Сервис адресов вернул некорректный ответ. Используйте координаты или повторите позже.",
         endpoint_rejected: "Одна из точек вне доступной дорожной сети. Проверьте A и Б.",
         graph_identity_mismatch: "Версия графа изменилась. Повторно загрузите территорию.",
         endpoint_policy_identity_mismatch: "Policy привязки изменилась. Повторно загрузите территорию."};
       const detail = data.error?.message ?? (typeof data.detail === "string" ? data.detail : null);
-      throw new ApiError(messages[code] ?? detail ?? `Запрос не выполнен (HTTP ${r.status}).`, r.status, data.error?.details, resultId, r.headers?.get("Retry-After"));
+      throw new ApiError(messages[code] ?? messages[data.error?.code] ?? detail ?? `Запрос не выполнен (HTTP ${r.status}).`, r.status, data.error?.details, resultId, r.headers?.get("Retry-After"), code);
     }
     return {data, headers: r.headers};
   }
@@ -85,12 +92,18 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
       const entry = {signal};
       entry.promise = (async () => {
         try {
-          const data = (await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal})).data;
+          const timings = {};
+          const data = (await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal}, timings)).data;
+          const validationStart = performance.now();
           await validateRoadLayer(data,signal,(completed,total)=>onProgress?.({phase:"validation",completed,total}));
+          timings.validationFreezeMs = performance.now() - validationStart;
           if (data.graph_version !== caps.graph.graph_version) throw Error("Дороги относятся к другой версии графа.");
+          const indexStart = performance.now();
           await indexRoads(data,signal,onProgress);
+          timings.indexMs = performance.now() - indexStart;
           if (signal?.aborted) throw Error("Загрузка графа отменена.");
           for (const k of roads.keys()) if (k.startsWith(pack + ":")) roads.delete(k);
+          roadTimings.set(data,Object.freeze(timings));
           roads.set(key, data); onProgress?.({phase:"ready",completed:data.features.length,total:data.features.length}); return data;
         } finally {if (loadingRoads.get(key) === entry) loadingRoads.delete(key);}
       })();

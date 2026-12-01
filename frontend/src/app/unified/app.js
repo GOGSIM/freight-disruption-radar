@@ -1,4 +1,4 @@
-import {createApi, getRoadIndex} from "./api.js";
+import {createApi, getRoadIndex, getRoadTimings} from "./api.js";
 import {createController} from "./controller.js";
 import {PACKS, coordinate, canRequestRouting} from "./contracts.js";
 import {locationFor} from "./navigation.js";
@@ -237,6 +237,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     const context = {pack: s.pack, graphVersion, generation: s.generation, analyticsIdentity: analyticIdentity};
     const key = JSON.stringify(context); if (key !== mapContextKey) {adapter.setContext(context); mapContextKey = key;}
     if (s.roads !== previousRoads) {previousRoads = s.roads; roadsIndex = getRoadIndex(s.roads); byId("edge-list").replaceChildren(); let shown = 0; for (const id of roadsIndex.keys()) {if (shown++ === 100) break; const option = doc.createElement("option"); option.value = id; byId("edge-list").append(option);}}
+    if (measurePerformance) {const timings=getRoadTimings(s.roads);for(const field of ["headersMs","bodyDecodeParseMs","validationFreezeMs","indexMs"]) {const name="roads"+field[0].toUpperCase()+field.slice(1);if(timings)byId("app").dataset[name]=String(timings[field]);else delete byId("app").dataset[name];}}
     const nextRouteKey = [s.route.baseline, s.route.comparison, s.route.selected, s.route.unreachable, s.view, Boolean(s.scenario.overrides.length)];
     if (!routeKey || nextRouteKey.some((x, i) => x !== routeKey[i])) {
       routeKey = nextRouteKey;

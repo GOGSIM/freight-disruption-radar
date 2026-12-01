@@ -10,6 +10,8 @@ from scripts import verify_router_freeze as freeze
 
 @pytest.fixture
 def candidate(tmp_path, monkeypatch):
+    # A fixture repository must not inherit partially cleared process-local Git options.
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
     monkeypatch.setattr(freeze, "SCOPES", (".gitattributes", "core"))
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, capture_output=True)
     freeze.git(tmp_path, "config", "user.name", "Freeze test")

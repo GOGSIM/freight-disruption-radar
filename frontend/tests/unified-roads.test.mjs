@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createApi,getRoadIndex} from '../src/app/unified/api.js';
+import {createApi,getRoadIndex,getRoadTimings} from '../src/app/unified/api.js';
 import {isValidatedRoadLayer,prepareRoadLayer,validateRoadLayer} from '../src/features/shared-map/road-layer.js';
 
 const makeRoads=()=>({type:'FeatureCollection',graph_version:'large-v1',features:Array.from({length:10001},(_,i)=>({type:'Feature',properties:{edge_id:String(i-5000)},geometry:{type:'LineString',coordinates:[[4,50],[5,51]]}}))});
@@ -18,6 +18,8 @@ test('large API snapshot validates and indexes in cancellable batches, then reus
   assert.equal(getRoadIndex(roads).size,10001);assert.ok(getRoadIndex(roads).has('-1'));assert.ok(getRoadIndex(roads).has('0'));
   assert.equal(isValidatedRoadLayer(roads),true);assert.ok(phases.includes('validation'));assert.ok(phases.includes('index'));
   assert.equal(await api.roads('test',caps),roads);assert.equal(requests,1);
+  const timings=getRoadTimings(roads);assert.ok(Object.isFrozen(timings));
+  for(const field of ['headersMs','bodyDecodeParseMs','validationFreezeMs','indexMs'])assert.ok(Number.isFinite(timings[field]) && timings[field]>=0);
   const stamped={...roads,data_pack:'test'};assert.equal(isValidatedRoadLayer(stamped),true);
   const blob=await prepareRoadLayer(stamped,()=>true,async()=>{});assert.deepEqual(JSON.parse(await blob.text()),stamped);
 });

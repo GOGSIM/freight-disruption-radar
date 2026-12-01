@@ -14,6 +14,7 @@ const reasons = {
   geocoder_bad_response: "Сервис поиска адресов вернул некорректный ответ.", geocoder_not_observed: "Сервис поиска адресов ещё не проверен.",
   provider_not_observed: "Сервис поиска адресов ещё не проверен.", not_observed: "Функция ещё не проверена.",
   rate_limited: "Слишком много запросов. Повторите позже.", endpoint_policy_unavailable: "Привязка координат не настроена.",
+  provider_rate_limited: "Сервис адресов временно ограничил запросы.", local_rate_limited: "Поиск временно ограничен из-за частых запросов.",
   outside_coverage: "Точка находится вне границы выбранной территории.", snap_distance_exceeded: "Точка слишком далеко от доступных узлов сети.",
   no_path: "Направленный путь между выбранными узлами не найден.", unreachable: "Направленный путь между выбранными узлами не найден.",
   no_route: "Направленный путь между выбранными узлами не найден.",
@@ -23,6 +24,8 @@ const errors = {
   "Risk must be finite in [0,1] or inherit; blocked must be boolean.": "Введите риск от 0 до 1 либо оставьте поле пустым, чтобы наследовать значение.",
   "Use an explicit risk value or inherit.": "Введите риск от 0 до 1 либо оставьте поле пустым, чтобы наследовать значение.",
   "At most 500 overrides are allowed.": "Допускается не более 500 изменений. Уменьшите область.",
+  "Selection exceeds 500 edges": "Выбрано более 500 переходов; уменьшите область.",
+  "Selection has no road edges": "В выбранной области нет переходов дорожной сети. Выберите другую область.",
   "Enter a name of 1–80 characters.": "Введите название от 1 до 80 символов.",
   "Add an override first; reset restores baseline without saving an empty scenario.": "Сначала добавьте изменение. Кнопка сброса возвращает исходный маршрут без сохранения пустого сценария.",
   "Load a valid baseline first.": "Сначала постройте доступный исходный маршрут.",
@@ -44,6 +47,8 @@ const errors = {
   "Load failed": "Не удалось загрузить данные. Проверьте подключение и повторите запрос.",
 };
 export function userMessage(value, fallback = "Запрос не выполнен. Повторите попытку; подробности доступны в диагностике.") {
+  const reason = typeof value === "object" && (value?.details?.reason_code ?? value?.code);
+  if (reasons[reason]) return reasons[reason];
   const message = typeof value === "string" ? value : value?.message;
   if (!message) return fallback;
   if (errors[message] || reasons[message]) return errors[message] ?? reasons[message];
@@ -51,6 +56,11 @@ export function userMessage(value, fallback = "Запрос не выполне�
   if (/[А-Яа-яЁё]/.test(message)) return message.replace(/origin/g, "A").replace(/destination/g, "Б").replace(/signed int64/g, "целого 64-битного").replace(/baseline/g, "исходный маршрут").replace(/snapshot/g, "снимок данных").replace(/Policy/g, "Правило");
   const http = message.match(/(?:HTTP|status)[ :]*(\d{3})/i);
   return http ? `Запрос не выполнен (HTTP ${http[1]}). Проверьте сервер и повторите попытку.` : fallback;
+}
+export function searchErrorMessage(error) {
+  const message = userMessage(error);
+  const delay = typeof error?.retryAfter === "string" && /^\d+$/.test(error.retryAfter) ? Number(error.retryAfter) : null;
+  return Number.isSafeInteger(delay) && delay > 0 ? `${message} Повторите через ${delay} с.` : message;
 }
 export function capabilityMessage(capability) {
   if (!capability) return "Не проверено";

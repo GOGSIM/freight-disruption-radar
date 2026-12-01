@@ -1,32 +1,44 @@
 const KEY = "fdrUnifiedHistory";
 const objectState = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const validIndex = value => Number.isSafeInteger(value) && value >= 0;
+const markerOf = value => {
+  const marker = objectState(value)[KEY];
+  return typeof marker?.session === "string" && marker.session && validIndex(marker.index) ? marker : null;
+};
 
 // Store only a small position marker. Drafts, requests and geometry stay out of
 // history.state; the browser remains the owner of its actual entry stack.
 export function createHistoryNavigation({window: win, restore}) {
   const history = win.history;
-  const marker = objectState(history.state)[KEY];
-  const session = typeof marker?.session === "string" && validIndex(marker.index)
-    ? marker.session : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  let index = marker?.session === session && validIndex(marker.index) ? marker.index : 0;
-  let generation = 0, pending = null, rollback = null, disposed = false;
+  const knownSessions = new Set();
+  const newSession = () => {const session = `${Date.now()}-${Math.random().toString(36).slice(2)}`; knownSessions.add(session); return session;};
+  let generation = 0, visit = 0, pending = null, rollback = null, disposed = false;
   const nativeIndex = () => validIndex(win.navigation?.currentEntry?.index) ? win.navigation.currentEntry.index : null;
-  const stateWith = (value, at) => ({...objectState(value), [KEY]: {session, index: at}});
-  history.replaceState(stateWith(history.state, index), "", win.location.href);
+  const stateWith = (value, session, index) => ({...objectState(value), [KEY]: {session, index}});
+  const initialMarker = markerOf(history.state);
+  if (initialMarker) knownSessions.add(initialMarker.session);
+  else history.replaceState(stateWith(history.state, newSession(), 0), "", win.location.href);
   const position = () => {
-    const value = objectState(history.state)[KEY];
-    return {href: win.location.href, native: nativeIndex(),
-      index: value?.session === session && validIndex(value.index) ? value.index : null};
+    const marker = markerOf(history.state), known = marker && knownSessions.has(marker.session);
+    return {href: win.location.href, native: nativeIndex(), visit,
+      session: known ? marker.session : null, index: known ? marker.index : null};
   };
   let committed = position();
   const same = (a, b) => a.href === b.href && (a.native !== null && b.native !== null
-    ? a.native === b.native : a.index === b.index);
+    ? a.native === b.native : a.session !== null && b.session !== null
+      ? a.session === b.session && a.index === b.index
+      : a.session === null && b.session === null && a.visit === b.visit);
 
   function write(href, replace) {
-    if (href === win.location.href) return;
-    index = replace ? (committed.index ?? index) : (committed.index ?? index) + 1;
-    history[replace ? "replaceState" : "pushState"](stateWith(history.state, index), "", href);
+    const current = position();
+    if (href === win.location.href) {committed = current; return;}
+    // Unknown entries stay unknown during normalization. A new explicit push
+    // starts its own ordered segment instead of borrowing another segment's index.
+    const state = current.session === null
+      ? replace ? history.state : stateWith(history.state, newSession(), 0)
+      : stateWith(history.state, current.session, current.index + (replace ? 0 : 1));
+    history[replace ? "replaceState" : "pushState"](state, "", href);
+    visit++;
     committed = position();
   }
   function navigate(href, replace = false) {
@@ -43,7 +55,8 @@ export function createHistoryNavigation({window: win, restore}) {
     if (same(current, committed)) {if (writeAfter) write(writeAfter.href, writeAfter.replace); return;}
     const delta = committed.native !== null && current.native !== null
       ? committed.native - current.native
-      : committed.index !== null && current.index !== null ? committed.index - current.index : null;
+      : committed.session !== null && committed.session === current.session
+        ? committed.index - current.index : null;
     if (delta === null || delta === 0) {
       // Unknown third-party entries cannot be reversed safely with the legacy
       // History API. Never guess a direction or overwrite a neighboring entry.
@@ -54,6 +67,7 @@ export function createHistoryNavigation({window: win, restore}) {
   }
   async function pop() {
     if (disposed) return;
+    visit++;
     const target = position();
     if (rollback) {
       if (same(target, rollback.target)) {
@@ -70,12 +84,6 @@ export function createHistoryNavigation({window: win, restore}) {
       const deferred = pending.write; pending = null;
       if (accepted === false) {returnToCurrent(deferred); return false;}
       committed = target;
-      if (target.index === null) {
-        // Adopt a successful unindexed entry, preserving its other state keys.
-        index++;
-        history.replaceState(stateWith(history.state, index), "", target.href);
-        committed = position();
-      }
       if (deferred) write(deferred.href, deferred.replace);
       return true;
     } catch (error) {

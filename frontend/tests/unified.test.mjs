@@ -9,6 +9,7 @@ import {readLocation, locationFor} from "../src/app/unified/navigation.js";
 import {legacyLocation} from "../src/app/unified/legacy-adapter.js";
 import {createMap} from "../src/app/unified/map-host.js";
 import {mountAnalytics} from "../src/app/unified/analytics-slot.js";
+import {userMessage} from "../src/app/unified/ui-messages.js";
 
 const roadsFixture = JSON.parse(await readFile(new URL("../../contracts/examples/roads-preview.json", import.meta.url)));
 const comparison = JSON.parse(await readFile(new URL("../../contracts/examples/route-comparison.json", import.meta.url)));
@@ -31,6 +32,30 @@ function resolution(request, capabilities) {
 const response = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {status, headers: {"Content-Type": "application/json", ...headers}});
 const pending = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+for (const reason of ["provider_rate_limited","local_rate_limited"]) test(`real ${reason} envelope preserves Retry-After and displays only a localized search error`,async()=>{
+  let attempts=0;
+  const h=harness({search: query=>++attempts===1 ? response({error:{code:"rate_limited",message:"Address search is temporarily unavailable; use coordinates or retry",details:{reason_code:reason},request_id:"limiter-test"}},429,{"Retry-After":"1"}) : response({data_pack:"dev-mini",query:query.get("q"),provider:"demo-catalog",candidates:[]})});
+  await h.controller.loadPack();h.controller.updateEndpoint("origin",{text:"Houston address"});
+  await assert.rejects(h.api.search("dev-mini","Houston address"),e=>e.retryAfter==="1" && e.code===reason);
+  attempts=0;await h.controller.search("origin");await tick();
+  const error=h.controller.store.get().endpoints.origin.error;
+  assert.match(error,/Повторите через 1 с\./);assert.doesNotMatch(error,/Address|unavailable|use coordinates|retry|rate_limited/);
+  assert.equal(attempts,1,"search must not automatically retry");
+  await h.controller.search("origin");assert.equal(attempts,2);assert.equal(h.controller.store.get().endpoints.origin.status,"empty");h.controller.dispose();
+});
+
+for (const rejection of ["Selection exceeds 500 edges","Selection has no road edges"]) test(`polygon ${rejection} keeps baseline and applies nothing until a smaller retry succeeds`,async()=>{
+  let attempts=0;
+  const h=harness({selection:()=>++attempts===1 ? response({error:{code:"validation_error",message:rejection,details:null,request_id:"selection-test"}},422) : response({data_pack:"dev-mini",graph_version:roadsFixture.graph_version,network_release_id:1,edge_ids:["101"]})});
+  await h.controller.loadPack();h.coordinates();await h.controller.calculate();const baseline=h.controller.store.get().route.baseline;
+  h.controller.startDrawing();const polygon=[[-95.4,29.75],[-95.38,29.75],[-95.38,29.77]];
+  await assert.rejects(h.controller.polygon(polygon),new RegExp(rejection));const s=h.controller.store.get();
+  assert.equal(s.route.baseline,baseline);assert.deepEqual(s.scenario.overrides,[]);assert.equal(s.map.drawing,true);
+  assert.match(userMessage(s.map.polygonError),rejection.includes("500") ? /более 500.*уменьшите/ : /нет переходов/);
+  assert.equal(h.calls.some(c=>c.path==="/scenarios" && c.body),false);
+  await h.controller.polygon(polygon);assert.deepEqual(h.controller.store.get().scenario.overrides.map(x=>x.edge_id),["101"]);h.controller.dispose();
+});
 
 function harness({route, search, resolve: resolveOverride, selection, selectionRelease = 1, selectionIds = ["101", "103"], roadData = roadsFixture, catalog = caps(), historical = null, confirmDiscard, onNavigate} = {}) {
   const calls = [], saved = new Map();

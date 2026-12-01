@@ -12,6 +12,7 @@ class MapFake {
   getSource(id) { return this.sources[id]; }
   addSource(id, config) { assert.ok(!this.sources[id]); this.sources[id] = {...config, setData(data) { this.data = data; }}; }
   getLayer(id) { return this.layers[id]; }
+  getStyle() {return {layers:Object.values(this.layers)};}
   removeLayer(id) { delete this.layers[id]; }
   removeSource(id) { delete this.sources[id]; }
   addLayer(layer) { assert.ok(!this.layers[layer.id]); this.layers[layer.id] = structuredClone(layer); }
@@ -143,7 +144,8 @@ test('MapLibre WebGL wrapper events report degradation without losing data or th
 test('an empty source frame cannot mark deferred full roads ready before the blob is submitted', async () => {
   const container = {dataset:{}};
   const a = createMap({container,maplibre:library});
-  const map = MapFake.last; map.isSourceLoaded = () => true;
+  let lastPartLoaded=false;
+  const map = MapFake.last; map.isSourceLoaded = id => id!=='fdr-roads-part-1' || lastPartLoaded;
   map.fire('style.load'); await a.ready; a.setContext(context);
   const full = {...roads,features:Array.from({length:10000},(_,i)=>({...roads.features[0],properties:{edge_id:String(i)}}))};
   a.updateLayers({context,collections:{roads:full}});
@@ -154,12 +156,17 @@ test('an empty source frame cannot mark deferred full roads ready before the blo
   assert.match(map.sources['fdr-roads'].data,/^blob:/);
   assert.equal(container.dataset.roadsState,'loading');
   map.fire('render');
+  assert.equal(container.dataset.roadsState,'loading','the first source alone cannot make the full snapshot ready');
+  assert.equal(container.dataset.roadsReadyMs,undefined);
+  lastPartLoaded=true;map.fire('render');
   assert.equal(container.dataset.roadsState,'ready');
   assert.equal(container.dataset.roadsFeatures,'10000');
+  assert.equal(container.dataset.roadsParts,'2');
   assert.ok(Number(container.dataset.roadsReadyMs)>=0);
   a.clearLayers(['roads']);
   assert.equal(container.dataset.roadsState,'empty');
   assert.equal(container.dataset.roadsFeatures,'0');
+  assert.equal(container.dataset.roadsParts,'0');
   a.dispose();
 });
 
@@ -184,6 +191,10 @@ test('large road sources share visibility and remain available after replacing t
   const part = 'fdr-roads-part-1';
   const layerId = part + '-line';
   assert.match(map.getSource(part).data, /^blob:/);
+  map.layers['fdr-basemap']={id:'fdr-basemap',layout:{visibility:'visible'}};
+  a.setLayerVisibility('basemap',false);
+  assert.equal(map.getLayer('fdr-basemap').layout.visibility,'none');
+  assert.equal(map.getLayer(layerId).layout.visibility,'visible','road parts are project overlays, not basemap');
   a.setLayerVisibility('roads', false);
   assert.equal(map.getLayer(layerId).layout.visibility, 'none');
   a.retryBasemap();

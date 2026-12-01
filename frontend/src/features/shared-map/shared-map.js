@@ -10,7 +10,6 @@ export const GROUPS = Object.freeze({
   zones: { label: 'Границы грузовых зон', color: '#609c8d' },
   roads: { label: 'Дорожная сеть', color: '#94a3b8' },
   loads: { label: 'Нагрузка рёбер', color: '#9b72cb' },
-  affected: { label: 'Затронутые участки', color: '#db6b4d' },
   hazards: { label: 'Угрозы', color: '#38a4e8' },
   affected: { label: 'Затронутые дороги', color: '#c68a42' },
   load: { label: 'Нагрузка по рёбрам', color: '#388f79' },
@@ -201,7 +200,7 @@ export function createMap({container, config = {}, onStatus = () => {}, onSelect
     if (!Array.isArray(names) || names.some(n => !Object.hasOwn(GROUPS, n))) throw new Error('Неизвестный слой');
     if (names.includes('roads')) cancelRoadPreparation();
     names.forEach(n => { data[n] = emptyCollection(); });
-    if (names.includes('roads')) { roadRenderStart = null; if (container.dataset) { container.dataset.roadsState = 'empty'; container.dataset.roadsFeatures = '0'; delete container.dataset.roadsReadyMs; } }
+    if (names.includes('roads')) { roadRenderStart = null; if (container.dataset) { container.dataset.roadsState = 'empty'; container.dataset.roadsFeatures = '0'; container.dataset.roadsParts = '0'; delete container.dataset.roadsReadyMs; } }
     if (names.includes('endpoints')) syncPins();
     closePopup(); onSelect(null); flush(names); notify();
   }

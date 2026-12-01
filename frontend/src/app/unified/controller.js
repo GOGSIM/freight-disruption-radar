@@ -5,6 +5,7 @@ import {createScenarioWorkspace, scenarioOverrides} from "../../features/scenari
 import {routeCollection} from "../../features/map/road-map.js";
 import {validateRouteRequest} from "../../features/routing/route-planner.js";
 import {createDrafts, draftIdentity, hasDirtyDraft} from "./drafts.js";
+import {searchErrorMessage} from "./ui-messages.js";
 
 const canonical = value => JSON.stringify(value, function(_key, item) {
   return item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b))) : item;
@@ -253,7 +254,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
         if (disposed || token !== entry.epoch || pack !== store.get().pack) return;
         store.update(s => ({...s, endpoints: {...s.endpoints, [side]: {...s.endpoints[side], candidates: value.candidates, status: value.candidates.length ? "results" : "empty", error: null}}}));
       } catch (error) {
-        if (!disposed && token === entry.epoch && pack === store.get().pack) store.update(s => ({...s, endpoints: {...s.endpoints, [side]: {...s.endpoints[side], status: "error", error: error.retryAfter ? `${error.message} Повторите через ${error.retryAfter} с.` : error.message}}}));
+        if (!disposed && token === entry.epoch && pack === store.get().pack) store.update(s => ({...s, endpoints: {...s.endpoints, [side]: {...s.endpoints[side], status: "error", error: searchErrorMessage(error)}}}));
       }
     },
     choose(side, id) {

@@ -146,6 +146,67 @@ test("an unindexed legacy entry is never guessed or overwritten when safe rollba
   assert.deepEqual(b.entries,stack);assert.deepEqual(b.goes,[]);
 });
 
+for(const direction of ["back","forward"]) test(`accepted unmarked ${direction} never forges an index for a later cancelled traversal`,async()=>{
+  const b=browser();let allowed=true;
+  const adapter=createHistoryNavigation({window:b.window,restore:async()=>allowed});
+  adapter.navigate(href("one"));adapter.navigate(href("two"));
+  b.entries[1].state={thirdParty:"unmarked",draft:"keep"};
+  if(direction==="forward")await b.traverse(adapter,-2);
+  const stack=structuredClone(b.entries);
+  await b.traverse(adapter,direction==="back"?-1:1);
+  assert.equal(b.at,1);assert.deepEqual(b.entries,stack,"accepting an unknown entry must not invent its order");
+  allowed=false;
+  await assert.rejects(b.traverse(adapter,direction==="back"?1:-1),/Не удалось отменить/);
+  assert.equal(b.at,direction==="back"?2:0);
+  assert.deepEqual(b.entries,stack);assert.deepEqual(b.goes,[]);
+  // A safe refusal leaves no rollback pending; the user can return manually.
+  allowed=true;await b.traverse(adapter,direction==="back"?-1:1);
+  assert.equal(b.at,1);assert.deepEqual(b.entries,stack);
+});
+
+test("duplicate unmarked URLs do not imply the same physical history position",async()=>{
+  const b=browser();let allowed=true;
+  const adapter=createHistoryNavigation({window:b.window,restore:async()=>allowed});
+  adapter.navigate(href("one"));adapter.navigate(href("two"));
+  for(const entry of b.entries.slice(0,2)){entry.href=href("same");entry.state={thirdParty:"same"};}
+  const stack=structuredClone(b.entries);
+  await b.traverse(adapter,-1);assert.equal(b.at,1);
+  allowed=false;await assert.rejects(b.traverse(adapter,-1),/Не удалось отменить/);
+  assert.equal(b.at,0);assert.deepEqual(b.entries,stack);assert.deepEqual(b.goes,[]);
+});
+
+test("an explicit push from unknown history starts an isolated ordered segment",async()=>{
+  const b=browser();let allowed=true;
+  const adapter=createHistoryNavigation({window:b.window,restore:async()=>allowed});
+  adapter.navigate(href("one"));adapter.navigate(href("old-forward"));
+  const oldMarker=structuredClone(b.entries[0].state.fdrUnifiedHistory);
+  b.entries[1].state={thirdParty:"unmarked"};await b.traverse(adapter,-1);
+  adapter.navigate(href("new"));adapter.navigate(href("newer"));
+  assert.deepEqual(b.entries.map(e=>e.href),[href("dev-mini"),href("one"),href("new"),href("newer")]);
+  const first=b.entries[2].state.fdrUnifiedHistory,second=b.entries[3].state.fdrUnifiedHistory;
+  assert.notEqual(first.session,oldMarker.session);assert.equal(first.session,second.session);
+  assert.equal(first.index,0);assert.equal(second.index,1);
+  const stack=structuredClone(b.entries);allowed=false;
+  await assert.rejects(b.traverse(adapter,-3),/Не удалось отменить/);
+  assert.equal(b.at,0);assert.deepEqual(b.entries,stack);assert.deepEqual(b.goes,[]);
+  allowed=true;await b.traverse(adapter,3);allowed=false;
+  await b.traverse(adapter,-1);await b.drain(adapter);
+  assert.equal(b.at,3);assert.deepEqual(b.entries,stack);assert.deepEqual(b.goes,[1]);
+});
+
+test("reloading at an unknown entry cannot order it against a different older segment",async()=>{
+  const b=browser();let adapter=createHistoryNavigation({window:b.window,restore:async()=>true});
+  adapter.navigate(href("one"));adapter.navigate(href("two"));
+  const older=structuredClone(b.entries[0]);
+  b.entries[1].state={thirdParty:"reload"};await b.traverse(adapter,-1);adapter.dispose();
+  adapter=createHistoryNavigation({window:b.window,restore:async()=>false});
+  assert.equal(b.entries[1].state.thirdParty,"reload");
+  assert.notEqual(b.entries[1].state.fdrUnifiedHistory.session,older.state.fdrUnifiedHistory.session);
+  const stack=structuredClone(b.entries);
+  await assert.rejects(b.traverse(adapter,-1),/Не удалось отменить/);
+  assert.equal(b.at,0);assert.deepEqual(b.entries,stack);assert.deepEqual(b.goes,[]);
+});
+
 test("dispose ignores a late cancelled restore",async()=>{
   const b=browser(),decision=deferred(),adapter=createHistoryNavigation({window:b.window,restore:()=>decision.promise});
   adapter.navigate(href("one"));const stack=structuredClone(b.entries),work=b.traverse(adapter,-1);
