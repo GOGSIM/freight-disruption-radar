@@ -12,9 +12,43 @@ from tempfile import TemporaryDirectory
 
 from scripts import verify_week14_routing as w14
 
+TEST_ENDPOINT_POLICIES = w14.ROOT / "backend/tests/fixtures/w16-endpoint-policies.test.json"
+
+
+def endpoint_policy_context() -> dict:
+    """Observe an explicitly configured server; never activate policy from the client."""
+    controls = json.loads(
+        (w14.ROOT / "data/packs/eu-nl-de-be-2024/routing/control-routes.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    caps, _ = w14.ok(f"/api/v1/data-packs/{controls['data_pack']}/capabilities")
+    policy = caps.get("endpoint_policy")
+    w14.require(
+        isinstance(policy, dict) and bool(policy.get("version")),
+        "W16 EU coordinate controls require an explicit endpoint policy: configure "
+        "ROUTING_ENDPOINT_POLICIES_JSON on the isolated API before starting it; "
+        "see backend/tests/fixtures/w16-endpoint-policies.test.json (test-only)",
+    )
+    graph = caps.get("graph") or {}
+    w14.require(
+        caps.get("id") == controls["data_pack"]
+        and graph.get("graph_version") == controls["graph_version"]
+        and graph.get("network_release_id") == str(controls["network_release_id"]),
+        "W16 EU endpoint policy graph/network identity changed",
+    )
+    return {
+        "data_pack": controls["data_pack"],
+        "graph_version": graph["graph_version"],
+        "network_release_id": graph["network_release_id"],
+        "endpoint_policy_version": policy["version"],
+        "max_snap_distance_m": policy["max_snap_distance_m"],
+    }
+
 
 def road_controls() -> list[dict]:
     """Exercise packaged Houston and full EU coordinate endpoints, without ML."""
+    endpoint_policy_context()
     root = w14.ROOT
     houston = json.loads(
         (root / "data/sample/osm-houston-downtown/expected-route.json").read_text(encoding="utf-8")
@@ -78,6 +112,7 @@ def demonstrate(output: Path, candidate: str, freeze: Path) -> None:
         raise ValueError("candidate must be a full checkout commit SHA")
     inventory = json.loads(freeze.read_text(encoding="utf-8"))
     w14.require(inventory.get("format") == "router-component-freeze-v1", "unknown freeze file")
+    policy_context = endpoint_policy_context()
     with TemporaryDirectory() as temporary:
         checkpoint_path = Path(temporary) / "checkpoint.json"
         # Adds the original four ML-aware cases and base forward/reverse/zero controls.
@@ -161,6 +196,7 @@ def demonstrate(output: Path, candidate: str, freeze: Path) -> None:
             "component_sha256": inventory["component_sha256"],
             "pending_integrations": inventory["pending_integrations"],
             "environment": "disposable restored target; supplemental new calculations",
+            "endpoint_policy": policy_context,
             "checkpoint": checkpoint,
             "road_controls": physical,
         }
