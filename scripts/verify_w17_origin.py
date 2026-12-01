@@ -449,6 +449,7 @@ def interactive_phase(compose, policies):
     compose.guard(starting=True)
     provider = compose.args.geocoding_provider or "off"
     compose.extra["GEOCODING_PROVIDER"] = provider
+    startup_complete = False
     try:
         compose("up", "-d", "--no-build", timeout=240)
         client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
@@ -488,11 +489,12 @@ def interactive_phase(compose, policies):
             f"--frontend-port {compose.args.frontend_port} --api-port {compose.args.api_port} "
             f"--postgres-port {compose.args.postgres_port}",
         }), flush=True)
-    except (AssertionError, RuntimeError, ValueError, OSError):
-        if provider == "photon":
+        startup_complete = True
+    finally:
+        # Interrupts and malformed responses also leave startup unsuccessful.
+        if not startup_complete and provider == "photon":
             compose.extra["GEOCODING_PROVIDER"] = "off"
             compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120, check=False)
-        raise
 
 
 def config_phase(compose):

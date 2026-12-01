@@ -36,11 +36,15 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def call(path, payload=None):
+def call(path, payload=None, *, headers=None):
     request = Request(
         API + path,
         data=None if payload is None else json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "X-Request-ID": "week14-routing"},
+        headers={
+            "Content-Type": "application/json",
+            "X-Request-ID": "week14-routing",
+            **(headers or {}),
+        },
     )
     try:
         response = urlopen(request, timeout=30)
@@ -54,10 +58,11 @@ def call(path, payload=None):
         )
 
 
-def ok(path, payload=None):
-    status, body, headers = call(path, payload)
+def ok(path, payload=None, *, headers=None):
+    options = {"headers": headers} if headers is not None else {}
+    status, body, response_headers = call(path, payload, **options)
     require(status in (200, 201), f"{path} returned HTTP {status}: {body}")
-    return body, headers
+    return body, response_headers
 
 
 def ready():

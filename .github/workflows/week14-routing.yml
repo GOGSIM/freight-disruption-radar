@@ -15,6 +15,17 @@ jobs:
           node-version: "24"
       # Consumer-owned verification; same isolated template0 protocol reviewed in #55.
       # No production migration/index/backup service is introduced.
+      - name: Select explicit test policy for isolated coordinate controls
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          policies = json.loads(Path("backend/tests/fixtures/w16-endpoint-policies.test.json").read_text())
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write("ROUTING_ENDPOINT_POLICIES_JSON=" + json.dumps(policies) + "\n")
+          PY
       - name: Start isolated routing source
         run: docker compose -p freight-w14-routing-source up --build -d db bootstrap api
       - name: W15 fresh frontend and real browser rehearsal

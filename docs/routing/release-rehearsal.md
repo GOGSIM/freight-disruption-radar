@@ -7,6 +7,37 @@ The real-source clean bootstrap from [#59](https://github.com/GOGSIM/freight-dis
 is integrated in main `3719ae7`. Accept #61 and complete the joint rehearsal/reviews
 before final routing sign-off.
 
+## W17 endpoint policy setup
+
+W17 requires explicit coordinate policy on the **API process**. Before starting
+the disposable source/restore API, load
+`backend/tests/fixtures/w16-endpoint-policies.test.json` into
+`ROUTING_ENDPOINT_POLICIES_JSON`. Setting it only on the verifier client does not
+configure an already running API. For example, in PowerShell:
+
+```powershell
+$env:ROUTING_ENDPOINT_POLICIES_JSON = Get-Content backend/tests/fixtures/w16-endpoint-policies.test.json -Raw
+```
+
+Then start the isolated Compose services described below. The CI job selects the
+same fixture explicitly for its disposable source and restored target. The EU
+entry is copied unchanged from participant 1's test proposal at PR #69 head
+`dfd55327641237c1a0c8b3277b1210fb09f588da`: graph/network identity, inclusive bbox,
+1000 m threshold and `w17-p1-test-bbox-v1`. It is not production activation;
+application/Compose defaults remain `[]`. No Houston policy is needed for its
+existing node-ID control.
+
+The W16 driver checks the live EU graph/network and selected policy before any
+scenario/prediction publication, and records the observed policy in its report.
+It passes that initial context to the road controls and sends its graph, network
+and endpoint policy versions as conditional headers on every EU coordinate
+request. A changed version fails the request; context comparisons before and
+after controls also reject a changed snap limit under the same version. Such a
+run stops without writing a successful report for the changed policy.
+The seven original physical-distance controls and immutable-read assertions are
+unchanged. Historical W16 inventories are not refreshed by this setup change;
+the existing freeze gate still requires the separate reviewed W17 scope/baseline.
+
 ## Live sequence
 
 1. Use a clean clone of the agreed candidate, copy `.env.example` to `.env`,
