@@ -88,12 +88,12 @@ def entries(root: Path, component: str) -> dict:
     # bits for the working copy; a restored working file can hide a staged edit.
     inputs = "".join(json.dumps(name, ensure_ascii=False) + "\n" for name in names).encode()
     working = git(root, "hash-object", "--stdin-paths", data=inputs).decode().splitlines()
-    if working != [tree[name] for name in names]:
-        raise ValueError("modified working file in W17 scope")
+    mismatches = {name: oid for name, oid in zip(names, working, strict=True) if tree[name] != oid}
+    legacy_objects = {tree[name] for name in mismatches}
     # Read canonical objects in one process, preserving binary bytes and LF/CRLF.
     objects = sorted(set(tree.values()))
     raw = git(root, "cat-file", "--batch", data=("\n".join(objects) + "\n").encode())
-    blobs, offset = {}, 0
+    blobs, contents, offset = {}, {}, 0
     for expected in objects:
         end = raw.index(b"\n", offset)
         oid, kind, size = raw[offset:end].decode().split()
@@ -102,7 +102,16 @@ def entries(root: Path, component: str) -> dict:
         if oid != expected or kind != "blob" or len(content) != size:
             raise ValueError("invalid Git blob response")
         blobs[oid] = {"git_blob": oid, "sha256": hashlib.sha256(content).hexdigest(), "bytes": size}
+        if oid in legacy_objects:
+            contents[oid] = content
         offset = end + size + 2
+    # Older commits can contain CRLF blobs predating the text attributes. Compare
+    # both sides through the same Git clean filter, retaining original blob IDs
+    # in the manifest instead of rewriting historical source.
+    for name, actual in mismatches.items():
+        expected = git(root, "hash-object", "--path", name, "--stdin", data=contents[tree[name]])
+        if expected.decode().strip() != actual:
+            raise ValueError("modified working file in W17 scope")
     return {name: blobs[tree[name]] for name in names}
 
 

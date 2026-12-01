@@ -62,6 +62,24 @@ def test_crlf_and_unicode_paths_use_canonical_git_bytes(candidates):
     assert freeze.verify(root, "backend", snapshot)["id"] == "joint"
 
 
+def test_legacy_crlf_blob_is_checked_without_rewriting_history(candidates):
+    root, _ = candidates
+    path = root / "frontend/legacy.html"
+    content = b"<p>legacy</p>\r\n"
+    path.write_bytes(content)
+    commit(root)
+    (root / ".gitattributes").write_bytes(b"* text=auto\n")
+    source = commit(root)
+    captured = freeze.capture(root, "backend", "legacy", source, [])
+    snapshot = freeze.bundle("backend", [captured])
+    assert captured["files"]["frontend/legacy.html"]["bytes"] == len(content)
+    path.write_bytes(content.replace(b"\r\n", b"\n"))
+    assert freeze.verify(root, "backend", snapshot)["id"] == "legacy"
+    path.write_bytes(b"<p>changed</p>\n")
+    with pytest.raises(ValueError, match="modified working file"):
+        freeze.verify(root, "backend", snapshot)
+
+
 @pytest.mark.parametrize("change", ["modify", "add", "delete", "staged-delete", "hidden-index"])
 def test_dirty_and_staged_changes_fail_check_and_capture(candidates, change):
     root, snapshot = candidates
