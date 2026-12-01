@@ -951,9 +951,9 @@ def live_phase(compose, evidence):
     matrix = address_evidence(evidence, compose.args.live_case)
     compose.guard()
     compose.extra["GEOCODING_PROVIDER"] = "photon"
-    compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
     client = HttpClient(f"http://127.0.0.1:{compose.args.frontend_port}")
     try:
+        compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
         wait_http(client, alive=compose.assert_api_running)
         deadline = time.monotonic() + 600
         results = run_live_pairs(
@@ -971,6 +971,7 @@ def live_phase(compose, evidence):
         )
     finally:
         compose.extra.clear()
+        compose.extra["GEOCODING_PROVIDER"] = "off"
         compose("up", "-d", "--no-deps", "--force-recreate", "api", timeout=120)
         expect(wait_http(client, "/health/ready", alive=compose.assert_api_running), 200)
 

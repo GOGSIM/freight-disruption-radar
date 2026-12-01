@@ -78,8 +78,12 @@ def normalize_photon(payload: object) -> tuple[Candidate, ...]:
         if key in seen:
             continue
         seen.add(key)
+        # An OSM object can yield distinct points. Candidate identity must include
+        # the selected coordinates and stay independent of provider result order.
+        point = json.dumps([float(lon), float(lat)], separators=(",", ":"))
+        candidate_id = "photon:" + object_id + ":" + hashlib.sha256(point.encode()).hexdigest()
         result.append(Candidate(
-            id="photon:" + object_id, label=label, lat=lat, lon=lon,
+            id=candidate_id, label=label, lat=lat, lon=lon,
             source=CandidateSource("photon", object_id, ATTRIBUTION, ATTRIBUTION_URL),
         ))
     if payload["features"] and not result:

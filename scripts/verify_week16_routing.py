@@ -43,6 +43,7 @@ def endpoint_policy_context() -> dict:
         "network_release_id": graph["network_release_id"],
         "endpoint_policy_version": policy["version"],
         "max_snap_distance_m": policy["max_snap_distance_m"],
+        "bbox": list(caps["coverage"]["bbox"]),
     }
 
 

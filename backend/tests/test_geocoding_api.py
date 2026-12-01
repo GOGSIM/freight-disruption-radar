@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from pathlib import Path
 
 import httpx2
@@ -32,6 +33,36 @@ def real_pack_app(handler, **settings):
         geocoding_service_factory=factory,
     )
     return app, instances
+
+
+def test_same_osm_object_at_distinct_coordinates_has_stable_unique_candidate_ids():
+    raw = deepcopy(RAW)
+    first = raw["features"][0]
+    other = deepcopy(first)
+    other["geometry"]["coordinates"][0] += 0.0001
+    raw["features"] = [first, other, deepcopy(first)]
+    app, instances = real_pack_app(lambda _: httpx2.Response(200, json=raw), rate_limit_rps=10000)
+    with TestClient(app) as client:
+        response = client.get(URL, params={"data_pack": "osm-houston-downtown", "q": "address"})
+        assert response.status_code == 200
+        candidates = response.json()["candidates"]
+        assert len(candidates) == 2
+        assert len({c["id"] for c in candidates}) == 2
+        assert {c["source"]["object_id"] for c in candidates} == {"N:9223372036854775807"}
+        assert [c["lon"] for c in candidates] == [
+            first["geometry"]["coordinates"][0],
+            other["geometry"]["coordinates"][0],
+        ]
+        original_ids = {(c["lat"], c["lon"]): c["id"] for c in candidates}
+        raw["features"].reverse()
+        instances[0].clock.now += 1
+        response = client.get(
+            URL, params={"data_pack": "osm-houston-downtown", "q": "another address"}
+        )
+        assert response.status_code == 200
+        assert {
+            (c["lat"], c["lon"]): c["id"] for c in response.json()["candidates"]
+        } == original_ids
 
 
 def test_demo_search_empty_ambiguity_and_lifecycle_no_public_network():
