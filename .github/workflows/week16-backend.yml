@@ -37,7 +37,7 @@ jobs:
           python-version: "3.11"
       - uses: astral-sh/setup-uv@v6
       - name: Check Backend/ML component integrity
-        run: python -m scripts.verify_backend_freeze --check docs/release/backend-freeze.json
+        run: python -m scripts.verify_w17_freeze --component backend --check docs/release/backend-freeze-w17.json
       - name: Install locked Python environment including ML explanations
         run: uv sync --frozen --all-extras
       - name: Check freeze regressions and OpenAPI

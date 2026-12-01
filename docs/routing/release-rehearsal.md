@@ -36,8 +36,10 @@ after controls also reject a changed snap limit or coverage bbox under the same
 version. The report includes a separate copy of the observed bbox. Such a
 run stops without writing a successful report for the changed policy.
 The seven original physical-distance controls and immutable-read assertions are
-unchanged. Historical W16 inventories are not refreshed by this setup change;
-the existing freeze gate still requires the separate reviewed W17 scope/baseline.
+unchanged. Historical W16 inventories are not refreshed. Active CI checks the
+separate [W17 candidate sets](../release/week17-freeze.md), then exports the
+matching router record for this driver. Pending integration and joint acceptance
+remain separate from source integrity.
 
 ## Live sequence
 

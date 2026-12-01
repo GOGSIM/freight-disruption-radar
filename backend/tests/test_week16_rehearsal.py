@@ -12,9 +12,20 @@ from scripts import verify_week16_routing as w16
 from scripts.materialize_eu_graph import materialize
 
 
-def test_missing_policy_stops_rehearsal_before_publications(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    "inventory",
+    [
+        {"format": "router-component-freeze-v1"},
+        {
+            "format": "w17-component-candidate-v1",
+            "status": "component-candidate",
+            "component": "router",
+        },
+    ],
+)
+def test_missing_policy_stops_rehearsal_before_publications(monkeypatch, tmp_path, inventory):
     freeze = tmp_path / "freeze.json"
-    freeze.write_text(json.dumps({"format": "router-component-freeze-v1"}), encoding="utf-8")
+    freeze.write_text(json.dumps(inventory), encoding="utf-8")
     monkeypatch.setattr(w14, "ok", lambda path: ({"endpoint_policy": None}, {}))
     capture = Mock()
     monkeypatch.setattr(w14, "capture", capture)
@@ -24,6 +35,29 @@ def test_missing_policy_stops_rehearsal_before_publications(monkeypatch, tmp_pat
 
     capture.assert_not_called()
     assert not (tmp_path / "report.json").exists()
+
+
+@pytest.mark.parametrize(
+    "inventory",
+    [
+        {"format": "w17-component-freeze-set-v1", "component": "router"},
+        {
+            "format": "w17-component-candidate-v1",
+            "status": "component-candidate",
+            "component": "backend",
+        },
+    ],
+)
+def test_rehearsal_rejects_unselected_or_wrong_component_inventory(
+    monkeypatch, tmp_path, inventory
+):
+    freeze = tmp_path / "freeze.json"
+    freeze.write_text(json.dumps(inventory), encoding="utf-8")
+    preflight = Mock()
+    monkeypatch.setattr(w16, "endpoint_policy_context", preflight)
+    with pytest.raises(ValueError, match="export the checked W17 router candidate"):
+        w16.demonstrate(tmp_path / "report.json", "a" * 40, freeze)
+    preflight.assert_not_called()
 
 
 @pytest.mark.parametrize("field,value", [("graph_version", "stale"), ("network_release_id", "1")])

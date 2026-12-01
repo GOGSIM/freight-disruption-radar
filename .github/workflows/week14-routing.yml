@@ -81,8 +81,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json
-          docker cp docs/routing/router-freeze.json "$(docker compose -p freight-w14-routing-target ps -q api):/tmp/router-freeze.json"
+          python -m scripts.verify_w17_freeze --component router \
+            --check docs/routing/router-freeze-w17.json \
+            --export-selected "$RUNNER_TEMP/w17-router-freeze.json"
+          docker cp "$RUNNER_TEMP/w17-router-freeze.json" "$(docker compose -p freight-w14-routing-target ps -q api):/tmp/router-freeze.json"
           docker compose -p freight-w14-routing-target exec -T api \
             python -m scripts.verify_week16_routing /tmp/week16-routing.json \
               --candidate "$GITHUB_SHA" --freeze /tmp/router-freeze.json
