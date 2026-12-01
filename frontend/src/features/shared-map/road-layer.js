@@ -66,15 +66,38 @@ export async function validateRoadLayer(collection, signal, progress) {
   return collection;
 }
 
-/** Export validated geometry to a blob MapLibre can parse off the UI thread. */
-export async function prepareRoadLayer(collection, isCurrent, pause = yieldToBrowser) {
+const FEATURES_PER_SOURCE = 16 * BATCH_SIZE;
+
+/** MapLibre returns all GeoJSON loaded by URL to the UI thread after indexing.
+ * Keep these transfers bounded while preserving every validated feature.
+ */
+async function serializeRoadParts(collection, isCurrent, pause, featuresPerPart) {
   const {features: _features, ...metadata} = collection;
-  const chunks = [JSON.stringify(metadata).slice(0, -1), ',"features":['];
+  const header = JSON.stringify(metadata).slice(0, -1) + ',"features":[';
+  const blobs = [];
+  let chunks = [header];
+  const finish = () => {
+    chunks.push(']}');
+    blobs.push(new Blob(chunks, {type: 'application/geo+json'}));
+  };
   const complete = await inspectBatches(collection, isCurrent, (batch, start) => {
-    if (start) chunks.push(',');
+    if (start && start % featuresPerPart === 0) {
+      finish();
+      chunks = [header];
+    }
+    if (chunks.length > 1) chunks.push(',');
     chunks.push(JSON.stringify(batch).slice(1, -1));
   }, pause, !isValidatedRoadLayer(collection));
   if (!complete) return null;
-  chunks.push(']}');
-  return new Blob(chunks, {type: 'application/geo+json'});
+  finish();
+  return blobs;
+}
+
+export function prepareRoadParts(collection, isCurrent, pause = yieldToBrowser) {
+  return serializeRoadParts(collection, isCurrent, pause, FEATURES_PER_SOURCE);
+}
+
+export async function prepareRoadLayer(collection, isCurrent, pause = yieldToBrowser) {
+  const blobs = await serializeRoadParts(collection, isCurrent, pause, Infinity);
+  return blobs?.[0] ?? null;
 }

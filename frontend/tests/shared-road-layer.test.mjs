@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {prepareRoadLayer} from '../src/features/shared-map/road-layer.js';
+import {prepareRoadLayer, prepareRoadParts} from '../src/features/shared-map/road-layer.js';
 import {demoNodes, demoExample} from '../src/features/shared-map/demo-nodes.js';
 import {readFile} from 'node:fs/promises';
 
@@ -19,6 +19,19 @@ test('large map preparation preserves exact directed IDs and geometry, and cance
   assert.equal(cancelled, null);
   roads.features[2048].properties.edge_id = '1';
   await assert.rejects(prepareRoadLayer(roads, () => true, async () => {}), /Повторный ID/);
+});
+
+test('road sources retain every feature and validate duplicate IDs across source boundaries', async () => {
+  const roads = makeRoads(10001);
+  roads.features[8192].properties.edge_id = '9007199254740993';
+  const blobs = await prepareRoadParts(roads, () => true, async () => {});
+  const [first, second] = await Promise.all(blobs.map(async blob => JSON.parse(await blob.text())));
+  assert.equal(first.features.length, 8192);
+  assert.equal(second.features.length, 1809);
+  assert.deepEqual({...first, features: [...first.features, ...second.features]}, roads);
+  assert.equal(second.graph_version, roads.graph_version);
+  roads.features[8192].properties.edge_id = roads.features[0].properties.edge_id;
+  await assert.rejects(prepareRoadParts(roads, () => true, async () => {}), /Повторный ID/);
 });
 
 test('Demo map points match the pinned graph and the example uses its terminals', async () => {

@@ -12,6 +12,8 @@ class MapFake {
   getSource(id) { return this.sources[id]; }
   addSource(id, config) { assert.ok(!this.sources[id]); this.sources[id] = {...config, setData(data) { this.data = data; }}; }
   getLayer(id) { return this.layers[id]; }
+  removeLayer(id) { delete this.layers[id]; }
+  removeSource(id) { delete this.sources[id]; }
   addLayer(layer) { assert.ok(!this.layers[layer.id]); this.layers[layer.id] = structuredClone(layer); }
   setLayoutProperty(id, key, value) { this.layers[id].layout[key] = value; }
   setStyle(style) { this.style = style; this.sources = {}; this.layers = {}; }
@@ -158,5 +160,41 @@ test('an empty source frame cannot mark deferred full roads ready before the blo
   a.clearLayers(['roads']);
   assert.equal(container.dataset.roadsState,'empty');
   assert.equal(container.dataset.roadsFeatures,'0');
+  a.dispose();
+});
+
+
+test('large road sources share visibility and remain available after replacing the style', async () => {
+  const {adapter: a, map} = setup();
+  const eu = {pack: 'eu', graphVersion: 'eu-v1', generation: 1};
+  const collection = {...roads, graph_version: eu.graphVersion, data_pack: eu.pack,
+    features: Array.from({length: 10000}, (_, i) => ({...roads.features[0], properties: {edge_id: String(i + 1)}}))};
+  map.fire('style.load');
+  a.setContext(eu);
+  const loaded = new Promise(resolve => {
+    const off = a.subscribe(state => {
+      if (state.roads.count === collection.features.length) {
+        off();
+        resolve();
+      }
+    });
+  });
+  assert.equal(a.updateLayers({context: eu, collections: {roads: collection}}), true);
+  await loaded;
+  const part = 'fdr-roads-part-1';
+  const layerId = part + '-line';
+  assert.match(map.getSource(part).data, /^blob:/);
+  a.setLayerVisibility('roads', false);
+  assert.equal(map.getLayer(layerId).layout.visibility, 'none');
+  a.retryBasemap();
+  map.fire('style.load');
+  assert.match(map.getSource(part).data, /^blob:/);
+  assert.equal(map.getLayer(layerId).layout.visibility, 'none');
+  a.setLayerVisibility('roads', true);
+  assert.equal(map.getLayer(layerId).layout.visibility, 'visible');
+  a.setContext({...eu, pack: 'other', generation: 2});
+  assert.equal(map.getSource(part), undefined);
+  assert.equal(map.getLayer(layerId), undefined);
+  assert.deepEqual(map.getSource('fdr-roads').data.features, []);
   a.dispose();
 });
