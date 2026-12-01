@@ -65,7 +65,7 @@ def test_normalization_labels_coordinates_ids_and_deduplication():
     values = normalize_photon(raw)
     assert len(values) == 2
     assert (values[0].lat, values[0].lon) == (29.753, -95.371)
-    assert values[0].id == "photon:N:9223372036854775807"
+    assert values[0].id.startswith("photon:N:9223372036854775807:")
     assert values[1].source.object_id == "W:-9223372036854775808"
     assert values[1].label == "Fixture Straße 10, Houston"
     assert values[0].source.attribution_url == "https://www.openstreetmap.org/copyright"

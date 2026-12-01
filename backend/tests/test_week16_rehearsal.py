@@ -42,7 +42,12 @@ def test_policy_preflight_rejects_stale_runtime_identity(monkeypatch, field, val
 
 
 @pytest.mark.parametrize(
-    "field,value", [("endpoint_policy_version", "changed"), ("max_snap_distance_m", 2000)]
+    "field,value",
+    [
+        ("endpoint_policy_version", "changed"),
+        ("max_snap_distance_m", 2000),
+        ("bbox", [4.2, 49.9, 8.9, 52.0]),
+    ],
 )
 def test_changed_policy_stops_before_road_controls(monkeypatch, field, value):
     original = {
@@ -51,6 +56,7 @@ def test_changed_policy_stops_before_road_controls(monkeypatch, field, value):
         "network_release_id": "1",
         "endpoint_policy_version": "test-policy",
         "max_snap_distance_m": 1000,
+        "bbox": [4.3, 49.9, 8.9, 52.0],
     }
     monkeypatch.setattr(w16, "endpoint_policy_context", lambda: {**original, field: value})
     counts = Mock()
@@ -60,6 +66,23 @@ def test_changed_policy_stops_before_road_controls(monkeypatch, field, value):
         w16.road_controls(original)
 
     counts.assert_not_called()
+
+
+def test_policy_context_copies_live_coverage_bbox(monkeypatch):
+    policy = json.loads(w16.TEST_ENDPOINT_POLICIES.read_text(encoding="utf-8"))[0]
+    caps = {
+        "id": policy["data_pack"],
+        "graph": {key: policy[key] for key in ("graph_version", "network_release_id")},
+        "endpoint_policy": {"version": policy["version"], "max_snap_distance_m": 1000},
+        "coverage": {"bbox": list(policy["bbox"])},
+    }
+    monkeypatch.setattr(w14, "ok", lambda path: (caps, {}))
+    before = w16.endpoint_policy_context()
+    caps["coverage"]["bbox"][0] = 4.2
+    after = w16.endpoint_policy_context()
+    assert before != after
+    assert before["bbox"] == [4.3, 49.9, 8.9, 52.0]
+    assert after["bbox"] == [4.2, 49.9, 8.9, 52.0]
 
 
 @pytest.mark.skipif(
@@ -109,6 +132,7 @@ def test_packaged_road_rehearsal_and_foreign_graph_rejection(monkeypatch, tmp_pa
         for update, error in [
             ({"version": "changed", "max_snap_distance_m": 2000}, "HTTP 409"),
             ({"max_snap_distance_m": 2000}, "endpoint policy changed during W16"),
+            ({"bbox": (4.2, 49.9, 8.9, 52.0)}, "endpoint policy changed during W16"),
         ]:
             coordinate_headers = []
             changed_routes = []

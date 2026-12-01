@@ -32,7 +32,8 @@ scenario/prediction publication, and records the observed policy in its report.
 It passes that initial context to the road controls and sends its graph, network
 and endpoint policy versions as conditional headers on every EU coordinate
 request. A changed version fails the request; context comparisons before and
-after controls also reject a changed snap limit under the same version. Such a
+after controls also reject a changed snap limit or coverage bbox under the same
+version. The report includes a separate copy of the observed bbox. Such a
 run stops without writing a successful report for the changed policy.
 The seven original physical-distance controls and immutable-read assertions are
 unchanged. Historical W16 inventories are not refreshed by this setup change;
