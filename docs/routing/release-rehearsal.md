@@ -29,6 +29,11 @@ existing node-ID control.
 
 The W16 driver checks the live EU graph/network and selected policy before any
 scenario/prediction publication, and records the observed policy in its report.
+It passes that initial context to the road controls and sends its graph, network
+and endpoint policy versions as conditional headers on every EU coordinate
+request. A changed version fails the request; context comparisons before and
+after controls also reject a changed snap limit under the same version. Such a
+run stops without writing a successful report for the changed policy.
 The seven original physical-distance controls and immutable-read assertions are
 unchanged. Historical W16 inventories are not refreshed by this setup change;
 the existing freeze gate still requires the separate reviewed W17 scope/baseline.

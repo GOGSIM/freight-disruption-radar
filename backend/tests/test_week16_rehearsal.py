@@ -41,6 +41,27 @@ def test_policy_preflight_rejects_stale_runtime_identity(monkeypatch, field, val
         w16.endpoint_policy_context()
 
 
+@pytest.mark.parametrize(
+    "field,value", [("endpoint_policy_version", "changed"), ("max_snap_distance_m", 2000)]
+)
+def test_changed_policy_stops_before_road_controls(monkeypatch, field, value):
+    original = {
+        "data_pack": "eu-nl-de-be-2024",
+        "graph_version": "test-graph",
+        "network_release_id": "1",
+        "endpoint_policy_version": "test-policy",
+        "max_snap_distance_m": 1000,
+    }
+    monkeypatch.setattr(w16, "endpoint_policy_context", lambda: {**original, field: value})
+    counts = Mock()
+    monkeypatch.setattr(w14, "database_counts", counts)
+
+    with pytest.raises(ValueError, match="endpoint policy changed during W16"):
+        w16.road_controls(original)
+
+    counts.assert_not_called()
+
+
 @pytest.mark.skipif(
     importlib.util.find_spec("freight_router_py") is None, reason="native module required"
 )
@@ -58,8 +79,10 @@ def test_packaged_road_rehearsal_and_foreign_graph_rejection(monkeypatch, tmp_pa
     monkeypatch.setattr(w14, "database_counts", lambda: [0, 0, 0])
     with TestClient(create_app()) as client:
 
-        def call(path, payload=None):
-            response = client.request("GET" if payload is None else "POST", path, json=payload)
+        def call(path, payload=None, *, headers=None):
+            response = client.request(
+                "GET" if payload is None else "POST", path, json=payload, headers=headers
+            )
             return response.status_code, response.json(), dict(response.headers)
 
         monkeypatch.setattr(w14, "call", call)
@@ -69,14 +92,66 @@ def test_packaged_road_rehearsal_and_foreign_graph_rejection(monkeypatch, tmp_pa
         assert len({r["case"] for r in records}) == 7
         assert any(r["request"].get("origin", {}).get("lat") == 50.1284144 for r in records)
 
-        def foreign_graph(path, payload=None):
-            status, body, headers = call(path, payload)
+        def foreign_graph(path, payload=None, *, headers=None):
+            status, body, headers = call(path, payload, headers=headers)
             body["graph_version"] = "foreign-graph-v1"
             return status, body, headers
 
-        monkeypatch.setattr(w14, "call", foreign_graph)
-        with pytest.raises(ValueError, match="graph or route status changed"):
-            w16.road_controls()
+        with monkeypatch.context() as altered:
+            altered.setattr(w14, "call", foreign_graph)
+            with pytest.raises(ValueError, match="graph or route status changed"):
+                w16.road_controls()
+
+        registry = client.app.state.router_registry
+        policy = registry.endpoint_policies["eu-nl-de-be-2024"]
+        # Both routes remain numerically valid after either config change. A successful
+        # control must still belong to the originally selected policy, not the new one.
+        for update, error in [
+            ({"version": "changed", "max_snap_distance_m": 2000}, "HTTP 409"),
+            ({"max_snap_distance_m": 2000}, "endpoint policy changed during W16"),
+        ]:
+            coordinate_headers = []
+            changed_routes = []
+            registry.endpoint_policies[policy.data_pack] = policy
+
+            def change_during_coordinates(
+                path,
+                payload=None,
+                *,
+                headers=None,
+                update=update,
+                coordinate_headers=coordinate_headers,
+                changed_routes=changed_routes,
+            ):
+                if payload is not None and "origin" in payload:
+                    if not coordinate_headers:
+                        registry.endpoint_policies[policy.data_pack] = policy.model_copy(
+                            update=update
+                        )
+                    coordinate_headers.append(headers)
+                reply = call(path, payload, headers=headers)
+                if payload is not None:
+                    changed_routes.append(reply[0])
+                return reply
+
+            with monkeypatch.context() as altered:
+                altered.setattr(w14, "call", change_during_coordinates)
+                with pytest.raises(ValueError, match=error):
+                    w16.road_controls()
+
+            assert coordinate_headers and all(
+                h
+                == {
+                    "If-Routing-Graph-Version": policy.graph_version,
+                    "If-Routing-Network-Release": policy.network_release_id,
+                    "If-Endpoint-Policy-Version": policy.version,
+                }
+                for h in coordinate_headers
+            )
+            if "version" in update:
+                assert changed_routes == [200, 409]  # Stop on the first stale EU request.
+            else:
+                assert changed_routes == [200] * 7  # Numeric checks alone miss this drift.
 
         # A configured test policy must never become an implicit application default.
         monkeypatch.setenv("ROUTING_ENDPOINT_POLICIES_JSON", "[]")

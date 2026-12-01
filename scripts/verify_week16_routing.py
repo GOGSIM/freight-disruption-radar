@@ -46,9 +46,16 @@ def endpoint_policy_context() -> dict:
     }
 
 
-def road_controls() -> list[dict]:
+def road_controls(expected_policy: dict | None = None) -> list[dict]:
     """Exercise packaged Houston and full EU coordinate endpoints, without ML."""
-    endpoint_policy_context()
+    current_policy = endpoint_policy_context()
+    policy = current_policy if expected_policy is None else expected_policy
+    w14.require(current_policy == policy, "EU endpoint policy changed during W16")
+    identity_headers = {
+        "If-Routing-Graph-Version": policy["graph_version"],
+        "If-Routing-Network-Release": policy["network_release_id"],
+        "If-Endpoint-Policy-Version": policy["endpoint_policy_version"],
+    }
     root = w14.ROOT
     houston = json.loads(
         (root / "data/sample/osm-houston-downtown/expected-route.json").read_text(encoding="utf-8")
@@ -84,7 +91,8 @@ def road_controls() -> list[dict]:
     records = []
     before = w14.database_counts()
     for name, request, version, distance, edges in requests:
-        body, _ = w14.ok("/api/v1/routes/compare", request)
+        options = {"headers": identity_headers} if "origin" in request else {}
+        body, _ = w14.ok("/api/v1/routes/compare", request, **options)
         pair = w14.RouteComparisonResponse.model_validate(body)
         w14.require(
             pair.graph_version == version and pair.shortest.status == "ok",
@@ -104,6 +112,7 @@ def road_controls() -> list[dict]:
             )
         records.append({"case": name, "request": request, "response": body})
     w14.require(before == w14.database_counts(), "base road controls published ML/results")
+    w14.require(endpoint_policy_context() == policy, "EU endpoint policy changed during W16")
     return records
 
 
@@ -186,7 +195,7 @@ def demonstrate(output: Path, candidate: str, freeze: Path) -> None:
         checkpoint_path.write_text(json.dumps(checkpoint, sort_keys=True), encoding="utf-8")
         # All six pairs are re-read, with no inference/publication during verification.
         w14.verify(checkpoint_path)
-        physical = road_controls()
+        physical = road_controls(policy_context)
         report = {
             "format": "week16-router-rehearsal-v1",
             "status": "ok",
