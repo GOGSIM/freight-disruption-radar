@@ -132,3 +132,41 @@ CPU-профиль и временные метки Chromium для повтор
 фильтр и подробная таблица используют реально загруженные данные, а события
 GDACS обозначены как центроиды. Числа и картографические особенности из
 референсов зависят от выбранного набора данных.
+
+### Запуск стенда для показа W17
+
+Выполните из корня совместной сборки с №68, №69 и №71. Нужны запущенный
+Docker, Python и `uv`. Команда поднимает отдельный Compose-проект, применяет
+согласованную тестовую policy, загружает закреплённые источники EU и проверяет
+расчёт и сохранение сценария. Для Houston и EU используйте проверенные
+координаты. Поиск через Photon в этом запуске выключен.
+
+macOS / Linux
+
+```sh
+ROUTING_ENDPOINT_POLICIES_JSON="$(cat docs/planning/week-17-participant-1-part1/endpoint-policies.test.json)" \
+  GEOCODING_PROVIDER=off VITE_API_URL=/api/v1 \
+  FRONTEND_PORT=18097 API_PORT=18017 POSTGRES_PORT=15447 \
+  uv run --frozen python -m scripts.bootstrap_demo --project freight-w17-demo
+```
+
+PowerShell. Выполните в отдельной сессии терминала.
+
+```powershell
+$env:ROUTING_ENDPOINT_POLICIES_JSON = Get-Content -Raw docs/planning/week-17-participant-1-part1/endpoint-policies.test.json
+$env:GEOCODING_PROVIDER = 'off'
+$env:VITE_API_URL = '/api/v1'
+$env:FRONTEND_PORT = '18097'
+$env:API_PORT = '18017'
+$env:POSTGRES_PORT = '15447'
+uv run --frozen python -m scripts.bootstrap_demo --project freight-w17-demo
+```
+
+Для запуска из локального архива добавьте `--archive /путь/к/w15-eu-sources.zip`.
+После успешной проверки откройте [стенд](http://127.0.0.1:18097/) и на вкладке
+«Маршрут» нажмите «Заполнить проверенный учебный пример», затем «Построить
+маршрут». На вкладке «Сценарии» можно перекрыть участок и сохранить результат.
+EU-аналитика показывает 44 000 т и три события GDACS.
+
+Остановить стенд с сохранением данных можно командой
+`docker compose -p freight-w17-demo down`.
