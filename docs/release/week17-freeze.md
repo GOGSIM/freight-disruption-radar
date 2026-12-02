@@ -51,6 +51,13 @@ selects its `joint` record. Participant 2's scope review and exact local evidenc
 are recorded in [the 2 December report](../planning/week-17-review-2026-12-02.md);
 this does not declare participant 3's acceptance of the new UI source.
 
+The subsequent `p2-draft-retry-20261202` record captures source
+`28bb4510af20e00aee45fc19873b142a6ea4b791`: preserving editable drafts across
+failed explicit reloads. Relative to `p2-review-20261202`, only controller/draft
+storage and their two frontend test files changed. The previous four whole
+records and both scope policies are unchanged; backend still selects `joint`.
+See [the focused draft report](../planning/week-17-draft-retry-2026-12-02.md).
+
 Pending lists intentionally remain populated while the MRs are unmerged.
 `--require-integrated` still rejects them. After integration/review, retire the
 intermediate candidates and explicitly capture the final main with truthful refs;
