@@ -10,9 +10,9 @@ export const GROUPS = Object.freeze({
   loads: { label: 'Нагрузка рёбер', color: '#9b72cb' },
   affected: { label: 'Затронутые участки', color: '#db6b4d' },
   hazards: { label: 'Угрозы', color: '#38a4e8' },
+  closures: { label: 'Перекрытые участки', color: '#e33145', dash: true },
   baseline: { label: 'Исходный / альтернативный маршрут', color: '#777e87', dash: true },
   route: { label: 'Основной маршрут', color: '#f5820a' },
-  closures: { label: 'Перекрытые участки', color: '#e33145', dash: true },
   demoNodes: { label: 'Учебные узлы', color: '#7349c7' },
   endpoints: { label: 'Точки А и Б', color: '#f5820a' },
   selection: { label: 'Выбранный объект', color: '#2563eb' },
@@ -23,7 +23,11 @@ const polygon = ['==', ['geometry-type'], 'Polygon'];
 const point = ['==', ['geometry-type'], 'Point'];
 const line = ['==', ['geometry-type'], 'LineString'];
 export function layerDefinitions() {
-  return Object.entries(GROUPS).flatMap(([name, {color, dash}]) => {
+  const groups = Object.entries(GROUPS);
+  // Keep the blocked segment visible where it overlaps either route.
+  const [closure] = groups.splice(groups.findIndex(([name]) => name === 'closures'), 1);
+  groups.splice(groups.findIndex(([name]) => name === 'route') + 1, 0, closure);
+  return groups.flatMap(([name, {color, dash}]) => {
     const source = sourceId(name), layers = [];
     if (['coverage', 'analytics', 'hazards', 'selection'].includes(name)) {
       layers.push({id: `${source}-fill`, source, type: 'fill', filter: polygon,
