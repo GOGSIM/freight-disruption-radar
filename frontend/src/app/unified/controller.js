@@ -50,7 +50,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
     }
     try {scenarioOverrides(state.roads, draft.overrides);} catch {return;}
     store.update({...restored, route: blankRoute(), restoration: null,
-      scenario: {...blankScenario(), name: draft.name, overrides: draft.overrides, draft: true, status: "draft"},
+      scenario: {...blankScenario(), name: draft.name, overrides: draft.overrides, draft: true, status: "draft", draftUseRisk: draft.useRisk},
       notice: "Черновик территории восстановлен. Нажмите «Построить», чтобы получить новый базовый маршрут; изменения пока локальные."});
   }
 
@@ -63,10 +63,16 @@ export function createController({api, store = createStore(), onNavigate = () =>
     try {
       const caps = await api.capabilities(pack, activePack.signal);
       if (!live(pack, epoch)) return;
-      store.update(s => ({...s, capabilities: caps, capabilityStatus: "ready", useRisk: s.useRisk && !["unsupported", "unavailable"].includes(caps.capabilities.ml.state)}));
+      store.update(s => ({...s, capabilities: caps, capabilityStatus: "ready", useRisk: (s.scenario.draftUseRisk ?? s.useRisk) && !["unsupported", "unavailable"].includes(caps.capabilities.ml.state),
+        ...(s.scenario.draftIdentity && s.scenario.draftIdentity !== draftIdentity({...s, capabilities: caps})
+          ? {scenario: blankScenario(), riskContext: initialState(pack).riskContext} : {})}));
       if (canRequestRouting(caps)) {
         const roads = await api.roads(pack, caps, activePack.signal, progress => {if (live(pack, epoch)) store.update({roadsProgress: progress});});
-        if (live(pack, epoch)) {store.update({roads}); if (recover && untouched()) restoreDraft(target);}
+        if (live(pack, epoch)) {
+          const current = store.get();
+          if (current.scenario.draftIdentity) scenarioOverrides(roads, current.scenario.overrides);
+          store.update({roads}); if (recover && untouched()) restoreDraft(target);
+        }
       }
     } catch (error) {
       if (live(pack, epoch)) store.update(s => ({...s, capabilityStatus: s.capabilities ? "ready" : "error", capabilityError: error.message}));
@@ -212,9 +218,17 @@ export function createController({api, store = createStore(), onNavigate = () =>
       if (!await allowTransition({pack: store.get().pack}, "reload")) return false;
       drafts.save(store.get()); edited(); stopSearch("origin"); stopSearch("destination");
       api.invalidateRoads?.(store.get().pack);
-      store.update(s => ({...invalidateRoute(s), capabilities: null, roads: null,
-        endpoints: Object.fromEntries(["origin", "destination"].map(side => [side, {...s.endpoints[side], candidates: [], status: s.endpoints[side].selected ? "selected" : "idle", error: null}]))}));
-      await loadPack({restoreDraft: true}); return true;
+      store.update(s => {
+        const empty = blankScenario(), keep = s.scenario.draft || s.scenario.overrides.length || s.scenario.name !== empty.name;
+        return {...invalidateRoute(s), capabilities: null, roads: null,
+          riskContext: s.route.request?.risk_context ?? s.riskContext,
+          scenario: keep ? {...empty, name: s.scenario.name, overrides: s.scenario.overrides,
+            draft: true, status: "draft", draftIdentity: s.scenario.draftIdentity ?? draftIdentity(s), draftUseRisk: s.scenario.draftUseRisk ?? s.useRisk} : empty,
+          endpoints: Object.fromEntries(["origin", "destination"].map(side => [side, {...s.endpoints[side], candidates: [], status: s.endpoints[side].selected ? "selected" : "idle", error: null}]))};
+      });
+      // Editable fields stay live during retry; an older cached projection must
+      // not replace a rename or endpoint/risk edit made while roads were absent.
+      await loadPack(); return true;
     },
     dismissSearch(side) {stopSearch(side); store.update(s => ({...s, endpoints: {...s.endpoints, [side]: {...s.endpoints[side], candidates: [], status: s.endpoints[side].selected ? "selected" : "idle"}}}));},
     async setPack(pack) {

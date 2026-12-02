@@ -48,3 +48,11 @@ test("empty territory inputs do not become a misleading recovered scenario", () 
   const empty = initialState(); empty.capabilities = state.capabilities; drafts.save(empty);
   assert.equal(drafts.read(state), null);
 });
+
+test('saving current input during a capabilities outage never permits reading with an unknown or different identity',()=>{
+  const drafts=createDrafts(),state=draft();drafts.save(state);
+  state.capabilities=null;state.scenario.name='Edited during outage';state.scenario.overrides=[];drafts.save(state);
+  assert.equal(drafts.read(state),null);assert.equal(drafts.read(draft('another-graph')),null);
+  const restored=drafts.read(draft());assert.equal(restored.name,'Edited during outage');assert.deepEqual(restored.overrides,[]);
+  drafts.clear();drafts.save(state);assert.equal(drafts.read(draft()),null);
+});

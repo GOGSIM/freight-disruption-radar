@@ -28,16 +28,26 @@ export function hasDirtyDraft(state) {
 }
 
 export function createDrafts() {
-  const entries = new Map();
+  const entries = new Map(), knownIdentities = new Map();
+  function identityForSave(state) {
+    const identity = draftIdentity(state);
+    if (identity) {
+      knownIdentities.delete(state.pack); knownIdentities.set(state.pack, identity);
+      while (knownIdentities.size > MAX_DRAFTS) knownIdentities.delete(knownIdentities.keys().next().value);
+    }
+    // Saving during a capabilities outage can retain current edits under the
+    // last observed identity. Reading still requires fresh capabilities below.
+    return identity ?? knownIdentities.get(state.pack);
+  }
   return {
     save(state) {
-      const identity = draftIdentity(state);
+      const identity = identityForSave(state);
       if (!identity) return;
       entries.delete(identity);
       if (!state.scenario.overrides.length && state.scenario.name === "Перекрытие дороги"
           && !sides.some(side => {const p = state.endpoints[side]; return p.text || p.lat || p.lon || p.selected;})) return;
       const value = {endpoints: Object.fromEntries(sides.map(side => [side, endpoint(state.endpoints[side])])),
-        useRisk: state.useRisk, lambda: state.lambda, riskContext: state.route.request?.risk_context ?? state.riskContext,
+        useRisk: state.scenario.draftUseRisk ?? state.useRisk, lambda: state.lambda, riskContext: state.route.request?.risk_context ?? state.riskContext,
         name: state.scenario.name, overrides: state.scenario.overrides};
       const encoded = JSON.stringify(value);
       // Bound both the count and actual UTF-8 size; unusual huge inputs stay in
@@ -52,6 +62,6 @@ export function createDrafts() {
       entries.delete(identity); entries.set(identity, encoded);
       return JSON.parse(encoded);
     },
-    clear() {entries.clear();},
+    clear() {entries.clear(); knownIdentities.clear();},
   };
 }

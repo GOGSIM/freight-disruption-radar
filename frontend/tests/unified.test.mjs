@@ -689,3 +689,80 @@ test('declining manual retry preserves the current roads cache and issues no req
   assert.equal(h.calls.length,count);assert.equal(await h.api.roads('dev-mini',caps()),before.roads);
   assert.equal(h.calls.length,count);h.controller.dispose();
 });
+
+for (const failing of ['roads','capabilities']) test(`repeated ${failing} failures preserve the complete local scenario draft until explicit recalculation`,async()=>{
+  let fail=false;
+  const h=harness({roadResponse:()=>fail && failing==='roads' ? response({detail:'Road unavailable'},503) : response(roadsFixture)});
+  const originalCaps=h.api.capabilities;h.api.capabilities=(...args)=>fail && failing==='capabilities' ? Promise.reject(Error('Capabilities unavailable')) : originalCaps(...args);
+  await h.controller.loadPack();h.coordinates();await h.controller.calculate();
+  h.controller.edit('101',true,null);h.controller.edit('103',false,'0');
+  h.controller.store.update(s=>({...s,scenario:{...s.scenario,name:'Сохранить мой сценарий'}}));
+  const before=h.controller.store.get(),edits=structuredClone(before.scenario.overrides),risk=before.route.request.risk_context,posts=h.calls.filter(c=>c.body).length;
+  fail=true;await h.controller.reload();await h.controller.reload();
+  fail=false;await h.controller.reload();let state=h.controller.store.get();
+  assert.equal(state.scenario.name,'Сохранить мой сценарий');assert.deepEqual(state.scenario.overrides,edits);
+  assert.equal(state.scenario.draft,true);assert.equal(state.route.baseline,null);
+  assert.equal(state.scenario.record,null);assert.equal(state.scenario.savedId,null);
+  assert.deepEqual(state.riskContext,risk);assert.equal(h.calls.filter(c=>c.body).length,posts);
+  await h.controller.calculate();state=h.controller.store.get();
+  assert.equal(state.scenario.name,'Сохранить мой сценарий');assert.deepEqual(state.scenario.overrides,edits);
+  assert.equal(state.scenario.draft,false);assert.equal(h.calls.some(c=>c.path==='/scenarios' && c.body),false);
+  h.controller.dispose();
+});
+
+test('renaming a pending draft after a capabilities failure keeps the new name and existing closure',async()=>{
+  const h=harness();await h.controller.loadPack();h.coordinates();await h.controller.calculate();h.controller.edit('101',true,null);
+  const original=h.api.capabilities;h.api.capabilities=async()=>{throw Error('Capabilities unavailable');};
+  await h.controller.reload();h.controller.store.update(s=>({...s,scenario:{...s.scenario,name:'Новое название во время ошибки'}}));
+  h.api.capabilities=original;await h.controller.reload();await h.controller.calculate();
+  assert.equal(h.controller.store.get().scenario.name,'Новое название во время ошибки');
+  assert.deepEqual(h.controller.store.get().scenario.overrides.map(e=>e.edge_id),['101']);h.controller.dispose();
+});
+
+for(const changed of ['endpoint','risk']) test(`a genuine ${changed} edit during reload prevents late recovery of old overrides`,async()=>{
+  let wait=false;const gate=pending();
+  const h=harness({roadResponse:()=>wait ? gate.promise : response(roadsFixture)});
+  await h.controller.loadPack();h.coordinates();await h.controller.calculate();h.controller.edit('101',true,null);
+  wait=true;const loading=h.controller.reload();await tick();
+  if(changed==='endpoint')h.controller.updateEndpoint('origin',{lat:'29.751'});else h.controller.setRisk(true,'7');
+  gate.resolve(response(roadsFixture));await loading;
+  const state=h.controller.store.get();assert.deepEqual(state.scenario.overrides,[]);
+  assert.equal(changed==='endpoint' ? state.endpoints.origin.lat : state.lambda,changed==='endpoint' ? '29.751' : '7');
+  h.controller.dispose();
+});
+
+for(const changed of ['graph_version','network_release_id']) test(`manual reload never transfers scenario edits across changed ${changed}`,async()=>{
+  const catalog=caps();const h=harness({catalog});await h.controller.loadPack();h.coordinates();await h.controller.calculate();h.controller.edit('101',true,null);
+  h.controller.store.update(s=>({...s,scenario:{...s.scenario,name:'Старый снимок'}}));
+  catalog.graph[changed]=changed==='graph_version' ? 'replacement-graph' : '2';
+  await h.controller.reload();const state=h.controller.store.get();
+  assert.deepEqual(state.scenario.overrides,[]);assert.equal(state.scenario.name,'Перекрытие дороги');assert.equal(state.scenario.draft,false);
+  assert.equal(h.calls.some(c=>c.path==='/scenarios' && c.body),false);h.controller.dispose();
+});
+
+for(const edit of ['name','endpoint']) test(`edits after a capabilities failure survive leaving the pack (${edit})`,async()=>{
+  const h=harness();await h.controller.loadPack();h.coordinates();await h.controller.calculate();h.controller.edit('101',true,null);
+  h.controller.store.update(s=>({...s,scenario:{...s.scenario,name:'До ошибки'}}));
+  const original=h.api.capabilities;h.api.capabilities=async()=>{throw Error('Capabilities unavailable');};
+  await h.controller.reload();
+  if(edit==='name')h.controller.store.update(s=>({...s,scenario:{...s.scenario,name:'После ошибки'}}));
+  else h.controller.updateEndpoint('origin',{lat:'29.751'});
+  h.api.capabilities=original;await h.controller.setPack('eu-nl-de-be-2024');await h.controller.setPack('dev-mini');
+  const state=h.controller.store.get();
+  if(edit==='name') {assert.equal(state.scenario.name,'После ошибки');assert.deepEqual(state.scenario.overrides.map(e=>e.edge_id),['101']);}
+  else {assert.equal(state.endpoints.origin.lat,'29.751');assert.deepEqual(state.scenario.overrides,[]);}
+  assert.equal(state.route.baseline,null);h.controller.dispose();
+});
+
+test('temporary ML unavailability masks execution without erasing the manual-risk draft choice',async()=>{
+  const catalog=caps();const h=harness({catalog});await h.controller.loadPack();h.coordinates();await h.controller.calculate();h.controller.edit('101',false,'0');
+  const posts=h.calls.filter(c=>c.body).length;
+  catalog.capabilities.ml={state:'unavailable',reasons:[{code:'model_unavailable',message:'Model unavailable'}]};
+  await h.controller.reload();assert.equal(h.controller.store.get().useRisk,false);
+  assert.equal(h.controller.store.get().scenario.overrides[0].risk_override,0);
+  catalog.capabilities.ml=ready();await h.controller.reload();
+  assert.equal(h.controller.store.get().useRisk,true);assert.equal(h.calls.filter(c=>c.body).length,posts);
+  await h.controller.calculate();const state=h.controller.store.get();
+  assert.equal(state.scenario.draft,false);assert.equal(state.scenario.overrides[0].risk_override,0);
+  assert.ok(state.route.request.risk_context.model_version);h.controller.dispose();
+});
