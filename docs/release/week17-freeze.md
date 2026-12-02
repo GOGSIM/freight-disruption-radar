@@ -29,9 +29,10 @@ restored working file.
 
 ## Explicit stacked candidates
 
-W17 is published as three dependent MR states. Each component inventory contains
-three complete manifests: participant 3, participant 3 + participant 1, and all
-three participants. Each manifest has its actual committed source/tree, accepted
+W17 is published as three dependent MRs. Initial complete manifests cover
+participant 3, participant 3 + participant 1, and all three participants.
+Additional whole manifests record reviewed changes to the combined candidate.
+Each manifest has its actual committed source/tree, accepted
 main, explicit pending PR/source refs and full per-file identities. Exact refs
 are recorded in the JSON rather than copied into a second editable table here.
 
@@ -40,6 +41,15 @@ hash separately for each file or combine files from different candidates. Any
 change outside these explicitly captured states requires reviewed source and a
 new candidate capture. Earlier states support intermediate PR/merge checks;
 their acceptance is not permission to deploy an incomplete W17 product.
+
+The router set additionally contains `p2-review-20261202`, captured from source
+`8dd2eb283609573293bbfffbc493e354d985df86` after the map-picking and explicit
+road-reload fixes. Its only differences from the earlier `joint` record are the
+three unified UI modules and two related frontend test files. The three previous
+whole records are preserved unchanged. The backend set is unchanged and still
+selects its `joint` record. Participant 2's scope review and exact local evidence
+are recorded in [the 2 December report](../planning/week-17-review-2026-12-02.md);
+this does not declare participant 3's acceptance of the new UI source.
 
 Pending lists intentionally remain populated while the MRs are unmerged.
 `--require-integrated` still rejects them. After integration/review, retire the
