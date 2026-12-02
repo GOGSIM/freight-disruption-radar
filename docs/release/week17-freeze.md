@@ -1,0 +1,82 @@
+# W17 component candidate integrity
+
+These inventories describe W17 candidate source integrity. They do not declare
+participant 2/3 joint acceptance, merged dependencies, scientific ML validation,
+visual acceptance, release or deployment approval. The W16 inventories and their
+checkers remain unchanged historical evidence.
+
+## Scope and ownership
+
+The executable policy is `SCOPES` in `scripts/verify_w17_freeze.py`.
+Participant 3 prepares the backend/ML candidate and shared CI configuration;
+participant 2 reviews the router/UI scope and the combined source. This document
+records a proposed, executable W17 policy; another owner's acceptance must be
+recorded explicitly in review rather than inferred from a green integrity check.
+
+Both components include backend/tests, contracts, pinned packs/sample inputs,
+database SQL/fixtures, ETL, ML, migrations, runtime/build settings and locks,
+all driver/restore/checker scripts, nginx and workflows. Backend additionally
+pins the shared API-base normalizer. Router additionally pins C++/pybind and the
+entire frontend source, scripts, tests and dependency locks. This includes the
+new endpoint policies/preconditions, immutable road proofs, map/analytics modules
+and actual scenario consumers omitted by the historical W16 router scope.
+
+Generated outputs, personal configuration and the inventories themselves are not
+source inputs. Git canonical bytes preserve LF/CRLF equivalence. Added/deleted
+files, symlinks, staged changes and modified working files are rejected. Reading
+the index alone is insufficient, including when a staged edit is hidden by a
+restored working file.
+
+## Explicit stacked candidates
+
+W17 is published as three dependent MR states. Each component inventory contains
+three complete manifests: participant 3, participant 3 + participant 1, and all
+three participants. Each manifest has its actual committed source/tree, accepted
+main, explicit pending PR/source refs and full per-file identities. Exact refs
+are recorded in the JSON rather than copied into a second editable table here.
+
+A check must match exactly one **whole** candidate. It cannot pick an acceptable
+hash separately for each file or combine files from different candidates. Any
+change outside these explicitly captured states requires reviewed source and a
+new candidate capture. Earlier states support intermediate PR/merge checks;
+their acceptance is not permission to deploy an incomplete W17 product.
+
+Pending lists intentionally remain populated while the MRs are unmerged.
+`--require-integrated` still rejects them. After integration/review, retire the
+intermediate candidates and explicitly capture the final main with truthful refs;
+never clear pending just to obtain a green release gate.
+
+```text
+python -m scripts.verify_w17_freeze --component backend --check docs/release/backend-freeze-w17.json
+python -m scripts.verify_w17_freeze --component router --check docs/routing/router-freeze-w17.json
+```
+
+Capture accepts only committed source. `--capture` creates a one-candidate set;
+assemble complete candidate records without altering them, using `bundle()`.
+The capture protocol is:
+
+```text
+python -m scripts.verify_w17_freeze --component router --capture OUTPUT.json --candidate-id NAME --accepted-main FULL_MAIN_SHA --pending-pr NUMBER:FULL_SOURCE_SHA
+```
+
+Repeat `--pending-pr` for each actual dependency. The source commit precedes the
+inventory-only commit to avoid self-reference. Changes to frozen scripts/tests,
+CI, settings or runtime require a new capture, not a workflow-side auto-refresh.
+
+## Rehearsal export and CI
+
+The active bootstrap/backend/routing jobs check the W17 sets. The routing job
+exports only the matching, verified router record for the API-side rehearsal:
+
+```text
+python -m scripts.verify_w17_freeze --component router --check docs/routing/router-freeze-w17.json --export-selected /tmp/w17-router-freeze.json
+```
+
+The API driver accepts this selected W17 router record and the historical W16
+router format. It rejects a whole set or a backend record before any publication.
+Distance, geometry, identity, bbox/limit/version and immutable-read assertions are
+unchanged. No Git/frontend checkout inside the API image is needed to select a
+record: the host-side integrity check performs selection before export/copy.
+
+The same scripts still reproduce/check W16 using their historical inputs. Active
+W17 CI does not compare intentionally changed runtime with those old bytes.

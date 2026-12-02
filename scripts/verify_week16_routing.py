@@ -121,7 +121,15 @@ def demonstrate(output: Path, candidate: str, freeze: Path) -> None:
     if not re.fullmatch(r"[0-9a-f]{40}", candidate):
         raise ValueError("candidate must be a full checkout commit SHA")
     inventory = json.loads(freeze.read_text(encoding="utf-8"))
-    w14.require(inventory.get("format") == "router-component-freeze-v1", "unknown freeze file")
+    w14.require(
+        inventory.get("format") == "router-component-freeze-v1"
+        or (
+            inventory.get("format") == "w17-component-candidate-v1"
+            and inventory.get("status") == "component-candidate"
+            and inventory.get("component") == "router"
+        ),
+        "unknown freeze file; export the checked W17 router candidate before rehearsal",
+    )
     policy_context = endpoint_policy_context()
     with TemporaryDirectory() as temporary:
         checkpoint_path = Path(temporary) / "checkpoint.json"

@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
       - name: Verify routing component candidate integrity
-        run: python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json
+        run: python -m scripts.verify_w17_freeze --component router --check docs/routing/router-freeze-w17.json
 
   python-bootstrap:
     runs-on: ${{ fromJSON(vars.CI_LINUX_RUNNER || '["ubuntu-latest"]') }}
