@@ -84,6 +84,9 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
         origin: request.origin, destination: request.destination};
       return validateResolution((await json("/route-endpoints/resolve", {body, signal})).data, request, caps);
     },
+    invalidateRoads(pack) {
+      for (const cache of [roads, loadingRoads]) for (const key of cache.keys()) if (key.startsWith(pack + ":")) cache.delete(key);
+    },
     async roads(pack, caps, signal, onProgress) {
       const key = `${pack}:${caps.graph.graph_version}:${caps.graph.network_release_id}`;
       if (roads.has(key)) return roads.get(key);
@@ -94,6 +97,7 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
         try {
           const timings = {};
           const data = (await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal}, timings)).data;
+          if (loadingRoads.get(key) !== entry || signal?.aborted) throw Error("Загрузка графа отменена.");
           const validationStart = performance.now();
           await validateRoadLayer(data,signal,(completed,total)=>onProgress?.({phase:"validation",completed,total}));
           timings.validationFreezeMs = performance.now() - validationStart;
@@ -101,7 +105,7 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
           const indexStart = performance.now();
           await indexRoads(data,signal,onProgress);
           timings.indexMs = performance.now() - indexStart;
-          if (signal?.aborted) throw Error("Загрузка графа отменена.");
+          if (loadingRoads.get(key) !== entry || signal?.aborted) throw Error("Загрузка графа отменена.");
           for (const k of roads.keys()) if (k.startsWith(pack + ":")) roads.delete(k);
           roadTimings.set(data,Object.freeze(timings));
           roads.set(key, data); onProgress?.({phase:"ready",completed:data.features.length,total:data.features.length}); return data;

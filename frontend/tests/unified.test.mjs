@@ -57,7 +57,7 @@ for (const rejection of ["Selection exceeds 500 edges","Selection has no road ed
   await h.controller.polygon(polygon);assert.deepEqual(h.controller.store.get().scenario.overrides.map(x=>x.edge_id),["101"]);h.controller.dispose();
 });
 
-function harness({route, search, resolve: resolveOverride, selection, selectionRelease = 1, selectionIds = ["101", "103"], roadData = roadsFixture, catalog = caps(), historical = null, confirmDiscard, onNavigate} = {}) {
+function harness({route, search, resolve: resolveOverride, selection, selectionRelease = 1, selectionIds = ["101", "103"], roadData = roadsFixture, roadResponse, catalog = caps(), historical = null, confirmDiscard, onNavigate} = {}) {
   const calls = [], saved = new Map();
   const record = {id: scenarioId, data_pack: catalog.id, graph_version: catalog.graph.graph_version, network_release_id: 1, name: "Закрытие",
     overrides: [{edge_id: "101", blocked: true, risk_override: null}], created_at: "2026-11-24T12:00:00Z"};
@@ -66,7 +66,7 @@ function harness({route, search, resolve: resolveOverride, selection, selectionR
     const u = new URL(url), path = u.pathname.replace("/api/v1", ""), body = options.body ? JSON.parse(options.body) : null;
     calls.push({path, body, headers: options.headers, signal: options.signal, query: u.searchParams});
     if (path.includes("/capabilities")) {const pack = path.split("/")[2]; return response(pack === catalog.id ? catalog : caps(pack));}
-    if (path === "/roads") {const pack = u.searchParams.get("data_pack"); return response({...roadData, graph_version: (pack === catalog.id ? catalog : caps(pack)).graph.graph_version});}
+    if (path === "/roads") {if (roadResponse) return roadResponse(u.searchParams, options); const pack = u.searchParams.get("data_pack"); return response({...roadData, graph_version: (pack === catalog.id ? catalog : caps(pack)).graph.graph_version});}
     if (path === "/geocoding/search") {
       if (search) return search(u.searchParams, options);
       return response({data_pack: catalog.id, query: u.searchParams.get("q"), provider: "demo-catalog", candidates: [{id: "demo:1", label: "Учебный терминал A", lat: 29.75, lon: -95.4, synthetic: true, coverage: "inside", source: {provider: "demo-catalog", attribution: "Synthetic", object_id: "1", attribution_url: null}}]});
@@ -651,4 +651,41 @@ test("restoring another analytics selection invalidates its old data while retai
   await h.controller.restore(href.href);
   const state = h.controller.store.get(); assert.equal(state.analytics.status, "idle"); assert.equal(state.analytics.data, null);
   assert.equal(state.analytics.selection.run_id, "1"); assert.equal(state.scenario, before.scenario); assert.equal(state.route.baseline, before.route.baseline); h.controller.dispose();
+});
+
+for (const view of ['analytics','scenarios']) for (const history of [false,true]) test(`leaving route for ${view} through ${history ? 'history' : 'tabs'} cancels point picking without changing the route`,async()=>{
+  const h=harness();await h.controller.loadPack();h.coordinates();await h.controller.calculate();
+  const before=h.controller.store.get(),count=h.calls.length;
+  h.controller.store.update(s=>({...s,map:{...s.map,pick:'origin'}}));
+  if(history){const url=new URL(locationFor(h.controller.store.get(),'http://local.test/'));url.searchParams.set('view',view);await h.controller.restore(url.href);}
+  else h.controller.setView(view);
+  assert.equal(h.controller.store.get().map.pick,null);
+  h.controller.pick('origin',{lat:29.77,lon:-95.31});
+  const after=h.controller.store.get();assert.equal(after.route.baseline,before.route.baseline);
+  assert.equal(after.endpoints,before.endpoints);assert.equal(h.calls.length,count);
+  h.controller.setView('route');h.controller.pick('origin',{lat:29.76,lon:-95.38});
+  assert.equal(h.controller.store.get().endpoints.origin.lat,'29.76');assert.equal(h.controller.store.get().route.baseline,null);
+  h.controller.dispose();
+});
+
+test('manual territory retry refetches roads, clears unavailable cached geometry, and can recover',async()=>{
+  let fail=false,revision=1;
+  const h=harness({roadResponse:()=>fail ? response({detail:'Road snapshot unavailable'},503) : response({...roadsFixture,revision})});
+  await h.controller.loadPack();const cached=h.controller.store.get().roads;assert.equal(cached.revision,1);
+  await h.controller.loadPack();assert.equal(h.calls.filter(c=>c.path==='/roads').length,1);
+  fail=true;await h.controller.reload();
+  let s=h.controller.store.get();assert.equal(h.calls.filter(c=>c.path==='/roads').length,2);
+  assert.equal(s.roads,null);assert.ok(s.capabilityError);assert.equal(s.route.baseline,null);
+  fail=false;revision=2;await h.controller.reload();s=h.controller.store.get();
+  assert.equal(h.calls.filter(c=>c.path==='/roads').length,3);assert.equal(s.roads.revision,2);
+  assert.notEqual(s.roads,cached);assert.equal(s.capabilityError,null);
+  assert.equal(h.calls.some(c=>c.body),false);h.controller.dispose();
+});
+
+test('declining manual retry preserves the current roads cache and issues no request',async()=>{
+  const h=harness({confirmDiscard:()=>false});await h.controller.loadPack();h.coordinates();
+  const before=h.controller.store.get(),count=h.calls.length;
+  assert.equal(await h.controller.reload(),false);assert.equal(h.controller.store.get(),before);
+  assert.equal(h.calls.length,count);assert.equal(await h.api.roads('dev-mini',caps()),before.roads);
+  assert.equal(h.calls.length,count);h.controller.dispose();
 });

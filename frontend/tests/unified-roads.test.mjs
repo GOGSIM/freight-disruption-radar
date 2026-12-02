@@ -6,6 +6,23 @@ import {isValidatedRoadLayer,prepareRoadLayer,validateRoadLayer} from '../src/fe
 const makeRoads=()=>({type:'FeatureCollection',graph_version:'large-v1',features:Array.from({length:10001},(_,i)=>({type:'Feature',properties:{edge_id:String(i-5000)},geometry:{type:'LineString',coordinates:[[4,50],[5,51]]}}))});
 const caps={graph:{graph_version:'large-v1',network_release_id:'1'}};
 
+test('explicit invalidation refetches only that pack and never republishes an older in-flight snapshot',async()=>{
+  let releaseOld,requests=0;
+  const delayed=new Promise(resolve=>{releaseOld=resolve;});
+  const api=createApi({base:'/api/v1',origin:'http://local.test',fetcher:async()=>{
+    requests++; if(requests===1)return delayed;
+    const data=makeRoads();data.features.length=1;return new Response(JSON.stringify(data));
+  }});
+  const old=api.roads('test',caps);const rejected=assert.rejects(old,/отменена/);
+  const other=await api.roads('other',caps);
+  api.invalidateRoads('test');
+  const fresh=await api.roads('test',caps);
+  const stale=makeRoads();stale.features.length=2;releaseOld(new Response(JSON.stringify(stale)));
+  await rejected;
+  assert.equal(await api.roads('test',caps),fresh);assert.equal(fresh.features.length,1);
+  assert.equal(await api.roads('other',caps),other);assert.equal(requests,3);
+});
+
 test('a missing graph version never grants a validation proof to unvalidated geometry',async()=>{
   const data={type:'FeatureCollection',features:[{type:'Feature',properties:{edge_id:'broken'},geometry:null}]};
   assert.equal(isValidatedRoadLayer(data),false);

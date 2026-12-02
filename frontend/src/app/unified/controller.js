@@ -21,7 +21,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
   const live = (pack, epoch) => !disposed && store.get().pack === pack && packEpoch === epoch;
   const navigate = replace => onNavigate(store.get(), replace);
   function stopPolygon() {polygonEpoch++; activePolygon?.abort(); activePolygon = null;}
-  function cancelDrawing() {stopPolygon(); store.update(s => ({...s, map: {...s.map, drawing: false, polygon: [], polygonStatus: "idle", polygonError: null}}));}
+  function cancelDrawing() {stopPolygon(); store.update(s => ({...s, map: {...s.map, pick: null, drawing: false, polygon: [], polygonStatus: "idle", polygonError: null}}));}
   function stopRoute() {stopPolygon(); routeEpoch++; activeRoute?.abort(); workspace?.dispose(); workspace = null; workspaceState = null;}
   function stopSearch(side) {searches[side].epoch++; searches[side].active?.abort();}
   function edited() {navigationEpoch++; stopRoute(); activeRestore?.abort(); restoreEpoch++;}
@@ -211,6 +211,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
     async reload() {
       if (!await allowTransition({pack: store.get().pack}, "reload")) return false;
       drafts.save(store.get()); edited(); stopSearch("origin"); stopSearch("destination");
+      api.invalidateRoads?.(store.get().pack);
       store.update(s => ({...invalidateRoute(s), capabilities: null, roads: null,
         endpoints: Object.fromEntries(["origin", "destination"].map(side => [side, {...s.endpoints[side], candidates: [], status: s.endpoints[side].selected ? "selected" : "idle", error: null}]))}));
       await loadPack({restoreDraft: true}); return true;
@@ -241,7 +242,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
       edited(); stopSearch("origin"); stopSearch("destination");
       store.update(swapEndpoints); navigate(true);
     },
-    pick(side, point) {updateEndpoint(side, {mode: "coordinates", lat: String(point.lat), lon: String(point.lon), text: ""}); store.update(s => ({...s, map: {...s.map, pick: null}}));},
+    pick(side, point) {if (store.get().view !== "route") return; updateEndpoint(side, {mode: "coordinates", lat: String(point.lat), lon: String(point.lon), text: ""}); store.update(s => ({...s, map: {...s.map, pick: null}}));},
     setRisk(useRisk, lambda) {edited(); store.update(s => ({...invalidateRoute(s), useRisk: s.pack === "dev-mini" && useRisk, lambda})); navigate(true);},
     async search(side) {
       const state = store.get(), pack = state.pack, text = state.endpoints[side].text;

@@ -382,7 +382,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   const restored = controller.restore(win.location.href);
   try {
     adapter = await createMap({container: byId("map"), config: config.map ?? {}, onStatus: status => {if (!disposed) store.update(s => ({...s, map: {...s.map, ...status}}));},
-      onPoint(point) {const s = store.get(); if (s.map.drawing) {if (s.map.polygonStatus !== "loading") {clearError("polygon"); store.update(v => ({...v, map: {...v.map, polygonError:null, polygonStatus:"idle", polygon: [...v.map.polygon, [point.lon, point.lat]]}}));} return true;} if (s.map.pick) {controller.pick(s.map.pick, point); showPanel(true); return true;} return false;},
+      onPoint(point) {const s = store.get(); if (s.map.drawing) {if (s.map.polygonStatus !== "loading") {clearError("polygon"); store.update(v => ({...v, map: {...v.map, polygonError:null, polygonStatus:"idle", polygon: [...v.map.polygon, [point.lon, point.lat]]}}));} return true;} if (s.view === "route" && s.map.pick) {controller.pick(s.map.pick, point); showPanel(true); return true;} return false;},
       onEdge(id) {if (store.get().view === "scenarios") {value("edge", id); byId("edge").dispatchEvent(new Event("change"));}}});
     if (disposed) adapter.dispose(); else {render(store.get()); void adapter.ready.then(() => {if (!disposed) renderMap(store.get());});}
     for (const toggle of doc.querySelectorAll("[data-layer]")) {adapter.setLayerVisibility(toggle.dataset.layer, toggle.checked); listen(toggle, "change", () => {adapter.setLayerVisibility(toggle.dataset.layer, toggle.checked); if (toggle.dataset.layer === "freight") adapter.setLayerVisibility("zones", toggle.checked); renderLegend(store.get());});}
