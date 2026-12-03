@@ -43,20 +43,20 @@ change outside these explicitly captured states requires reviewed source and a
 new candidate capture. Earlier states support intermediate PR/merge checks;
 their acceptance is not permission to deploy an incomplete W17 product.
 
-The router set additionally contains `p2-review-20261202`, captured from source
+The previous-scope router set additionally contained `p2-review-20261202`, captured from source
 `8dd2eb283609573293bbfffbc493e354d985df86` after the map-picking and explicit
 road-reload fixes. Its only differences from the earlier `joint` record are the
-three unified UI modules and two related frontend test files. The three previous
-whole records are preserved unchanged. The backend set is unchanged and still
-selects its `joint` record. Participant 2's scope review and exact local evidence
+three unified UI modules and two related frontend test files. At that point the
+three previous whole records and the backend set were unchanged. Participant 2's
+review of that earlier scope and its exact local evidence
 are recorded in [the 2 December report](../planning/week-17-review-2026-12-02.md);
 this does not declare participant 3's acceptance of the new UI source.
 
-The subsequent `p2-draft-retry-20261202` record captures source
+The subsequent previous-scope `p2-draft-retry-20261202` record captured source
 `28bb4510af20e00aee45fc19873b142a6ea4b791`: preserving editable drafts across
 failed explicit reloads. Relative to `p2-review-20261202`, only controller/draft
-storage and their two frontend test files changed. The previous four whole
-records and both scope policies are unchanged; backend still selects `joint`.
+storage and their two frontend test files changed. That capture left the four
+earlier whole records and both then-current scope policies unchanged.
 See [the focused draft report](../planning/week-17-draft-retry-2026-12-02.md).
 
 Pending lists intentionally remain populated while the MRs are unmerged.
@@ -113,3 +113,10 @@ they must not be copied into the expanded-scope sets. Those reports describe
 their original candidates, not the current manifests. W16 historical artifacts
 and checkers are unchanged. Pending integration and final-main review rules above
 remain in effect.
+
+Participant 2 has integrated the expanded-scope sets from #68 `d8d49b3` and the
+map changes from #69 `891f771` into `7bdc944`. Both actual component projections
+match the new `joint` records exactly (router 598 files / backend 435 files).
+The two active JSON files are identical to #68's reviewed sets; no previous-scope
+UI record was reintroduced and no fresh capture was needed. See the
+[3 December integration review](../planning/week-17-integration-2026-12-03.md).

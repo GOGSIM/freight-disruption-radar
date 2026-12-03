@@ -2,15 +2,16 @@
 
 Основание — [общий план](week-17-unified-product-plan.md). Работа ведётся в
 `konash/week-17-participant-2-unified-ui`, отдельно от `main`.
-Актуальная проверка — [сохранение черновика после ошибок](week-17-draft-retry-2026-12-02.md).
+Актуальная проверка — [интеграция расширенного W17 scope](week-17-integration-2026-12-03.md).
+Предыдущее [исправление черновика](week-17-draft-retry-2026-12-02.md) сохраняет свой SHA.
 Предыдущее [ревью 2 декабря](week-17-review-2026-12-02.md) сохраняет свой SHA.
-Backend dependency: PR #68, `3a962736fe551bc84cbca6e9676b98beee736f39`.
-Map/analytics dependency: PR #69, `35e22353dd77c8bf30a372ec88e0b0fde60f421a`.
+Backend dependency: PR #68, `d8d49b3fd5187be28162fc6de8519353dfb1725a`.
+Map/analytics dependency: PR #69, `891f771c6e230de87cc617710a44a17f6260705b`.
 Обе зависимости объединены в нашей ветке с сохранением авторских коммитов.
 База PR пока #68, поэтому diff включает также исходные материалы №1 из #69;
 они не являются самостоятельной реализацией №2. Наши последующие integration
 fixes первоначально закреплены в `23f19e9`; обновления зависимостей —
-`f67c31c`, `f37ab80`, `ab38f72`, `a4ac1b6`, `dd92788`, `2fa6e23` и `1507f89`;
+`f67c31c`, `f37ab80`, `ab38f72`, `a4ac1b6`, `dd92788`, `2fa6e23`, `1507f89`, `2bccb53` и `7bdc944`;
 последние review fixes — `28bb451`.
 PR открыт для review; окончательное объединение требует
 совместной приёмки. Статус Ready, установленный пользователем, сохранён.
@@ -209,13 +210,19 @@ W16 inventories/измерения не изменены. Новый совме�
 Исполняемый W17 integrity gate и исходные полные candidate records подготовлены №3
 в #68 и подключены в нашей ветке. Router/UI policy проверена №2: она включает
 frontend/C++, общие backend/policy/proxy/restore/checker/workflow inputs.
-После новых UI исправлений добавлен цельный router record `p2-review-20261202`
+Под прежним scope после UI исправлений добавлялся цельный router record `p2-review-20261202`
 из committed source `8dd2eb283609573293bbfffbc493e354d985df86`; три прежних records
-сохранены без изменений. Backend продолжает выбирать исходный `joint` record.
+тогда сохранялись без изменений, backend выбирал исходный `joint` record.
 Обе команды CI проходят, `--require-integrated` отклоняет все три pending PR.
 Это проверка состава и байтов кандидата, а не общее разрешение merge/release.
 
 Последующее исправление repeated reload хранит живые editable поля при отказе,
 сохраняя отдельный желаемый выбор ML и строгую identity при восстановлении.
-Его полный router record — `p2-draft-retry-20261202`, source `28bb451`;
-четыре предыдущих records и backend `joint` сохранены без изменений.
+Его исторический router record — `p2-draft-retry-20261202`, source `28bb451`;
+четыре предыдущих records и backend `joint` тогда сохранялись без изменений.
+
+03.12 подключён новый scope с `.dockerignore` из #68 и карта #69 с приоритетом
+перекрытий над маршрутами. Актуальные два inventories взяты целиком из #68:
+по три records, выбран `joint` (598 router /435 backend files), pending=3.
+Наши UI/draft/history исходники побайтово сохранены. Старые UI records с прежним
+scope остались только историческими в Git; в новые JSON они не переносились.
