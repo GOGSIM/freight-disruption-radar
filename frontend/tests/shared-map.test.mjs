@@ -43,6 +43,9 @@ test('layer order, idempotency and updates queued before style load', async () =
   const ids = Object.keys(map.layers);
   assert.ok(ids.indexOf('fdr-roads-line') < ids.indexOf('fdr-hazards-fill'));
   assert.ok(ids.indexOf('fdr-baseline-line') < ids.indexOf('fdr-route-line'));
+  assert.ok(ids.indexOf('fdr-route-line') < ids.indexOf('fdr-closures-line'),
+    'a scenario closure must remain visible over coincident route geometry');
+  assert.ok(ids.indexOf('fdr-closures-line') < ids.indexOf('fdr-endpoints-point'));
   a.dispose();
 });
 test('cross-pack, generation and analytic identity invalidate old data', () => {

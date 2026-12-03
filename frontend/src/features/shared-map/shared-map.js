@@ -28,7 +28,11 @@ const polygon = ['==', ['geometry-type'], 'Polygon'];
 const point = ['==', ['geometry-type'], 'Point'];
 const line = ['==', ['geometry-type'], 'LineString'];
 export function layerDefinitions() {
-  return Object.entries(GROUPS).flatMap(([name, {color, dash}]) => {
+  const groups = Object.entries(GROUPS);
+  // Keep the blocked segment visible where it overlaps either route.
+  const [closure] = groups.splice(groups.findIndex(([name]) => name === 'closures'), 1);
+  groups.splice(groups.findIndex(([name]) => name === 'route') + 1, 0, closure);
+  return groups.flatMap(([name, {color, dash}]) => {
     const source = sourceId(name), layers = [];
     if (['coverage', 'analytics', 'freight', 'zones', 'hazards', 'selection'].includes(name)) {
       layers.push({id: `${source}-fill`, source, type: 'fill', filter: polygon,
