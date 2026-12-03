@@ -14,7 +14,8 @@ records a proposed, executable W17 policy; another owner's acceptance must be
 recorded explicitly in review rather than inferred from a green integrity check.
 
 Both components include backend/tests, contracts, pinned packs/sample inputs,
-database SQL/fixtures, ETL, ML, migrations, runtime/build settings and locks,
+database SQL/fixtures, ETL, ML, migrations, runtime/build settings (including
+`.dockerignore`, which controls both Docker build contexts) and locks,
 all driver/restore/checker scripts, nginx and workflows. Backend additionally
 pins the shared API-base normalizer. Router additionally pins C++/pybind and the
 entire frontend source, scripts, tests and dependency locks. This includes the

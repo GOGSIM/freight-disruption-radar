@@ -146,9 +146,34 @@ def test_export_contains_only_the_checked_candidate(candidates, tmp_path):
     assert "candidates" not in selected
 
 
+@pytest.mark.parametrize("component", ["backend", "router"])
+@pytest.mark.parametrize("committed", [False, True])
+def test_dockerignore_change_cannot_hide_a_required_build_input(
+    tmp_path, monkeypatch, component, committed
+):
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
+    freeze.git(tmp_path, "init", "-q")
+    freeze.git(tmp_path, "config", "user.name", "W17 build-input test")
+    freeze.git(tmp_path, "config", "user.email", "test@example.invalid")
+    freeze.git(tmp_path, "config", "core.autocrlf", "false")
+    (tmp_path / ".dockerignore").write_bytes(b".git\nbuild\n")
+    required = tmp_path / "backend/app/endpoint_policy.py"
+    required.parent.mkdir(parents=True)
+    required.write_bytes(b"# required Docker COPY input\n")
+    source = commit(tmp_path)
+    snapshot = freeze.bundle(component, [freeze.capture(tmp_path, component, "build", source, [])])
+    freeze.verify(tmp_path, component, snapshot)
+    (tmp_path / ".dockerignore").write_bytes(b".git\nbuild\nbackend/app/endpoint_policy.py\n")
+    if committed:
+        commit(tmp_path)
+    with pytest.raises(ValueError):
+        freeze.verify(tmp_path, component, snapshot)
+
+
 def test_scope_covers_transitive_runtime_and_consumers():
     for component in ("backend", "router"):
         for path in (
+            ".dockerignore",
             "backend/app/endpoint_policy.py",
             "backend/app/routing_preconditions.py",
             "scripts/verify_w17_origin.py",
