@@ -81,3 +81,18 @@ record: the host-side integrity check performs selection before export/copy.
 
 The same scripts still reproduce/check W16 using their historical inputs. Active
 W17 CI does not compare intentionally changed runtime with those old bytes.
+
+## Docker build-context scope update, 3 December 2026
+
+Both scopes now include `.dockerignore`: excluding a required input changes the
+Docker build even when that input's source bytes are unchanged. The active sets
+are recaptured as three complete states using the exact main and participant
+refs recorded in each candidate. The current joint state includes the latest
+participant 1/2 changes at those refs; their acceptance is not inferred.
+
+Earlier W17 records, including the additional participant 2 UI records described
+in downstream reports, used the previous scope. They remain historical in Git;
+they must not be copied into the expanded-scope sets. Those reports describe
+their original candidates, not the current manifests. W16 historical artifacts
+and checkers are unchanged. Pending integration and final-main review rules above
+remain in effect.

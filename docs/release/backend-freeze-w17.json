@@ -2,8 +2,13 @@
   "candidates": [
     {
       "accepted_main": "63d666eea08aade32011625c3a0af88de64f2a2e",
-      "component_sha256": "d13def8c31b31a30170506e80839a62dd403065d3101f2cd7e549e7f2c1915a2",
+      "component_sha256": "996148aafea3d0009d876df8faa86f4b2f60afca53a026cd2483a4ee3e23bfc8",
       "files": {
+        ".dockerignore": {
+          "bytes": 115,
+          "git_blob": "e044bf6faac8f1fe6d6b48d740e0f3db277256a2",
+          "sha256": "e851a5e3a155478d204f71af79e108efbddbe8fb1ac08c4f00cece937debfd63"
+        },
         ".env.example": {
           "bytes": 1421,
           "git_blob": "b9deabf9edc79ef00f6c2caf1df92dc6838f6507",
@@ -425,9 +430,9 @@
           "sha256": "bc686898a68461e815108a5bf03e1b4bd08a8d68574f45c056679774cf02ffa4"
         },
         "backend/tests/test_w17_freeze.py": {
-          "bytes": 6984,
-          "git_blob": "26afa3b1a00c6296416865958bbcc72cb27fb609",
-          "sha256": "805060f088a2044eb394ddf2c67b5c62137ff8d9ef5d8e6762b8a1592f9a2ce3"
+          "bytes": 8166,
+          "git_blob": "3e7c934619e6f5a9400b174ef210d57c7aeceb9f",
+          "sha256": "359e912c396bd7eb59626ca6a792b4d5e94a4cfdc08a9bee81f8434768bd18f2"
         },
         "backend/tests/test_w17_interactive.py": {
           "bytes": 7137,
@@ -2110,9 +2115,9 @@
           "sha256": "275f1208d9104c4f04aaa6816233d52ddbe39a10ddf0facc5f0db6195125dbb1"
         },
         "scripts/verify_w17_freeze.py": {
-          "bytes": 11241,
-          "git_blob": "652d49ae9ce9101e1a722e16a71333a609eb58c9",
-          "sha256": "36854c55bf99b50e96da90b7281b300d5bf025009789ba23b428782a776227ce"
+          "bytes": 11262,
+          "git_blob": "a2c4d2532265c7eaeabc16e8645e2bd6b973e1d5",
+          "sha256": "c4d4012e96de8d7907ed56eb77fef7b49a81b4dd85c5970e5369389205e89496"
         },
         "scripts/verify_w17_origin.py": {
           "bytes": 47975,
@@ -2178,25 +2183,30 @@
       "id": "participant3",
       "pending_integrations": [
         {
-          "head_sha": "818f1e38c1a23c068ade950fd4871abbace427f7",
+          "head_sha": "d39ca78ed3e4ab93f843cf27b198ea8a1ddc794c",
           "pr": 68
         },
         {
-          "head_sha": "35e22353dd77c8bf30a372ec88e0b0fde60f421a",
+          "head_sha": "891f771c6e230de87cc617710a44a17f6260705b",
           "pr": 69
         },
         {
-          "head_sha": "d7ecde42541500ea8dd6da0d6cdbec21f68e96fd",
+          "head_sha": "67a9e4e3c224a717969ad4d52a6ac6bb986fa4bf",
           "pr": 71
         }
       ],
-      "source_commit": "818f1e38c1a23c068ade950fd4871abbace427f7",
-      "source_tree": "306876261fe065df44c4eb963fba0f40b48e1f91"
+      "source_commit": "d39ca78ed3e4ab93f843cf27b198ea8a1ddc794c",
+      "source_tree": "beb35e7cd3f6c5344bb8173079153ac1769c594e"
     },
     {
       "accepted_main": "63d666eea08aade32011625c3a0af88de64f2a2e",
-      "component_sha256": "524a6f1faa4c1c45c61773c82bab184d8b6a5e35ee10a32e677fb11ceeae19b0",
+      "component_sha256": "6c86293ee0a38d6ed5feb7ed24ed2d8a3b7163c3c9c4148b9ca049a88a99e522",
       "files": {
+        ".dockerignore": {
+          "bytes": 115,
+          "git_blob": "e044bf6faac8f1fe6d6b48d740e0f3db277256a2",
+          "sha256": "e851a5e3a155478d204f71af79e108efbddbe8fb1ac08c4f00cece937debfd63"
+        },
         ".env.example": {
           "bytes": 1421,
           "git_blob": "b9deabf9edc79ef00f6c2caf1df92dc6838f6507",
@@ -2618,9 +2628,9 @@
           "sha256": "bc686898a68461e815108a5bf03e1b4bd08a8d68574f45c056679774cf02ffa4"
         },
         "backend/tests/test_w17_freeze.py": {
-          "bytes": 6984,
-          "git_blob": "26afa3b1a00c6296416865958bbcc72cb27fb609",
-          "sha256": "805060f088a2044eb394ddf2c67b5c62137ff8d9ef5d8e6762b8a1592f9a2ce3"
+          "bytes": 8166,
+          "git_blob": "3e7c934619e6f5a9400b174ef210d57c7aeceb9f",
+          "sha256": "359e912c396bd7eb59626ca6a792b4d5e94a4cfdc08a9bee81f8434768bd18f2"
         },
         "backend/tests/test_w17_interactive.py": {
           "bytes": 7137,
@@ -4303,9 +4313,9 @@
           "sha256": "275f1208d9104c4f04aaa6816233d52ddbe39a10ddf0facc5f0db6195125dbb1"
         },
         "scripts/verify_w17_freeze.py": {
-          "bytes": 11241,
-          "git_blob": "652d49ae9ce9101e1a722e16a71333a609eb58c9",
-          "sha256": "36854c55bf99b50e96da90b7281b300d5bf025009789ba23b428782a776227ce"
+          "bytes": 11262,
+          "git_blob": "a2c4d2532265c7eaeabc16e8645e2bd6b973e1d5",
+          "sha256": "c4d4012e96de8d7907ed56eb77fef7b49a81b4dd85c5970e5369389205e89496"
         },
         "scripts/verify_w17_origin.py": {
           "bytes": 47975,
@@ -4371,25 +4381,30 @@
       "id": "participant3-participant1",
       "pending_integrations": [
         {
-          "head_sha": "818f1e38c1a23c068ade950fd4871abbace427f7",
+          "head_sha": "d39ca78ed3e4ab93f843cf27b198ea8a1ddc794c",
           "pr": 68
         },
         {
-          "head_sha": "35e22353dd77c8bf30a372ec88e0b0fde60f421a",
+          "head_sha": "891f771c6e230de87cc617710a44a17f6260705b",
           "pr": 69
         },
         {
-          "head_sha": "d7ecde42541500ea8dd6da0d6cdbec21f68e96fd",
+          "head_sha": "67a9e4e3c224a717969ad4d52a6ac6bb986fa4bf",
           "pr": 71
         }
       ],
-      "source_commit": "903fa62c295c7f7b483fdf05401bdafe78ddc99a",
-      "source_tree": "c0d689c81be7ef6ac49cf55b25a5870ab002e23d"
+      "source_commit": "1258c9373e64c9875a6bf0b7e68d38d3dcf2cc37",
+      "source_tree": "c71eab52fe70c015c05c14823ff500e846907b92"
     },
     {
       "accepted_main": "63d666eea08aade32011625c3a0af88de64f2a2e",
-      "component_sha256": "4d7ded0a56323c69d215369ae3f50d66dd563152acfcca8f0bd6cd0b9563db25",
+      "component_sha256": "27cb32e96ad7a8ce8d5d8c43ccfa733a349f3771bc141adf7f77a3cedf1ff538",
       "files": {
+        ".dockerignore": {
+          "bytes": 115,
+          "git_blob": "e044bf6faac8f1fe6d6b48d740e0f3db277256a2",
+          "sha256": "e851a5e3a155478d204f71af79e108efbddbe8fb1ac08c4f00cece937debfd63"
+        },
         ".env.example": {
           "bytes": 1421,
           "git_blob": "b9deabf9edc79ef00f6c2caf1df92dc6838f6507",
@@ -4811,9 +4826,9 @@
           "sha256": "bc686898a68461e815108a5bf03e1b4bd08a8d68574f45c056679774cf02ffa4"
         },
         "backend/tests/test_w17_freeze.py": {
-          "bytes": 6984,
-          "git_blob": "26afa3b1a00c6296416865958bbcc72cb27fb609",
-          "sha256": "805060f088a2044eb394ddf2c67b5c62137ff8d9ef5d8e6762b8a1592f9a2ce3"
+          "bytes": 8166,
+          "git_blob": "3e7c934619e6f5a9400b174ef210d57c7aeceb9f",
+          "sha256": "359e912c396bd7eb59626ca6a792b4d5e94a4cfdc08a9bee81f8434768bd18f2"
         },
         "backend/tests/test_w17_interactive.py": {
           "bytes": 7137,
@@ -6496,9 +6511,9 @@
           "sha256": "275f1208d9104c4f04aaa6816233d52ddbe39a10ddf0facc5f0db6195125dbb1"
         },
         "scripts/verify_w17_freeze.py": {
-          "bytes": 11241,
-          "git_blob": "652d49ae9ce9101e1a722e16a71333a609eb58c9",
-          "sha256": "36854c55bf99b50e96da90b7281b300d5bf025009789ba23b428782a776227ce"
+          "bytes": 11262,
+          "git_blob": "a2c4d2532265c7eaeabc16e8645e2bd6b973e1d5",
+          "sha256": "c4d4012e96de8d7907ed56eb77fef7b49a81b4dd85c5970e5369389205e89496"
         },
         "scripts/verify_w17_origin.py": {
           "bytes": 47975,
@@ -6564,26 +6579,27 @@
       "id": "joint",
       "pending_integrations": [
         {
-          "head_sha": "818f1e38c1a23c068ade950fd4871abbace427f7",
+          "head_sha": "d39ca78ed3e4ab93f843cf27b198ea8a1ddc794c",
           "pr": 68
         },
         {
-          "head_sha": "35e22353dd77c8bf30a372ec88e0b0fde60f421a",
+          "head_sha": "891f771c6e230de87cc617710a44a17f6260705b",
           "pr": 69
         },
         {
-          "head_sha": "d7ecde42541500ea8dd6da0d6cdbec21f68e96fd",
+          "head_sha": "67a9e4e3c224a717969ad4d52a6ac6bb986fa4bf",
           "pr": 71
         }
       ],
-      "source_commit": "3f2d3b37011a87c61e2d9e25eda4b137a1ac4caa",
-      "source_tree": "27068d9931808c595c12622b254053d68e66588f"
+      "source_commit": "55716c829a43b7df3846bd9a15dfd7217600c1a6",
+      "source_tree": "3b60dcd202f3733c8595721af06354162a40f845"
     }
   ],
   "component": "backend",
   "format": "w17-component-freeze-set-v1",
   "scopes": [
     ".gitattributes",
+    ".dockerignore",
     ".env.example",
     ".python-version",
     "alembic.ini",
