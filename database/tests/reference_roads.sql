@@ -6,5 +6,6 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 \ir ../ddl/002_freight.sql
 \ir freight_assertions.sql
 \ir ../ddl/003_roads.sql
+\set roads_reference_schema true
 \ir roads_assertions.sql
 ROLLBACK;

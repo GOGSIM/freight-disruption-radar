@@ -1,16 +1,22 @@
 -- Reuses W2 expect_failure and W3 zones; all changes roll back in the runner.
-INSERT INTO core.road_nodes(network_release_id,graph_version,source_record_id,geom)
-SELECT source_release_id,'w4-v1','a',ST_SetSRID(ST_MakePoint(0,0),4326)
+-- Alembic requires explicit snapshot IDs. Override identity in the reference schema
+-- as well so both runners exercise the same rows without advancing its sequences.
+INSERT INTO core.road_nodes(id,network_release_id,graph_version,source_record_id,geom)
+OVERRIDING SYSTEM VALUE
+SELECT 101,source_release_id,'w4-v1','a',ST_SetSRID(ST_MakePoint(0,0),4326)
 FROM core.freight_zones WHERE source_record_id='w3-west';
-INSERT INTO core.road_nodes(network_release_id,graph_version,source_record_id,geom)
-SELECT network_release_id,graph_version,'b',ST_SetSRID(ST_MakePoint(1,0),4326)
+INSERT INTO core.road_nodes(id,network_release_id,graph_version,source_record_id,geom)
+OVERRIDING SYSTEM VALUE
+SELECT 102,network_release_id,graph_version,'b',ST_SetSRID(ST_MakePoint(1,0),4326)
 FROM core.road_nodes WHERE source_record_id='a';
-INSERT INTO core.road_edges(network_release_id,graph_version,source_record_id,
+INSERT INTO core.road_edges(id,network_release_id,graph_version,source_record_id,
     from_node_id,to_node_id,road_class,length_m,geom)
-SELECT a.network_release_id,a.graph_version,'way:1:0:forward',a.id,b.id,'primary',111319,
+OVERRIDING SYSTEM VALUE
+SELECT 201,a.network_release_id,a.graph_version,'way:1:0:forward',a.id,b.id,'primary',111319,
     ST_MakeLine(a.geom,b.geom)
 FROM core.road_nodes a CROSS JOIN core.road_nodes b
 WHERE a.source_record_id='a' AND b.source_record_id='b';
+\if :roads_reference_schema
 INSERT INTO core.zone_connectors(zone_id,source_release_id,network_release_id,graph_version,
     road_node_id,method,connector_distance_m,status,validated)
 SELECT z.id,z.source_release_id,n.network_release_id,n.graph_version,n.id,'manual',0,'resolved',true
@@ -22,6 +28,19 @@ SELECT z.id,z.source_release_id,n.network_release_id,n.graph_version,'point_on_s
     'unresolved','No eligible road within configured threshold'
 FROM core.freight_zones z CROSS JOIN core.road_nodes n
 WHERE z.source_record_id='w3-east' AND n.source_record_id='a';
+\else
+INSERT INTO core.zone_connectors(zone_id,network_release_id,graph_version,
+    road_node_id,method,connector_distance_m,status,validated)
+SELECT z.id,n.network_release_id,n.graph_version,n.id,'manual',0,'resolved',true
+FROM core.freight_zones z CROSS JOIN core.road_nodes n
+WHERE z.source_record_id='w3-west' AND n.source_record_id='a';
+INSERT INTO core.zone_connectors(zone_id,network_release_id,graph_version,
+    method,status,reason)
+SELECT z.id,n.network_release_id,n.graph_version,'point_on_surface_nearest',
+    'unresolved','No eligible road within configured threshold'
+FROM core.freight_zones z CROSS JOIN core.road_nodes n
+WHERE z.source_record_id='w3-east' AND n.source_record_id='a';
+\endif
 
 SELECT pg_temp.expect_failure($q$UPDATE core.road_nodes SET geom='SRID=4326;POINT EMPTY'$q$,'23514','ck_road_nodes_geom');
 SELECT pg_temp.expect_failure($q$UPDATE core.road_nodes SET geom='SRID=4326;POINT(181 0)'$q$,'23514','ck_road_nodes_geom');
@@ -39,7 +58,11 @@ SELECT pg_temp.expect_failure($q$UPDATE core.zone_connectors SET road_node_id=NU
 SELECT pg_temp.expect_failure($q$UPDATE core.zone_connectors SET connector_distance_m='NaN' WHERE status='resolved'$q$,'23514','ck_zone_connectors_state');
 SELECT pg_temp.expect_failure($q$UPDATE core.zone_connectors SET connector_distance_m=-1 WHERE status='resolved'$q$,'23514','ck_zone_connectors_state');
 SELECT pg_temp.expect_failure($q$UPDATE core.zone_connectors SET graph_version='other' WHERE status='resolved'$q$,'23503','fk_zone_connectors_node');
+\if :roads_reference_schema
 SELECT pg_temp.expect_failure($q$UPDATE core.zone_connectors SET source_release_id=-1$q$,'23503','fk_zone_connectors_zone');
+\else
+SELECT pg_temp.expect_failure($q$UPDATE core.zone_connectors SET zone_id=-1 WHERE status='resolved'$q$,'23503','zone_connectors_zone_id_fkey');
+\endif
 DO $$ BEGIN
     IF (SELECT count(*) FROM core.road_nodes) <> 2
        OR (SELECT count(*) FROM core.road_edges) <> 1

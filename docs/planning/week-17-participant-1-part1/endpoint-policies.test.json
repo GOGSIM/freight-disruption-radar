@@ -1,0 +1,41 @@
+[
+  {
+    "data_pack": "dev-mini",
+    "graph_version": "dev-mini-v1",
+    "network_release_id": "1",
+    "version": "w17-p1-test-bbox-v1",
+    "bbox": [
+      -95.4,
+      29.75,
+      -95.34,
+      29.77
+    ],
+    "max_snap_distance_m": 500
+  },
+  {
+    "data_pack": "osm-houston-downtown",
+    "graph_version": "osm-houston-downtown-20261012",
+    "network_release_id": "2026101201",
+    "version": "w17-p1-test-bbox-v1",
+    "bbox": [
+      -95.377,
+      29.748,
+      -95.365,
+      29.758
+    ],
+    "max_snap_distance_m": 500
+  },
+  {
+    "data_pack": "eu-nl-de-be-2024",
+    "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+    "network_release_id": "2026110803",
+    "version": "w17-p1-test-bbox-v1",
+    "bbox": [
+      4.3,
+      49.9,
+      8.9,
+      52.0
+    ],
+    "max_snap_distance_m": 1000
+  }
+]
