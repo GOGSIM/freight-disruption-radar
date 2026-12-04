@@ -11,7 +11,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential cmake libgomp1 postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir \
+# Pin installer versions independently of the Python base image's bundled tools.
+RUN python -m pip install --no-cache-dir "pip==26.3" "setuptools==84.2.1"
+
+RUN python -m pip install --no-cache-dir \
     "fastapi>=0.140" \
     "alembic>=1.16" \
     "psycopg[binary]>=3.2" \
