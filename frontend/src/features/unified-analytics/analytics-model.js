@@ -70,7 +70,23 @@ export function selectDatabaseCatalog(runs,options,graphVersion) {
 export function createAnalyticsController({fetcher=fetch,apiUrl='/api/v1',fixtureUrl='./freight-flows-preview.json',zonesUrl='./freight-zones.geojson',render}) {
   let generation=0,active,disposed=false,cached=null,selection=null,filters={};
   const api=apiUrl.replace(/\/$/,'');
-  async function json(url,signal){const r=await fetcher(url,{signal,cache:'no-store'});if(!r.ok){const e=Error(r.status===409&&url===`${api}/international`?'EU не подготовлена: требуется полный bootstrap закреплённых Eurostat/GISCO/GDACS.':`Данные недоступны (HTTP ${r.status}). Проверьте API и подготовку БД.`);e.status=r.status;throw e;}return r.json();}
+  async function json(url,signal) {
+    let response;
+    try {
+      response = await fetcher(url, {signal,cache:'no-store'});
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new Error('Не удалось загрузить данные. Проверьте подключение и нажмите «Обновить данные».', {cause:error});
+    }
+    if (!response.ok) {
+      const error = new Error(response.status === 409 && url === `${api}/international`
+        ? 'EU не подготовлена: требуется полный bootstrap закреплённых Eurostat/GISCO/GDACS.'
+        : `Данные недоступны (HTTP ${response.status}). Проверьте API и подготовку БД.`);
+      error.status = response.status;
+      throw error;
+    }
+    return response.json();
+  }
   function model(){return selection.pack==='eu-nl-de-be-2024'?euModel(cached,filters):selection.mode==='fixture'?demoModel(cached.data,filters,cached.zones):databaseModel(cached,selection.query,filters,selection.graphVersion);}
   const emit=(state,extra={})=>{if(!disposed)render({state,model:null,...extra});};
   return {
