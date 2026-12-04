@@ -1,4 +1,38 @@
-# W17 component candidate integrity
+# W17 integrated main integrity
+
+## Current state, 4 December 2026
+
+The dependent MRs have been merged into main, in order:
+
+- #68: `a24fa79de5eb04b957966143cfc23ac42e5404c9`;
+- #69: `235bc22a858d68ed18f6f0c7e4466a94f5d27121`;
+- #71: `fdd7752d5781a6971ecf2200840a821b1de16938`.
+
+Each active W17 inventory now contains one complete `main-w17-20261204`
+candidate captured from that final committed main. Its source/tree and accepted
+main are recorded in the JSON. Pending integrations are empty because all three
+MRs are actually merged, not because a check was bypassed. The inventory-only
+follow-up does not change the scoped source. Intermediate W17 records remain
+historical in Git; historical W16 inventories and checkers are unchanged.
+
+Both ordinary integrity checks and their integration guards must pass:
+
+```text
+python -m scripts.verify_w17_freeze --component backend --check docs/release/backend-freeze-w17.json --require-integrated
+python -m scripts.verify_w17_freeze --component router --check docs/routing/router-freeze-w17.json --require-integrated
+```
+
+The component scope, atomic matching and selected-router rehearsal format are
+unchanged. A new scoped change requires a new reviewed committed-source capture.
+Merged dependencies and source integrity are not deployment approval or a claim
+of scientific ML validation, public Photon availability or visual equivalence to
+external reference images. README preparation is a separate task.
+
+## Historical pre-merge policy and captures
+
+The sections below preserve the capture protocol and dated pre-merge decisions.
+Descriptions of pending MRs or multiple active records refer to their historical
+states and are superseded by the current-state section above.
 
 These inventories describe W17 candidate source integrity. They do not declare
 participant 2/3 joint acceptance, merged dependencies, scientific ML validation,
