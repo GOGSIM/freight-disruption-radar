@@ -12,6 +12,7 @@ class MapFake {
   getSource(id) { return this.sources[id]; }
   addSource(id, config) { assert.ok(!this.sources[id]); this.sources[id] = {...config, setData(data) { this.data = data; }}; }
   getLayer(id) { return this.layers[id]; }
+  getStyle() {return {layers:Object.values(this.layers)};}
   removeLayer(id) { delete this.layers[id]; }
   removeSource(id) { delete this.sources[id]; }
   addLayer(layer) { assert.ok(!this.layers[layer.id]); this.layers[layer.id] = structuredClone(layer); }
@@ -110,16 +111,66 @@ test('controls subscribers track availability, visibility, clearing and unsubscr
   a.dispose();
 });
 
-test('MapLibre context-loss wrapper reports WebGL failure and allows restoration', () => {
-  const {adapter, map, statuses} = setup();
-  map.fire('style.load');
+test('endpoint and polygon clicks consume the event before edge selection or popup', async () => {
+  const selected = [], points = [];
+  const a = createMap({container: {}, maplibre: library, onSelect: s => selected.push(s), onPoint: p => { points.push(p); return true; }});
+  const map = MapFake.last; map.fire('style.load'); await a.ready; a.setContext(context); selected.length = 0;
+  map.queryRenderedFeatures = () => { throw Error('consumed point must not select a road'); };
+  map.fire('click', {point: {x: 2, y: 3}, lngLat: {lng: -95.4, lat: 29.75}});
+  assert.deepEqual(points, [{lat: 29.75, lon: -95.4}]); assert.deepEqual(selected, []);
+  a.dispose();
+});
+
+test('generation changes retain immutable roads but clear route and changed analytics', () => {
+  const {adapter: a, map} = setup(); map.fire('style.load');
+  const first = {...context, analyticsIdentity: 'run-a'}; a.setContext(first);
+  const area = {type: 'FeatureCollection', features: [{type: 'Feature', properties: {}, geometry: {type: 'Polygon', coordinates: [[[0,0],[1,0],[1,1],[0,0]]]}}]};
+  a.updateLayers({context: first, collections: {roads, route: roads, freight: area}});
+  const original = map.sources['fdr-roads'].data;
+  const next = {...first, generation: 2, analyticsIdentity: 'run-b'}; a.setContext(next);
+  assert.equal(map.sources['fdr-roads'].data, original);
+  assert.equal(map.sources['fdr-route'].data.features.length, 0);
+  assert.equal(map.sources['fdr-freight'].data.features.length, 0);
+  assert.equal(a.updateLayers({context: first, collections: {route: roads}}), false);
+  a.dispose();
+});
+
+test('MapLibre WebGL wrapper events report degradation without losing data or throwing', () => {
+  const {adapter: a, map, statuses} = setup(); map.fire('style.load'); a.setContext(context); a.updateLayers({context, collections:{roads}});
   let prevented = false;
-  map.fire('webglcontextlost', {originalEvent: {preventDefault() { prevented = true; }}});
-  assert.equal(prevented, true);
-  assert.equal(statuses.at(-1).state, 'webgl-error');
-  map.fire('webglcontextrestored');
-  assert.notEqual(statuses.at(-1).state, 'webgl-error');
-  adapter.dispose();
+  map.fire('webglcontextlost', {originalEvent:{preventDefault() {prevented = true;}}});
+  assert.equal(prevented, true); assert.equal(statuses.at(-1).state, 'webgl-error'); assert.equal(map.sources['fdr-roads'].data.features.length, 1);
+  map.fire('webglcontextrestored', {originalEvent:{}}); assert.equal(statuses.at(-1).state, 'ready');
+  a.dispose();
+});
+
+test('an empty source frame cannot mark deferred full roads ready before the blob is submitted', async () => {
+  const container = {dataset:{}};
+  const a = createMap({container,maplibre:library});
+  let lastPartLoaded=false;
+  const map = MapFake.last; map.isSourceLoaded = id => id!=='fdr-roads-part-1' || lastPartLoaded;
+  map.fire('style.load'); await a.ready; a.setContext(context);
+  const full = {...roads,features:Array.from({length:10000},(_,i)=>({...roads.features[0],properties:{edge_id:String(i)}}))};
+  a.updateLayers({context,collections:{roads:full}});
+  map.fire('render');
+  assert.equal(container.dataset.roadsState,'preparing');
+  assert.equal(container.dataset.roadsReadyMs,undefined);
+  for(let i=0;i<200 && typeof map.sources['fdr-roads'].data!=='string';i++) await new Promise(resolve=>setTimeout(resolve,5));
+  assert.match(map.sources['fdr-roads'].data,/^blob:/);
+  assert.equal(container.dataset.roadsState,'loading');
+  map.fire('render');
+  assert.equal(container.dataset.roadsState,'loading','the first source alone cannot make the full snapshot ready');
+  assert.equal(container.dataset.roadsReadyMs,undefined);
+  lastPartLoaded=true;map.fire('render');
+  assert.equal(container.dataset.roadsState,'ready');
+  assert.equal(container.dataset.roadsFeatures,'10000');
+  assert.equal(container.dataset.roadsParts,'2');
+  assert.ok(Number(container.dataset.roadsReadyMs)>=0);
+  a.clearLayers(['roads']);
+  assert.equal(container.dataset.roadsState,'empty');
+  assert.equal(container.dataset.roadsFeatures,'0');
+  assert.equal(container.dataset.roadsParts,'0');
+  a.dispose();
 });
 
 
@@ -143,6 +194,10 @@ test('large road sources share visibility and remain available after replacing t
   const part = 'fdr-roads-part-1';
   const layerId = part + '-line';
   assert.match(map.getSource(part).data, /^blob:/);
+  map.layers['fdr-basemap']={id:'fdr-basemap',layout:{visibility:'visible'}};
+  a.setLayerVisibility('basemap',false);
+  assert.equal(map.getLayer('fdr-basemap').layout.visibility,'none');
+  assert.equal(map.getLayer(layerId).layout.visibility,'visible','road parts are project overlays, not basemap');
   a.setLayerVisibility('roads', false);
   assert.equal(map.getLayer(layerId).layout.visibility, 'none');
   a.retryBasemap();

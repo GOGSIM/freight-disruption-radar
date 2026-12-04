@@ -30,9 +30,10 @@ restored working file.
 
 ## Explicit stacked candidates
 
-W17 is published as three dependent MR states. Each component inventory contains
-three complete manifests: participant 3, participant 3 + participant 1, and all
-three participants. Each manifest has its actual committed source/tree, accepted
+W17 is published as three dependent MRs. Initial complete manifests cover
+participant 3, participant 3 + participant 1, and all three participants.
+Additional whole manifests record reviewed changes to the combined candidate.
+Each manifest has its actual committed source/tree, accepted
 main, explicit pending PR/source refs and full per-file identities. Exact refs
 are recorded in the JSON rather than copied into a second editable table here.
 
@@ -41,6 +42,22 @@ hash separately for each file or combine files from different candidates. Any
 change outside these explicitly captured states requires reviewed source and a
 new candidate capture. Earlier states support intermediate PR/merge checks;
 their acceptance is not permission to deploy an incomplete W17 product.
+
+The previous-scope router set additionally contained `p2-review-20261202`, captured from source
+`8dd2eb283609573293bbfffbc493e354d985df86` after the map-picking and explicit
+road-reload fixes. Its only differences from the earlier `joint` record are the
+three unified UI modules and two related frontend test files. At that point the
+three previous whole records and the backend set were unchanged. Participant 2's
+review of that earlier scope and its exact local evidence
+are recorded in [the 2 December report](../planning/week-17-review-2026-12-02.md);
+this does not declare participant 3's acceptance of the new UI source.
+
+The subsequent previous-scope `p2-draft-retry-20261202` record captured source
+`28bb4510af20e00aee45fc19873b142a6ea4b791`: preserving editable drafts across
+failed explicit reloads. Relative to `p2-review-20261202`, only controller/draft
+storage and their two frontend test files changed. That capture left the four
+earlier whole records and both then-current scope policies unchanged.
+See [the focused draft report](../planning/week-17-draft-retry-2026-12-02.md).
 
 Pending lists intentionally remain populated while the MRs are unmerged.
 `--require-integrated` still rejects them. After integration/review, retire the
@@ -96,3 +113,26 @@ they must not be copied into the expanded-scope sets. Those reports describe
 their original candidates, not the current manifests. W16 historical artifacts
 and checkers are unchanged. Pending integration and final-main review rules above
 remain in effect.
+
+Participant 2 has integrated the expanded-scope sets from #68 `d8d49b3` and the
+map changes from #69 `891f771` into `7bdc944`. Both actual component projections
+match the new `joint` records exactly (router 598 files / backend 435 files).
+The two active JSON files are identical to #68's reviewed sets; no previous-scope
+UI record was reintroduced and no fresh capture was needed. See the
+[3 December integration review](../planning/week-17-integration-2026-12-03.md).
+
+## Pending draft recovery candidate, 4 December 2026
+
+After the failed territory-reentry fix, the router set additionally contains
+the whole `p2-pending-recovery-20261204` candidate captured from committed source
+`01caec4b758f6f77f0dd07328881eadcf60bf576`. It uses the same expanded scope,
+including `.dockerignore`:598 files. Only the unified controller and its unified
+test file differ from the expanded-scope `joint` record. The original three
+expanded-scope records remain byte-for-byte unchanged; no previous-scope record
+was reintroduced. The router set now has four records; backend still has the
+original three and selects `joint` (435 files). Pending integration guards remain.
+
+The three-state and identical-to-#68 descriptions in the dated 3 December
+section record that earlier integration. The current router change has its own
+source and [focused evidence](../planning/week-17-pending-recovery-2026-12-04.md);
+it does not imply the backend owner's acceptance or final release approval.
