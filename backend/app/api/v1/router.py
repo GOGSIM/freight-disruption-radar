@@ -82,7 +82,10 @@ def require_admin_token(x_admin_token: str | None) -> None:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="ADMIN_TOKEN is not configured",
         )
-    if x_admin_token is None or not secrets.compare_digest(x_admin_token, expected):
+    # Header values may contain non-ASCII bytes; str comparison raises TypeError.
+    if x_admin_token is None or not secrets.compare_digest(
+        x_admin_token.encode("utf-8"), expected.encode("utf-8")
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid admin token",

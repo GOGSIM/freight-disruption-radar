@@ -257,7 +257,7 @@ jobs:
       - name: Install DB dependencies
         run: >
           python -m pip install "alembic>=1.16" "psycopg[binary]>=3.2"
-          "sqlalchemy>=2.0" "pydantic>=2.13" "fastapi>=0.140" PyYAML pytest
+          "sqlalchemy>=2.0" "pydantic>=2.13" "fastapi>=0.140" "httpx2>=2.13.1" PyYAML pytest
       - name: Start PostGIS
         run: >
           docker run -d --name freight-db
@@ -291,6 +291,10 @@ jobs:
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
         run: python -m pytest backend/tests/test_week10_eu_db.py backend/tests/test_scenarios_db.py backend/tests/test_week12_registry_db.py -q
+      - name: Check real demo-state seed, legacy repair and custom route preservation
+        env:
+          DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
+        run: python -m pytest backend/tests/test_demo_state_seed_db.py -q
       - name: Load real OSM road snapshot
         env:
           DATABASE_URL: postgresql+psycopg://freight:change_me@localhost:5432/freight
