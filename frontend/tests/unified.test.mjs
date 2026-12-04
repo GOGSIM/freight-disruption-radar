@@ -766,3 +766,191 @@ test('temporary ML unavailability masks execution without erasing the manual-ris
   assert.equal(state.scenario.draft,false);assert.equal(state.scenario.overrides[0].risk_override,0);
   assert.ok(state.route.request.risk_context.model_version);h.controller.dispose();
 });
+
+async function enterFailedDraftTerritory(failing = "capabilities", catalog = caps(), returnUrl = null) {
+  let outage = false;
+  const h = harness({catalog, roadResponse: query => {
+    const pack = query.get("data_pack");
+    return outage && failing === "roads" && pack === "dev-mini"
+      ? response({detail: "Road snapshot unavailable"}, 503)
+      : response({...roadsFixture, graph_version: (pack === catalog.id ? catalog : caps(pack)).graph.graph_version});
+  }});
+  const originalCapabilities = h.api.capabilities;
+  h.api.capabilities = (pack, ...args) => outage && failing === "capabilities" && pack === "dev-mini"
+    ? Promise.reject(Error("Capabilities unavailable")) : originalCapabilities(pack, ...args);
+  await h.controller.loadPack(); h.coordinates(); h.controller.setRisk(true, "7"); await h.controller.calculate();
+  h.controller.edit("101", true, null); h.controller.edit("103", false, "0");
+  h.controller.store.update(s => ({...s, scenario: {...s.scenario, name: "До отказа"}}));
+  const expected = structuredClone(h.controller.store.get());
+  expected.scenario.name = "Переименован во время отказа";
+  const posts = h.calls.filter(c => c.body).length;
+  outage = true; await h.controller.reload();
+  h.controller.store.update(s => ({...s, scenario: {...s.scenario, name: expected.scenario.name}}));
+  await h.controller.setPack("osm-houston-downtown");
+  if (returnUrl) await h.controller.restore(returnUrl(expected));
+  else await h.controller.setPack("dev-mini");
+  assert.ok(h.controller.store.get().capabilityError, "return must fail while Demo is still unavailable");
+  assert.equal(h.calls.filter(c => c.body).length, posts, "failed reentry must remain GET-only");
+  return {...h, expected, posts, restoreApi() {outage = false;}};
+}
+
+for (const failing of ["capabilities", "roads"]) test(`a pending draft survives ${failing} outage, failed reentry and successful retry`, async () => {
+  const h = await enterFailedDraftTerritory(failing);
+  await h.controller.reload(); // Repeated failed retries must not consume the checkpoint.
+  h.restoreApi(); await h.controller.reload();
+  let state = h.controller.store.get();
+  assert.equal(state.scenario.name, h.expected.scenario.name);
+  assert.deepEqual(state.scenario.overrides, h.expected.scenario.overrides);
+  for (const side of ["origin", "destination"]) {
+    assert.equal(state.endpoints[side].mode, h.expected.endpoints[side].mode);
+    assert.equal(state.endpoints[side].lat, h.expected.endpoints[side].lat);
+    assert.equal(state.endpoints[side].lon, h.expected.endpoints[side].lon);
+  }
+  assert.equal(state.lambda, "7"); assert.equal(state.useRisk, true);
+  assert.deepEqual(state.riskContext, h.expected.route.request.risk_context);
+  assert.equal(state.scenario.draft, true); assert.equal(state.route.baseline, null);
+  assert.equal(h.calls.filter(c => c.body).length, h.posts, "recovery cannot calculate or save implicitly");
+  await h.controller.calculate(); state = h.controller.store.get();
+  assert.equal(state.scenario.name, h.expected.scenario.name);
+  assert.deepEqual(state.scenario.overrides, h.expected.scenario.overrides);
+  assert.equal(state.scenario.draft, false); assert.ok(state.route.baseline);
+  assert.equal(h.calls.some(c => c.path === "/scenarios" && c.body), false);
+  await h.controller.setPack("osm-houston-downtown"); await h.controller.setPack("dev-mini");
+  assert.equal(h.controller.store.get().scenario.name, h.expected.scenario.name);
+  assert.deepEqual(h.controller.store.get().scenario.overrides, h.expected.scenario.overrides);
+  h.controller.dispose();
+});
+
+for (const edit of ["name", "endpoint", "clear"]) test(`a genuine ${edit} edit after failed reentry is not replaced by a pending checkpoint`, async () => {
+  const h = await enterFailedDraftTerritory();
+  if (edit === "name") h.controller.store.update(s => ({...s, scenario: {...s.scenario, name: "Новое имя после возврата"}}));
+  else if (edit === "endpoint") h.controller.updateEndpoint("origin", {mode: "coordinates", lat: "29.751", lon: "-95.39"});
+  else h.controller.clearEndpoint("origin");
+  h.restoreApi(); await h.controller.reload();
+  const state = h.controller.store.get();
+  if (edit === "name") assert.equal(state.scenario.name, "Новое имя после возврата");
+  else {
+    assert.equal(state.endpoints.origin.lat, edit === "endpoint" ? "29.751" : "");
+    assert.equal(state.endpoints.origin.lon, edit === "endpoint" ? "-95.39" : "");
+    assert.deepEqual(state.scenario.overrides, []);
+  }
+  assert.equal(h.calls.filter(c => c.body).length, h.posts);
+  await h.controller.setPack("osm-houston-downtown"); await h.controller.setPack("dev-mini");
+  if (edit === "name") assert.equal(h.controller.store.get().scenario.name, "Новое имя после возврата");
+  else assert.deepEqual(h.controller.store.get().scenario.overrides, []);
+  h.controller.dispose();
+});
+
+for (const changed of ["graph_version", "network_release_id"]) test(`pending recovery after failed reentry rejects a changed ${changed}`, async () => {
+  const catalog = caps(), h = await enterFailedDraftTerritory("capabilities", catalog);
+  catalog.graph[changed] = changed === "graph_version" ? "replacement-after-outage" : "2";
+  h.restoreApi(); await h.controller.reload(); const state = h.controller.store.get();
+  assert.equal(state.scenario.name, "Перекрытие дороги"); assert.deepEqual(state.scenario.overrides, []);
+  assert.equal(state.scenario.draft, false); assert.equal(state.endpoints.origin.lat, "");
+  assert.equal(h.calls.filter(c => c.body).length, h.posts); h.controller.dispose();
+});
+
+test("an edit while successful pending reentry recovery waits for roads cannot be overwritten", async () => {
+  const h = await enterFailedDraftTerritory(), gate = pending(), originalRoads = h.api.roads;
+  let waiting = false;
+  h.api.roads = async (...args) => {waiting = true; await gate.promise; return originalRoads(...args);};
+  h.restoreApi(); const retry = h.controller.reload();
+  for (let i = 0; i < 20 && !waiting; i++) await tick();
+  assert.equal(waiting, true);
+  h.controller.updateEndpoint("origin", {mode: "coordinates", lat: "29.752", lon: "-95.39"});
+  gate.resolve(); await retry;
+  const state = h.controller.store.get();
+  assert.equal(state.endpoints.origin.lat, "29.752"); assert.equal(state.endpoints.origin.lon, "-95.39");
+  assert.deepEqual(state.scenario.overrides, []); assert.equal(state.route.baseline, null);
+  assert.equal(h.calls.filter(c => c.body).length, h.posts); h.controller.dispose();
+});
+
+for (const failing of ["capabilities", "roads"]) test(`history reentry retains its matching request while ${failing} recovery is pending`, async () => {
+  const h = await enterFailedDraftTerritory(failing, caps(), expected => locationFor(expected, "http://local.test/"));
+  h.restoreApi(); await h.controller.reload();
+  const state = h.controller.store.get();
+  assert.equal(state.scenario.name, h.expected.scenario.name);
+  assert.deepEqual(state.scenario.overrides, h.expected.scenario.overrides);
+  assert.deepEqual(routeRequest(state), h.expected.route.request);
+  assert.equal(h.calls.filter(c => c.body).length, h.posts);
+  await h.controller.calculate();
+  assert.deepEqual(h.controller.store.get().scenario.overrides, h.expected.scenario.overrides);
+  h.controller.dispose();
+});
+
+test("an explicit different request in a failed history entry has priority over the cached local draft", async () => {
+  let explicit;
+  const h = await enterFailedDraftTerritory("capabilities", caps(), expected => {
+    const url = new URL(locationFor(expected, "http://local.test/"));
+    explicit = {...structuredClone(expected.route.request), origin: {lat: 29.751, lon: -95.39}};
+    url.searchParams.set("request", JSON.stringify(explicit)); return url.href;
+  });
+  h.restoreApi(); await h.controller.reload();
+  const state = h.controller.store.get();
+  assert.deepEqual(routeRequest(state), explicit);
+  assert.equal(state.scenario.name, "Перекрытие дороги"); assert.deepEqual(state.scenario.overrides, []);
+  assert.equal(h.calls.filter(c => c.body).length, h.posts); h.controller.dispose();
+});
+
+test("a saved scenario in a failed history entry has priority over a pending local draft", async () => {
+  const h = await enterFailedDraftTerritory("capabilities", caps(), () => `http://local.test/?pack=dev-mini&view=scenarios&scenario_id=${scenarioId}`);
+  assert.equal(h.controller.store.get().scenario.name, "Закрытие");
+  h.restoreApi(); await h.controller.reload();
+  const state = h.controller.store.get();
+  assert.equal(state.scenario.name, "Закрытие");
+  assert.deepEqual(state.scenario.overrides, [{edge_id: "101", blocked: true, risk_override: null}]);
+  assert.equal(h.calls.filter(c => c.body).length, h.posts); h.controller.dispose();
+});
+
+test("explicitly resetting an empty pending reentry discards the old checkpoint", async () => {
+  const h = await enterFailedDraftTerritory();
+  h.controller.resetScenario(); h.restoreApi(); await h.controller.reload();
+  assert.equal(h.controller.store.get().scenario.name, "Перекрытие дороги");
+  assert.deepEqual(h.controller.store.get().scenario.overrides, []);
+  await h.controller.setPack("osm-houston-downtown"); await h.controller.setPack("dev-mini");
+  assert.equal(h.controller.store.get().scenario.name, "Перекрытие дороги");
+  assert.deepEqual(h.controller.store.get().scenario.overrides, []);
+  assert.equal(h.calls.filter(c => c.body).length, h.posts); h.controller.dispose();
+});
+
+test("view and map-status changes do not discard a draft awaiting reentry recovery", async () => {
+  const h = await enterFailedDraftTerritory();
+  h.controller.setView("analytics");
+  h.controller.store.update(s => ({...s, map: {...s.map, status: "warning", message: "Подложка недоступна"}}));
+  h.controller.setView("route"); h.restoreApi(); await h.controller.reload();
+  const state = h.controller.store.get();
+  assert.equal(state.scenario.name, h.expected.scenario.name);
+  assert.deepEqual(state.scenario.overrides, h.expected.scenario.overrides);
+  assert.equal(state.map.status, "warning"); assert.equal(state.map.message, "Подложка недоступна");
+  assert.equal(h.calls.filter(c => c.body).length, h.posts); h.controller.dispose();
+});
+
+test("preflight failure in an empty pending reentry does not consume its recoverable draft", async () => {
+  const h = await enterFailedDraftTerritory("roads");
+  await h.controller.calculate();
+  assert.equal(h.controller.store.get().route.status, "error");
+  assert.equal(h.calls.filter(c => c.body).length, h.posts, "empty preflight must not issue a request");
+  h.restoreApi(); await h.controller.reload();
+  const recovered = h.controller.store.get();
+  assert.equal(recovered.scenario.name, h.expected.scenario.name);
+  assert.deepEqual(recovered.scenario.overrides, h.expected.scenario.overrides);
+  assert.equal(recovered.endpoints.origin.lat, h.expected.endpoints.origin.lat);
+  assert.equal(recovered.endpoints.destination.lon, h.expected.endpoints.destination.lon);
+  assert.deepEqual(recovered.riskContext, h.expected.route.request.risk_context);
+  assert.equal(h.calls.filter(c => c.body).length, h.posts);
+  await h.controller.calculate();
+  assert.ok(h.controller.store.get().route.baseline);
+  assert.deepEqual(h.controller.store.get().scenario.overrides, h.expected.scenario.overrides);
+  h.controller.dispose();
+});
+
+test('dismissing empty address suggestions after failed reentry does not author an empty draft',async()=>{
+  const h=await enterFailedDraftTerritory('roads');
+  h.controller.dismissSearch('origin');h.controller.dismissSearch('destination');
+  h.restoreApi();await h.controller.reload();
+  const state=h.controller.store.get();assert.equal(state.scenario.name,h.expected.scenario.name);
+  assert.deepEqual(state.scenario.overrides,h.expected.scenario.overrides);
+  assert.equal(state.endpoints.origin.lat,h.expected.endpoints.origin.lat);
+  assert.equal(state.endpoints.destination.lon,h.expected.endpoints.destination.lon);
+  assert.equal(h.calls.filter(c=>c.body).length,h.posts);h.controller.dispose();
+});

@@ -17,6 +17,22 @@ export function createController({api, store = createStore(), onNavigate = () =>
   let polygonEpoch = 0, activePolygon;
   let navigationEpoch = 0;
   const drafts = createDrafts();
+  let pendingDraftRecovery = null;
+  const endpointDraft = state => canonical(Object.fromEntries(["origin", "destination"].map(side => {
+    const {mode, text, lat, lon, selected} = state.endpoints[side]; return [side, {mode, text, lat, lon, selected}];
+  })));
+  const draftAnchor = state => ({pack: state.pack, generation: state.generation, endpoints: endpointDraft(state), scenario: state.scenario});
+  const unchangedDraft = anchor => {const state = store.get(); return state.pack === anchor.pack && state.generation === anchor.generation
+    && endpointDraft(state) === anchor.endpoints && state.scenario === anchor.scenario;};
+  function pendingRecovery() {
+    if (pendingDraftRecovery && !unchangedDraft(pendingDraftRecovery.anchor)) pendingDraftRecovery = null;
+    return pendingDraftRecovery;
+  }
+  function saveDraft() {
+    // A failed entry still has a placeholder, not an authored empty draft.
+    // Explicit edits/clear replace its anchor and make the live state authoritative.
+    if (!pendingRecovery()) drafts.save(store.get());
+  }
   const searches = {origin: {epoch: 0}, destination: {epoch: 0}};
   const live = (pack, epoch) => !disposed && store.get().pack === pack && packEpoch === epoch;
   const navigate = replace => onNavigate(store.get(), replace);
@@ -56,8 +72,9 @@ export function createController({api, store = createStore(), onNavigate = () =>
 
   async function loadPack({restoreDraft: recover = false, target = null} = {}) {
     const start = store.get(), pack = start.pack, epoch = ++packEpoch;
-    const untouched = () => store.get().generation === start.generation && store.get().endpoints === start.endpoints
-      && store.get().scenario.name === start.scenario.name && store.get().scenario.overrides === start.scenario.overrides;
+    const pending = pendingRecovery();
+    const recovery = recover || pending ? {anchor: draftAnchor(start), target: target ?? pending?.target ?? null} : null;
+    if (recovery) pendingDraftRecovery = recovery;
     activePack?.abort(); activePack = new AbortController();
     store.update({capabilityStatus: "loading", capabilityError: null, roadsProgress: null});
     try {
@@ -71,7 +88,11 @@ export function createController({api, store = createStore(), onNavigate = () =>
         if (live(pack, epoch)) {
           const current = store.get();
           if (current.scenario.draftIdentity) scenarioOverrides(roads, current.scenario.overrides);
-          store.update({roads}); if (recover && untouched()) restoreDraft(target);
+          store.update({roads});
+          if (recovery && pendingDraftRecovery === recovery) {
+            if (unchangedDraft(recovery.anchor)) restoreDraft(recovery.target);
+            pendingDraftRecovery = null;
+          }
         }
       }
     } catch (error) {
@@ -96,6 +117,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
 
   async function calculate() {
     const before = store.get(), caps = before.capabilities;
+    const recovery = pendingRecovery();
     const draft = before.scenario.draft ? {identity: draftIdentity(before), name: before.scenario.name, overrides: before.scenario.overrides} : null;
     let request;
     try {
@@ -104,7 +126,9 @@ export function createController({api, store = createStore(), onNavigate = () =>
       identityHeaders(caps, Boolean(request.origin));
     } catch (error) {
       edited(); store.update(s => ({...invalidateRoute(s), route: {...blankRoute(), status: "error", error: error.message},
-        ...(draft ? {scenario: {...blankScenario(), name: draft.name, overrides: draft.overrides, draft: true}} : {})})); return;
+        ...(draft ? {scenario: {...blankScenario(), name: draft.name, overrides: draft.overrides, draft: true}} : {})}));
+      if (recovery && pendingDraftRecovery === recovery) pendingDraftRecovery = {...recovery, anchor: draftAnchor(store.get())};
+      return;
     }
     edited();
     const token = routeEpoch, pack = before.pack, epoch = packEpoch;
@@ -160,7 +184,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
     if (!confirmed) {
       if (hasDirtyDraft(store.get()) && !await allowTransition({pack: store.get().pack, scenarioId, resultId}, "saved")) return false;
       navigationEpoch++;
-      drafts.save(store.get());
+      saveDraft();
     }
     stopSearch("origin"); stopSearch("destination");
     stopRoute();
@@ -216,7 +240,8 @@ export function createController({api, store = createStore(), onNavigate = () =>
   return {store, loadPack, calculate, readSaved, hasDirtyDraft: () => hasDirtyDraft(store.get()),
     async reload() {
       if (!await allowTransition({pack: store.get().pack}, "reload")) return false;
-      drafts.save(store.get()); edited(); stopSearch("origin"); stopSearch("destination");
+      const recovery = pendingRecovery();
+      saveDraft(); edited(); stopSearch("origin"); stopSearch("destination");
       api.invalidateRoads?.(store.get().pack);
       store.update(s => {
         const empty = blankScenario(), keep = s.scenario.draft || s.scenario.overrides.length || s.scenario.name !== empty.name;
@@ -228,7 +253,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
       });
       // Editable fields stay live during retry; an older cached projection must
       // not replace a rename or endpoint/risk edit made while roads were absent.
-      await loadPack(); return true;
+      await loadPack({restoreDraft: Boolean(recovery), target: recovery?.target}); return true;
     },
     dismissSearch(side) {stopSearch(side); store.update(s => ({...s, endpoints: {...s.endpoints, [side]: {...s.endpoints[side], candidates: [], status: s.endpoints[side].selected ? "selected" : "idle"}}}));},
     async setPack(pack) {
@@ -239,7 +264,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
       }
       changePack(store.get(), pack); // Validate before opening a confirmation.
       if (!await allowTransition({pack, view: store.get().view}, "pack")) return false;
-      drafts.save(store.get());
+      saveDraft();
       edited(); stopSearch("origin"); stopSearch("destination");
       store.update(s => changePack(s, pack)); navigate(false); await loadPack({restoreDraft: true});
       navigate(true); return true;
@@ -359,7 +384,7 @@ export function createController({api, store = createStore(), onNavigate = () =>
         return true;
       }
       if (!await allowTransition(target, "history")) return false;
-      drafts.save(store.get());
+      saveDraft();
       edited(); stopSearch("origin"); stopSearch("destination");
       const previous = store.get();
       store.update({...initialState(target.pack, target.view),
@@ -372,6 +397,6 @@ export function createController({api, store = createStore(), onNavigate = () =>
       await loaded;
       return true;
     },
-    dispose() {disposed = true; edited(); activePack?.abort(); stopSearch("origin"); stopSearch("destination"); drafts.clear(); store.dispose();},
+    dispose() {disposed = true; edited(); activePack?.abort(); stopSearch("origin"); stopSearch("destination"); pendingDraftRecovery = null; drafts.clear(); store.dispose();},
   };
 }
