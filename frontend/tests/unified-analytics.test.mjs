@@ -49,28 +49,35 @@ test('reload clears previous model immediately; database reads never send POST',
  await c.load({pack:'dev-mini',graphVersion:'dev-mini-v1',mode:'database',query});assert.equal(states.at(-2).model,null);assert.equal(states.at(-1).state,'error');assert.ok(calls.every(([,o])=>!o.method||o.method==='GET'));
 });
 
-test('network failure shows a retry message and a later reload recovers', async () => {
-  const states = [];
-  let unavailable = false;
-  const controller = createAnalyticsController({
-    render: state => states.push(state),
-    fetcher: async () => {
-      if (unavailable) throw new TypeError('Failed to fetch');
-      return response(db());
-    },
+const networkFailures = {
+  'before headers': () => { throw new TypeError('Failed to fetch'); },
+  'while reading an HTTP 200 body': () => new Response(new ReadableStream({
+    start(stream) { stream.enqueue(new TextEncoder().encode('{"context":')); },
+    pull(stream) { stream.error(new TypeError('terminated')); },
+  }), {status:200,headers:{'Content-Type':'application/json'}}),
+};
+
+for (const [phase, fail] of Object.entries(networkFailures)) {
+  test(`network failure ${phase} shows a retry message and a later reload recovers`, async () => {
+    const states = [];
+    let unavailable = false;
+    const controller = createAnalyticsController({
+      render: state => states.push(state),
+      fetcher: async () => unavailable ? fail() : response(db()),
+    });
+    const selection = {pack:'dev-mini',graphVersion:'dev-mini-v1',mode:'database',query};
+    await controller.load(selection);
+    assert.equal(states.at(-1).state, 'ready');
+    unavailable = true;
+    await controller.load(selection);
+    assert.deepEqual(states.at(-1), {
+      state: 'error',
+      model: null,
+      message: 'Не удалось загрузить данные. Проверьте подключение и нажмите «Обновить данные».',
+    });
+    unavailable = false;
+    await controller.load(selection);
+    assert.equal(states.at(-1).state, 'ready');
+    controller.dispose();
   });
-  const selection = {pack:'dev-mini',graphVersion:'dev-mini-v1',mode:'database',query};
-  await controller.load(selection);
-  assert.equal(states.at(-1).state, 'ready');
-  unavailable = true;
-  await controller.load(selection);
-  assert.deepEqual(states.at(-1), {
-    state: 'error',
-    model: null,
-    message: 'Не удалось загрузить данные. Проверьте подключение и нажмите «Обновить данные».',
-  });
-  unavailable = false;
-  await controller.load(selection);
-  assert.equal(states.at(-1).state, 'ready');
-  controller.dispose();
-});
+}

@@ -74,18 +74,16 @@ export function createAnalyticsController({fetcher=fetch,apiUrl='/api/v1',fixtur
     let response;
     try {
       response = await fetcher(url, {signal,cache:'no-store'});
+      if (response.ok) return await response.json();
     } catch (error) {
-      if (signal.aborted) throw error;
+      if (signal.aborted || (response?.ok && error instanceof SyntaxError)) throw error;
       throw new Error('Не удалось загрузить данные. Проверьте подключение и нажмите «Обновить данные».', {cause:error});
     }
-    if (!response.ok) {
-      const error = new Error(response.status === 409 && url === `${api}/international`
-        ? 'EU не подготовлена: требуется полный bootstrap закреплённых Eurostat/GISCO/GDACS.'
-        : `Данные недоступны (HTTP ${response.status}). Проверьте API и подготовку БД.`);
-      error.status = response.status;
-      throw error;
-    }
-    return response.json();
+    const error = new Error(response.status === 409 && url === `${api}/international`
+      ? 'EU не подготовлена: требуется полный bootstrap закреплённых Eurostat/GISCO/GDACS.'
+      : `Данные недоступны (HTTP ${response.status}). Проверьте API и подготовку БД.`);
+    error.status = response.status;
+    throw error;
   }
   function model(){return selection.pack==='eu-nl-de-be-2024'?euModel(cached,filters):selection.mode==='fixture'?demoModel(cached.data,filters,cached.zones):databaseModel(cached,selection.query,filters,selection.graphVersion);}
   const emit=(state,extra={})=>{if(!disposed)render({state,model:null,...extra});};
