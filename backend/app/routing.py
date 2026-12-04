@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.app import db
+from backend.app.endpoint_policy import route_endpoints
 from backend.app.schemas import (
     Coordinate,
     RoadFeatureCollection,
@@ -172,6 +173,7 @@ def compare_shortest_route(
     *,
     registry: RouterRegistry | None = None,
     risk_service: Any | None = None,
+    expected_identity: dict | None = None,
 ) -> RouteComparisonResponse:
     registry = registry or build_router_registry()
     if request.scenario_id is not None:
@@ -182,15 +184,8 @@ def compare_shortest_route(
         )
     entry = registry.entry_for(request.data_pack)
     snapshot = entry.snapshot
-    origin_node_id = _resolve_node(
-        snapshot,
-        explicit_node_id=request.origin_node_id,
-        coordinate=request.origin,
-    )
-    destination_node_id = _resolve_destination(
-        snapshot,
-        explicit_node_id=request.destination_node_id,
-        coordinate=request.destination,
+    origin_node_id, destination_node_id = route_endpoints(
+        registry, snapshot, request, expected_identity=expected_identity,
     )
     prediction: RiskPredictionBatch | None = None
     if request.risk_context is None:

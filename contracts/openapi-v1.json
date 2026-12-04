@@ -43,6 +43,159 @@
         "title": "ApiErrorEnvelope",
         "type": "object"
       },
+      "CandidateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage": {
+            "enum": [
+              "inside",
+              "outside",
+              "unknown"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CandidateSourceResponse"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "id",
+          "label",
+          "source",
+          "coverage",
+          "synthetic"
+        ],
+        "title": "CandidateResponse",
+        "type": "object"
+      },
+      "CandidateSourceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "attribution_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Url"
+          },
+          "object_id": {
+            "title": "Object Id",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "photon",
+              "demo-catalog"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "object_id",
+          "attribution",
+          "attribution_url"
+        ],
+        "title": "CandidateSourceResponse",
+        "type": "object"
+      },
+      "Capabilities": {
+        "additionalProperties": false,
+        "properties": {
+          "analytics": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "geocoding": {
+            "$ref": "#/components/schemas/GeocodingCapability"
+          },
+          "ml": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "routing": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "scenarios": {
+            "$ref": "#/components/schemas/ScenarioCapabilities"
+          }
+        },
+        "required": [
+          "routing",
+          "analytics",
+          "ml",
+          "scenarios",
+          "geocoding"
+        ],
+        "title": "Capabilities",
+        "type": "object"
+      },
+      "Capability": {
+        "additionalProperties": false,
+        "properties": {
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "unavailable",
+              "unsupported",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reasons"
+        ],
+        "title": "Capability",
+        "type": "object"
+      },
       "Coordinate": {
         "additionalProperties": false,
         "properties": {
@@ -64,6 +217,56 @@
           "lon"
         ],
         "title": "Coordinate",
+        "type": "object"
+      },
+      "Coverage": {
+        "additionalProperties": false,
+        "properties": {
+          "bbox": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Bbox",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "synthetic",
+              "extract",
+              "major-road-corridor"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bbox",
+          "kind",
+          "synthetic",
+          "note"
+        ],
+        "title": "Coverage",
         "type": "object"
       },
       "DataPackResponse": {
@@ -671,6 +874,50 @@
         "title": "EdgeSelection",
         "type": "object"
       },
+      "EndpointPolicyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_mode": {
+            "enum": [
+              "node",
+              "arrival-state-set"
+            ],
+            "title": "Destination Mode",
+            "type": "string"
+          },
+          "distance_metric": {
+            "const": "haversine-to-endpoint",
+            "title": "Distance Metric",
+            "type": "string"
+          },
+          "max_snap_distance_m": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Snap Distance M",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "status",
+          "max_snap_distance_m",
+          "distance_metric",
+          "destination_mode"
+        ],
+        "title": "EndpointPolicyResponse",
+        "type": "object"
+      },
       "EuCommodity": {
         "properties": {
           "code": {
@@ -709,7 +956,7 @@
             "type": "array"
           },
           "coverage": {
-            "default": "NL → DE; перевозки бельгийских операторов, не весь поток NL → DE.",
+            "default": "NL \u2192 DE; \u043f\u0435\u0440\u0435\u0432\u043e\u0437\u043a\u0438 \u0431\u0435\u043b\u044c\u0433\u0438\u0439\u0441\u043a\u0438\u0445 \u043e\u043f\u0435\u0440\u0430\u0442\u043e\u0440\u043e\u0432, \u043d\u0435 \u0432\u0435\u0441\u044c \u043f\u043e\u0442\u043e\u043a NL \u2192 DE.",
             "title": "Coverage",
             "type": "string"
           },
@@ -724,7 +971,7 @@
             "type": "string"
           },
           "geometry_note": {
-            "default": "GDACS: центроиды событий, не контуры наводнений. Пересечение с дорогами не рассчитано.",
+            "default": "GDACS: \u0446\u0435\u043d\u0442\u0440\u043e\u0438\u0434\u044b \u0441\u043e\u0431\u044b\u0442\u0438\u0439, \u043d\u0435 \u043a\u043e\u043d\u0442\u0443\u0440\u044b \u043d\u0430\u0432\u043e\u0434\u043d\u0435\u043d\u0438\u0439. \u041f\u0435\u0440\u0435\u0441\u0435\u0447\u0435\u043d\u0438\u0435 \u0441 \u0434\u043e\u0440\u043e\u0433\u0430\u043c\u0438 \u043d\u0435 \u0440\u0430\u0441\u0441\u0447\u0438\u0442\u0430\u043d\u043e.",
             "title": "Geometry Note",
             "type": "string"
           },
@@ -935,6 +1182,87 @@
           "top_commodities"
         ],
         "title": "FreightSummaryResponse",
+        "type": "object"
+      },
+      "GeocodingCapability": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "explicit-search",
+            "default": "explicit-search",
+            "title": "Mode",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "enum": [
+                  "photon",
+                  "demo-catalog"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "unavailable",
+              "unsupported",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reasons",
+          "provider"
+        ],
+        "title": "GeocodingCapability",
+        "type": "object"
+      },
+      "GraphIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "graph_version": {
+            "title": "Graph Version",
+            "type": "string"
+          },
+          "network_release_id": {
+            "title": "Network Release Id",
+            "type": "string"
+          },
+          "policy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version"
+          }
+        },
+        "required": [
+          "graph_version",
+          "network_release_id",
+          "policy_version"
+        ],
+        "title": "GraphIdentity",
         "type": "object"
       },
       "HazardDetailResponse": {
@@ -1335,7 +1663,7 @@
             "type": "null"
           },
           "routing_unavailable_reason": {
-            "default": "ML API не подтверждает выпуск события и расчёт: ML-слой и сравнение маршрутов недоступны.",
+            "default": "ML API \u043d\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u044b\u043f\u0443\u0441\u043a \u0441\u043e\u0431\u044b\u0442\u0438\u044f \u0438 \u0440\u0430\u0441\u0447\u0451\u0442: ML-\u0441\u043b\u043e\u0439 \u0438 \u0441\u0440\u0430\u0432\u043d\u0435\u043d\u0438\u0435 \u043c\u0430\u0440\u0448\u0440\u0443\u0442\u043e\u0432 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b.",
             "title": "Routing Unavailable Reason",
             "type": "string"
           },
@@ -1431,6 +1759,81 @@
         "title": "MvpRoute",
         "type": "object"
       },
+      "PackCapabilitiesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Coverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EndpointPolicyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "graph": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GraphIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "ready",
+          "graph",
+          "coverage",
+          "endpoint_policy",
+          "capabilities"
+        ],
+        "title": "PackCapabilitiesResponse",
+        "type": "object"
+      },
+      "Reason": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Reason",
+        "type": "object"
+      },
       "RegionResponse": {
         "properties": {
           "country_code": {
@@ -1452,6 +1855,91 @@
           "country_code"
         ],
         "title": "RegionResponse",
+        "type": "object"
+      },
+      "ResolveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "data_pack": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Data Pack",
+            "type": "string"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "endpoint_policy_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Endpoint Policy Version",
+            "type": "string"
+          },
+          "graph_version": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Graph Version",
+            "type": "string"
+          },
+          "network_release_id": {
+            "title": "Network Release Id",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Coordinate"
+          }
+        },
+        "required": [
+          "data_pack",
+          "graph_version",
+          "network_release_id",
+          "endpoint_policy_version",
+          "origin",
+          "destination"
+        ],
+        "title": "ResolveRequest",
+        "type": "object"
+      },
+      "ResolveResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data_pack": {
+            "title": "Data Pack",
+            "type": "string"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/ResolvedEndpoint"
+          },
+          "endpoint_policy_version": {
+            "title": "Endpoint Policy Version",
+            "type": "string"
+          },
+          "graph_version": {
+            "title": "Graph Version",
+            "type": "string"
+          },
+          "network_release_id": {
+            "title": "Network Release Id",
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/ResolvedEndpoint"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data_pack",
+          "graph_version",
+          "network_release_id",
+          "endpoint_policy_version",
+          "valid",
+          "origin",
+          "destination"
+        ],
+        "title": "ResolveResponse",
         "type": "object"
       },
       "ResolvedEdges": {
@@ -1484,6 +1972,95 @@
           "edge_ids"
         ],
         "title": "ResolvedEdges",
+        "type": "object"
+      },
+      "ResolvedEndpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "max_snap_distance_m": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Snap Distance M",
+            "type": "number"
+          },
+          "mode": {
+            "enum": [
+              "node",
+              "neutral-origin",
+              "arrival-state-set"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Node Ids",
+            "type": "array"
+          },
+          "physical_node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Physical Node Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snap_distance_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snap Distance M"
+          },
+          "snapped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Coordinate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "input",
+          "snapped",
+          "snap_distance_m",
+          "max_snap_distance_m",
+          "physical_node_id",
+          "node_ids",
+          "mode",
+          "reason"
+        ],
+        "title": "ResolvedEndpoint",
         "type": "object"
       },
       "RiskExplanationFactor": {
@@ -2086,6 +2663,31 @@
         "title": "RouteVariant",
         "type": "object"
       },
+      "ScenarioCapabilities": {
+        "additionalProperties": false,
+        "properties": {
+          "blocking": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "manual_risk": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "read": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "write": {
+            "$ref": "#/components/schemas/Capability"
+          }
+        },
+        "required": [
+          "read",
+          "write",
+          "blocking",
+          "manual_risk"
+        ],
+        "title": "ScenarioCapabilities",
+        "type": "object"
+      },
       "ScenarioCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2236,6 +2838,43 @@
           "created_at"
         ],
         "title": "ScenarioResult",
+        "type": "object"
+      },
+      "SearchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateResponse"
+            },
+            "maxItems": 5,
+            "title": "Candidates",
+            "type": "array"
+          },
+          "data_pack": {
+            "title": "Data Pack",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "photon",
+              "demo-catalog"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data_pack",
+          "query",
+          "provider",
+          "candidates"
+        ],
+        "title": "SearchResponse",
         "type": "object"
       },
       "Segment": {
@@ -2427,6 +3066,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -2449,6 +3098,108 @@
           }
         },
         "summary": "List Data Packs"
+      }
+    },
+    "/api/v1/data-packs/{pack_id}/capabilities": {
+      "get": {
+        "operationId": "capabilities_api_v1_data_packs__pack_id__capabilities_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackCapabilitiesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Browser origin not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Capabilities",
+        "tags": [
+          "endpoint-discovery"
+        ]
       }
     },
     "/api/v1/db/status": {
@@ -2506,6 +3257,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -2584,6 +3345,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -2688,6 +3459,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -2822,6 +3603,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -2897,6 +3688,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -2976,6 +3777,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -2998,6 +3809,149 @@
           }
         },
         "summary": "Freight Summary"
+      }
+    },
+    "/api/v1/geocoding/search": {
+      "get": {
+        "operationId": "search_api_v1_geocoding_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "data_pack",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Data Pack",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 1000,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 5,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": [
+                "en",
+                "ru",
+                "de",
+                "nl",
+                "fr"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Browser origin not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "endpoint-discovery"
+        ]
       }
     },
     "/api/v1/hazards": {
@@ -3128,6 +4082,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3217,6 +4181,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3305,6 +4279,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -3402,6 +4386,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3479,6 +4473,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -3613,6 +4617,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3694,6 +4708,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -3793,6 +4817,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3881,6 +4915,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3958,6 +5002,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -4048,6 +5102,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -4072,9 +5136,166 @@
         "summary": "Roads"
       }
     },
+    "/api/v1/route-endpoints/resolve": {
+      "post": {
+        "operationId": "resolve_api_v1_route_endpoints_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Browser origin not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Resolve",
+        "tags": [
+          "endpoint-discovery"
+        ]
+      }
+    },
     "/api/v1/routes/compare": {
       "post": {
         "operationId": "compare_routes_api_v1_routes_compare_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Routing-Graph-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Routing-Graph-Version"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Routing-Network-Release",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Routing-Network-Release"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Endpoint-Policy-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Endpoint-Policy-Version"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4136,6 +5357,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -4163,6 +5394,62 @@
     "/api/v1/routes/compare-diagnostics": {
       "post": {
         "operationId": "compare_diagnostics_api_v1_routes_compare_diagnostics_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Routing-Graph-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Routing-Graph-Version"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Routing-Network-Release",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Routing-Network-Release"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Endpoint-Policy-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Endpoint-Policy-Version"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -4223,6 +5510,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -4315,6 +5612,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -4405,6 +5712,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -4498,6 +5815,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {
@@ -4602,6 +5929,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -4683,6 +6020,16 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -4762,6 +6109,16 @@
               }
             },
             "description": "Invalid request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Address search rate limited"
           },
           "500": {
             "content": {

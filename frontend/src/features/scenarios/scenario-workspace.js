@@ -1,6 +1,7 @@
 import { validateRouteRequest } from "../routing/route-planner.js";
 import { validateRoads, routeCollection } from "../map/road-map.js";
 import { validateDiagnostics } from "../routing/risk-segments.js";
+import { normalizeApiBase, joinApiUrl } from "../../api/api-base.js";
 
 const canonicalId = value => typeof value === "string"
   && value.length <= 20
@@ -50,12 +51,19 @@ export function scenarioOverrides(roads, entries) {
 }
 
 export class ScenarioApiError extends Error {
-  constructor(message, status, resultId = null) { super(message); this.status = status; this.resultId = resultId; }
+  constructor(message, status, resultId = null, metadata = {}) {
+    super(message); this.status = status; this.resultId = resultId;
+    this.requestId = metadata.requestId ?? null;
+    this.retryAfter = metadata.retryAfter ?? null;
+    this.details = metadata.details ?? {};
+  }
 }
 
-export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () => {}, diagnostics = false}) {
-  if (typeof apiUrl !== "string" || !/^https?:\/\//.test(apiUrl)) throw new Error("An HTTP API URL is required.");
-  const api = apiUrl.replace(/\/$/, "");
+export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () => {}, diagnostics = false, headers = {}}) {
+  const api = normalizeApiBase(apiUrl);
+  const requestHeaders = new Headers(headers);
+  requestHeaders.set("Content-Type", "application/json");
+  if (!requestHeaders.has("Accept")) requestHeaders.set("Accept", "application/json");
   let state = {phase: "idle", request: null, roads: null, baseline: null, comparison: null,
     overrides: [], scenario: null, resultId: null, error: null, unreachable: false, diagnostics: null};
   let generation = 0, active = null, disposed = false;
@@ -68,14 +76,17 @@ export function createScenarioWorkspace({apiUrl, fetcher = fetch, onChange = () 
   }
   const current = token => !disposed && token.generation === generation;
   async function call(path, token, body) {
-    const response = await fetcher(api + path, {method: body === undefined ? "GET" : "POST",
-      cache: "no-store", signal: token.signal, headers: {"Content-Type": "application/json"},
+    const response = await fetcher(joinApiUrl(api, path), {method: body === undefined ? "GET" : "POST",
+      cache: "no-store", signal: token.signal, headers: new Headers(requestHeaders),
       ...(body === undefined ? {} : {body: JSON.stringify(body)})});
     const payload = await response.json();
     const resultId = response.headers?.get("X-Scenario-Result-ID") ?? null;
     if (resultId !== null && !uuid(resultId)) throw new Error("Invalid scenario result identity.");
     if (!response.ok) {
-      throw new ScenarioApiError(payload.error?.message ?? payload.detail ?? `HTTP ${response.status}`, response.status, resultId);
+      throw new ScenarioApiError(payload.error?.message ?? payload.detail ?? `HTTP ${response.status}`, response.status, resultId, {
+        requestId: response.headers?.get("X-Request-ID") ?? payload.error?.request_id,
+        retryAfter: response.headers?.get("Retry-After"), details: payload.error?.details,
+      });
     }
     return {payload, resultId};
   }

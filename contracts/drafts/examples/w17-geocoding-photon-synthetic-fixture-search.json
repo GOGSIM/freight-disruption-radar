@@ -1,0 +1,21 @@
+{
+  "data_pack": "osm-houston-downtown",
+  "query": "Fixture Houston address",
+  "provider": "photon",
+  "candidates": [
+    {
+      "id": "photon:N:123456",
+      "label": "Fixture Houston address, Houston, US",
+      "lat": 29.753,
+      "lon": -95.371,
+      "source": {
+        "provider": "photon",
+        "object_id": "N:123456",
+        "attribution": "© OpenStreetMap contributors",
+        "attribution_url": "https://www.openstreetmap.org/copyright"
+      },
+      "coverage": "inside",
+      "synthetic": false
+    }
+  ]
+}

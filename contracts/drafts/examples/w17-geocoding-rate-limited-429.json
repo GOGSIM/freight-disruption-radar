@@ -1,0 +1,12 @@
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Address search is temporarily rate limited",
+    "details": {
+      "reason_code": "provider_rate_limited",
+      "provider": "photon",
+      "retry_after_seconds": 2
+    },
+    "request_id": "w17-search-429"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "data_pack": "eu-nl-de-be-2024",
+  "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+  "network_release_id": "2026110803",
+  "endpoint_policy_version": "w17-eu-draft-1",
+  "valid": true,
+  "origin": {
+    "valid": true,
+    "input": {
+      "lat": 51.94,
+      "lon": 4.435
+    },
+    "snapped": {
+      "lat": 51.93924,
+      "lon": 4.4293618
+    },
+    "snap_distance_m": 395.6336704849355,
+    "max_snap_distance_m": 1000.0,
+    "physical_node_id": "10020927641",
+    "node_ids": [
+      "712655440475846078"
+    ],
+    "mode": "neutral-origin",
+    "reason": null
+  },
+  "destination": {
+    "valid": true,
+    "input": {
+      "lat": 51.4546,
+      "lon": 6.7803
+    },
+    "snapped": {
+      "lat": 51.4501297,
+      "lon": 6.7787643
+    },
+    "snap_distance_m": 508.33743996364376,
+    "max_snap_distance_m": 1000.0,
+    "physical_node_id": "79526894",
+    "node_ids": [
+      "5583644712853929487",
+      "7904885825345580306"
+    ],
+    "mode": "arrival-state-set",
+    "reason": null
+  }
+}

@@ -8,7 +8,9 @@ import time
 import urllib.error
 import urllib.request
 
-API = "http://127.0.0.1:" + os.getenv("API_PORT", "8000")
+# The normal smoke exercises the browser's gateway, not just the API host port.
+# API_ORIGIN is an explicit escape hatch for a separate API-only rehearsal.
+API = os.getenv("API_ORIGIN") or "http://127.0.0.1:" + os.getenv("FRONTEND_PORT", "8080")
 
 
 def json_request(path: str, payload: dict[str, object] | None = None):
@@ -68,7 +70,7 @@ def main() -> int:
     )
     assert route["shortest"]["edge_ids"] == ["101", "103", "105"]
     assert route["safest"]["edge_ids"] == ["107", "109", "111"]
-    frontend = "http://127.0.0.1:" + os.getenv("FRONTEND_PORT", "8080")
+    frontend = os.getenv("FRONTEND_ORIGIN") or "http://127.0.0.1:" + os.getenv("FRONTEND_PORT", "8080")
     with urllib.request.urlopen(frontend + "/", timeout=5) as response:
         assert "Freight Disruption Radar" in response.read().decode("utf-8")
     with urllib.request.urlopen(frontend + "/map.html", timeout=5) as response:

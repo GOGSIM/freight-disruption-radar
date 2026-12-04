@@ -290,7 +290,8 @@ def get_scenario_result(scenario_id: UUID, result_id: UUID, request: Request):
     return row
 
 
-def run_scenario_route(payload: RouteCompareRequest, request: Request, response: Response):
+def run_scenario_route(payload: RouteCompareRequest, request: Request, response: Response,
+                       *, expected_identity=None):
     """Return the unchanged route shape, saving a scenario result per request."""
     _enabled(request)
     try:
@@ -322,10 +323,9 @@ def run_scenario_route(payload: RouteCompareRequest, request: Request, response:
         if payload.data_pack != "osm-houston-downtown" or payload.data_pack not in approved:
             raise HTTPException(503, "Risk inference is unavailable for this data pack")
     try:
-        source = routing._resolve_node(snapshot, explicit_node_id=payload.origin_node_id,
-                                       coordinate=payload.origin)
-        target = routing._resolve_destination(snapshot, explicit_node_id=payload.destination_node_id,
-                                              coordinate=payload.destination)
+        source, target = routing.route_endpoints(
+            registry, snapshot, payload, expected_identity=expected_identity,
+        )
         entry = registry.entry_for(payload.data_pack)
         if entry.graph is None:
             entry.graph = routing._build_router_graph(snapshot)

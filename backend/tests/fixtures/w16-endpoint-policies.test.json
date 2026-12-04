@@ -1,0 +1,10 @@
+[
+  {
+    "data_pack": "eu-nl-de-be-2024",
+    "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+    "network_release_id": "2026110803",
+    "version": "w17-p1-test-bbox-v1",
+    "bbox": [4.3, 49.9, 8.9, 52.0],
+    "max_snap_distance_m": 1000
+  }
+]

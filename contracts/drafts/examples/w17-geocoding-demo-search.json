@@ -1,0 +1,21 @@
+{
+  "data_pack": "dev-mini",
+  "query": "Учебный терминал",
+  "provider": "demo-catalog",
+  "candidates": [
+    {
+      "id": "demo:dev-mini:1",
+      "label": "Учебный терминал A · синтетический объект",
+      "lat": 29.75,
+      "lon": -95.4,
+      "source": {
+        "provider": "demo-catalog",
+        "object_id": "1",
+        "attribution": "Freight Disruption Radar synthetic fixture",
+        "attribution_url": null
+      },
+      "coverage": "inside",
+      "synthetic": true
+    }
+  ]
+}

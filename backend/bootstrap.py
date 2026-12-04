@@ -22,12 +22,21 @@ def seed_synthetic_freight(
 ) -> int:
     """Create a versioned synthetic freight release on the dev-mini graph."""
     with connection.cursor() as cursor:
+        # INSERT ... ON CONFLICT still draws an identity for an existing source.
+        # Repeats must not consume IDs reserved by the pinned graph loader.
         cursor.execute("""
-            insert into meta.data_sources(code,name)
-            values ('dev-mini-freight','Synthetic dev-mini freight')
-            on conflict (code) do update set name=excluded.name returning id
+            update meta.data_sources set name='Synthetic dev-mini freight'
+            where code='dev-mini-freight' returning id
         """)
-        source_id = cursor.fetchone()[0]
+        source_row = cursor.fetchone()
+        if source_row is None:
+            cursor.execute("""
+                insert into meta.data_sources(code,name)
+                values ('dev-mini-freight','Synthetic dev-mini freight')
+                on conflict (code) do update set name=excluded.name returning id
+            """)
+            source_row = cursor.fetchone()
+        source_id = source_row[0]
         cursor.execute("""
             insert into meta.dataset_releases
                 (id,source_id,provenance_kind,upstream_version,synthetic_key,

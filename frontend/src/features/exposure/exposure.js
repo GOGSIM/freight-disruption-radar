@@ -1,4 +1,5 @@
 import { validateImpacts } from '../impacts/impacts.js';
+import {normalizeApiBase} from '../../api/api-base.js';
 
 export function validateExposure(data) {
   if (!data || typeof data.temporal_overlap !== 'boolean' || !Array.isArray(data.commodities)) throw Error('Некорректный ответ API');
@@ -54,6 +55,7 @@ export function mountExposure(document, fetch) {
     clear();const token=generation;rows=[];for(const s of [runs,periods,versions]){s.replaceChildren();s.disabled=true;}button.disabled=true;reloadButton.disabled=true;status.textContent='Загрузка…';
     try{
       config=await json('./exposure-config.json');
+      config.apiUrl=normalizeApiBase(config.apiUrl);
       const [loaded, opts]=await Promise.all([json(`${config.apiUrl}/impacts`),json(`${config.apiUrl}/exposure/options`)]);
       validateImpacts(loaded);
       if(!Array.isArray(opts.freight_periods)||!Array.isArray(opts.assignment_versions))throw Error('Некорректные параметры API');

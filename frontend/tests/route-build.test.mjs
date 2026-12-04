@@ -151,7 +151,7 @@ test("dashboard keeps freight and events on routing failure, clears stale metric
   const routes = JSON.parse(await readFile(new URL("../../contracts/examples/route-comparison.json", import.meta.url)));
   let mode = "ok", pending;
   const fetch = async (url) => {
-    const path = new URL(url).pathname;
+    const path = new URL(url, "http://frontend.test").pathname;
     if (path.endsWith("/routes/compare")) {
       if (mode === "deferred") return new Promise((resolve) => { pending = resolve; });
       if (mode === "network") throw new Error("routing offline");
@@ -208,6 +208,8 @@ test("data pack selector is reachable and ships with API configuration", async (
   const euHtml = await readFile(new URL("../dist/international.html", import.meta.url), "utf8");
   assert.equal(euConfig.apiUrl, config.apiUrl);
   assert.match(euHtml, /international.js/);
-  assert.equal((await readFile(new URL("../dist/international.js", import.meta.url), "utf8")),
-    await readFile(new URL("../src/features/international/international.js", import.meta.url), "utf8"));
+  const built = await import(new URL("../dist/international.js", import.meta.url));
+  assert.equal(typeof built.createEuController, "function", "flattened module imports must resolve");
+  const shared = await import(new URL("../dist/api-base.js", import.meta.url));
+  assert.equal(shared.normalizeApiBase(config.apiUrl), config.apiUrl);
 });

@@ -285,8 +285,15 @@ class RouteComparisonResponse(BaseModel):
 class Coordinate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    lat: float = Field(ge=-90.0, le=90.0)
-    lon: float = Field(ge=-180.0, le=180.0)
+    lat: float = Field(ge=-90.0, le=90.0, allow_inf_nan=False)
+    lon: float = Field(ge=-180.0, le=180.0, allow_inf_nan=False)
+
+    @field_validator("lat", "lon", mode="before")
+    @classmethod
+    def json_number(cls, value):
+        if type(value) not in (int, float):
+            raise ValueError("Coordinate must be a JSON number")
+        return value
 
 
 class RiskRouteContext(BaseModel):

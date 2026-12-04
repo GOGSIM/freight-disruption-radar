@@ -4,6 +4,10 @@
 
 **Запуск одной командой:** `docker compose up -d --build` → [открыть приложение](http://localhost:8080/).
 
+**W17, backend Д2:** добавлены search/resolve/capabilities. Photon выключен по умолчанию. Координатные запросы, включая старые формы, требуют явной `ROUTING_ENDPOINT_POLICIES_JSON`; без неё API возвращает `endpoint_policy_unavailable`. Утверждённых порогов по умолчанию нет, ID-only маршруты доступны. Настройка, тестовый synthetic пример и открытые условия приёмки — в [руководстве API](docs/api/geocoding.md).
+
+**W17, proxy Д3 — integration candidate:** Compose/frontend image используют `/api/v1` на frontend origin; `/health/live` и `/health/ready` также проходят через nginx. Frontend может стартовать до API: его static healthcheck не означает готовность backend. Общий normalizer используется сборкой и API consumers, включая Scenario Workspace; relative base, trailing slash и explicit HTTP(S) dev override поддерживаются. Пустой/неверный base отклоняется без cloud fallback. Shared frontend changes требуют review №1/№2; совместная приёмка команды остаётся отдельным условием. Для отдельной разработки допустим `VITE_API_URL=http://localhost:8000/api/v1`.
+
 `Python >=3.11,<3.14` · `C++20` · `FastAPI` · `PostgreSQL/PostGIS` · `MapLibre GL` · `Node.js 24`
 
 ## Быстрый запуск
@@ -29,16 +33,17 @@ Compose сам поднимет PostGIS, применит миграции, за
 | [Карта Хьюстона](http://localhost:8080/data-packs.html?pack=osm-houston-downtown) | реальный OSM-граф центра города |
 | [EU-карта](http://localhost:8080/map.html?data_pack=eu-nl-de-be-2024) | дорожный коридор и кратчайший маршрут |
 | [Swagger UI](http://localhost:8000/docs) | интерактивная документация API |
-| [Readiness](http://localhost:8000/health/ready) | готовность API и БД |
+| [Readiness через frontend](http://localhost:8080/health/ready) | готовность API и БД; static frontend health проверяется отдельно |
 
 ### 3. Проверьте запуск
 
 ```powershell
 docker compose ps
-Invoke-RestMethod http://localhost:8000/health/ready
+Invoke-RestMethod http://localhost:8080/health/ready
 ```
 
 Ожидается `ok: true` в ответе readiness. Одноразовый контейнер `bootstrap` после успешной загрузки завершится с кодом `0` — это нормально.
+Readiness проверяет обязательные зависимости API; доступность EU analytics, Photon и функций каждого набора проверяется отдельно через capabilities. HTTP 200 от static frontend не означает готовность этих функций.
 
 Остановка с сохранением данных:
 
@@ -372,7 +377,156 @@ scripts/       bootstrap, источники, проверки и утилиты
 | `RISK_FEATURE_SOURCE`, `RISK_ARTIFACT_DIR`, `RISK_MODEL_VERSION` | источник признаков и доверенный model artifact |
 | `VITE_API_URL`, `VITE_MAP_MODE`, `VITE_ROUTE_RISK_LAMBDA` | API и настройки статической сборки |
 
-Остальные примеры переменных и значения для локальной среды — в `.env.example`. При сборке frontend задавайте `VITE_API_URL`: без него build script использует URL развёрнутого demo API. Наличие `DATABASE_URL` само по себе не переводит файловый дорожный graph на PostGIS.
+Остальные примеры переменных и значения для локальной среды — в `.env.example`. Compose и самостоятельная сборка задают `/api/v1` по умолчанию; host `API_PORT` не входит в browser URL. Явный `VITE_API_URL` в окружении или личном `.env` сохраняется как dev override. Для отдельного static server без proxy задайте абсолютный HTTP(S) URL с `/api/v1`; неверные настройки завершают сборку ошибкой. Наличие `DATABASE_URL` само по себе не переводит файловый дорожный graph на PostGIS.
+
+### Изолированная проверка W17 origin
+
+Нужны Git objects [PR #69](https://github.com/GOGSIM/freight-disruption-radar/pull/69), Python 3.11 с frozen extras и запущенный Docker. Из отдельного checkout без личного `.env`:
+
+```powershell
+git fetch origin refs/pull/69/head
+uv sync --frozen --all-extras
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase unit
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase config
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase wire
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase native
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase degraded
+```
+
+Verifier использует отдельный `fdr-w17-p3-d3` project, loopback ports `18083/18003/15433`, собственные image tags и `--env-file .env.example`. Порты/project можно задать CLI options. Чужой project/volume не переиспользуется. Policy `w17-p1-test-bbox-v1` загружается из закреплённого SHA №1 только в тестовый API; defaults остаются `[]`. Это подтверждённое №3 изолированное испытание, не production activation или согласование №2.
+
+Если прежний тестовый stack ещё работает, для новой версии выберите свободный suffix и порты, например `--project fdr-w17-p3-d3-d4 --frontend-port 18084 --api-port 18004 --postgres-port 15434`, и передавайте их всем phases. Для отдельного wire project используйте другие порты. Ownership label разрешает работу только с нашим project, но не доказывает совпадение его image с текущим commit: сначала выполните `config`, затем `native`. Не выдавайте старый контейнер за новую сборку и не удаляйте прежний volume.
+
+Phases имеют отдельные результаты: `wire` — nginx с fixture upstream/MockTransport; `native` — HTTP через frontend с настоящими C++/PostGIS; `live` — отдельный ручной opt-in Photon с явным выбором candidates. `config` проверяет Node 24, все generated configs, relative/absolute/trailing-slash bases, invalid config и Scenario consumer. Fixture success, skipped и timeout не считаются live evidence. `--phase stop` останавливает только эти тестовые проекты, сохраняя volumes.
+
+Для адресной матрицы v2 используйте `--phase houston`: это HTTP/C++ replay записанных candidates Д4 без публичного поиска. Четыре положительных примера включают YMCA → Co-Cathedral; прежний YMCA → Smith Tunnel Entrance сохранён отдельно как отрицательная регрессия (resolve 200, route 404 в обе стороны). Для свежей проверки только новой пары: `--phase live --live-case hou-ymca-cathedral` с теми же project/ports/full `--p1-ref`, что у `config`. Два поиска, явный выбор, максимум 10 минут, остановка при provider error; Photon затем выключается. Подробности и границы evidence — в [address smoke matrix v2](docs/api/geocoding.md#address-smoke-matrix-v2). Исторический failed gate Д4 не переписан; review №1/№2 этим не подтверждается.
+
+Для ручного интерактивного запуска используйте отдельную фазу `interactive`. Она оставляет сайт работающим с явно выбранным provider mode; в отличие от ограниченного `live`, успешный запуск не выключает Photon автоматически. Без `--geocoding-provider` выбран `off`: Demo catalog доступен, поиск реальных адресов выключен. Для Houston/EU нужен явный `photon`; настроенный provider до первого реального запроса остаётся `unknown / provider_not_probed`, это не подтверждение доступности публичного сервиса.
+
+```powershell
+$interactive = @('--project', 'fdr-w17-p3-d3-interactive',
+  '--frontend-port', '18095', '--api-port', '18015', '--postgres-port', '15445',
+  '--p1-ref', '0eec2ef7af3ee6c25af63f333780a86fc8c0d65f')
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase config @interactive
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase interactive --geocoding-provider photon @interactive
+# Открыть http://127.0.0.1:18095/; отдельно проверить capabilities/search через этот origin.
+# Выключить реальные поиски, сохранив сайт:
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase interactive --geocoding-provider off @interactive
+# Остановить только этот тестовый project, сохранив volume:
+uv run --frozen --no-sync python -m scripts.verify_w17_origin --phase stop @interactive
+```
+
+При необходимости предварительно получите Git objects указанного head #69. Выбирайте свободные ports/project; параметры передаются всем фазам. Запуск печатает origin, provider mode, фактические geocoding capabilities и shutdown arguments, проверяет graph/release/test-policy identity, но не выполняет публичный поиск. Ошибка запуска с выбранным Photon возвращает provider в off. Production defaults и личный `.env` не изменяются. Сохраняются timeout 5 с, ограничение 1 запрос/с и отсутствие автоматических retries; адрес и candidate выбираются явно. `--geocoding-provider` допустим только для `interactive`, чтобы не менять cleanup ограниченного `live`.
+
+Фаза использует уже собранные images: сначала `config` на нужном checkout. Наш backend PR сам по себе не содержит новый shell #71; для UI-проверки запускайте `config` и `interactive` из проверенной совместной сборки. Не подменяйте её ранее собранным frontend image.
+
+Короткая проверка capabilities не подтверждает конкретный аналитический snapshot. EU `analytics=unknown / eu_releases_not_verified` может сосуществовать с успешным `/api/v1/international`: UI должен отдельно показывать результат загрузки выбранной выборки. `geocoder_not_configured` означает выключенный поиск, `eu_ml_not_validated` — отсутствие принятой EU ML-модели, не сломанную shortest-маршрутизацию. [Точные правила статусов и привязки](docs/api/geocoding.md#capabilities-and-errors).
+
+`native` также проверяет отказ координат с доверенным demo ML context без новых scenario/result/prediction записей, реальные DB constraints и MVP regression, затем installed DB catalog через read-only W16 checker. `degraded` отдельно читает ранее сохранённые success/unreachable results при отсутствии модели/native: содержимое и publication counts должны сохраниться. При недоступной БД или выключенном Scenario API ожидается 503. Проверки с перезапуском API выполняйте последовательно, без параллельных browser writes; штатный API восстанавливается в `finally`.
+
+Demo — только 6 учебных узлов/12 направленных рёбер поверх географической подложки. Snap измеряет расстояние до допустимого endpoint, не до любой улицы OSM или точки нарисованного отрезка. Точки `29.769131994115043,-95.38543786668535` и `29.755447257775813,-95.36125785612407` находятся внутри bbox, но дальше допустимых узлов на 533.67/617.76 м при тестовом лимите 500 м: правильный результат — HTTP422 с исходными coordinates, nearest endpoint и расстоянием в resolution. `native` проверяет обе стороны через resolve, baseline/scenario compare и diagnostics без публикаций. Порог не увеличивается ради pass. Для валидного учебного примера выберите terminal A → terminal B из Demo catalog (`29.75,-95.4 →29.75,-95.34`).
+
+W14/MVP SQL fixtures выполняются в отдельной `w17_origin_constraints` database внутри нашего PostGIS project после тех же миграций. Её ownership проверяется по database comment; существующая чужая БД с таким именем отклоняется. Это отделяет fixture-generated IDs от закреплённых IDs bootstrapped приложения, не пересчитывает sequences и не меняет production loader. В основной БД остаются настоящие API/native/scenario/ML проверки и live catalog check. Проверка fixtures не является проверкой повторного bootstrap или restore: это отдельные условия финальной репетиции.
+
+Повторное использование существующего `dev-mini-freight` source при bootstrap не расходует новый identity: сначала обновляется существующая metadata row, а INSERT остаётся для первого создания. Это предотвращает столкновение повторных seed-вызовов с закреплёнными source IDs графа, не сбрасывает sequences и не перенумеровывает сохранённые данные. Адресная DB regression проверяет два повторных seed-вызова и неизменность source identity/sequence; полный clean/repeat/restore rehearsal остаётся отдельной проверкой.
+
+Ссылка legacy Scenario Workspace хранит scenario/request и при reload выполняет новый расчёт. Исторический `GET /api/v1/scenarios/{id}/results/{result_id}` читает конкретный сохранённый result без inference/native/write. Это разные операции; успешная legacy-проверка не подтверждает приёмку нового общего shell. Для нового shell сохраняется требование W17 не публиковать result незаметно при восстановлении URL.
+
+Исторический verifier №1 выполняется на точных canonical blobs в temporary directory. Source drift Д2 и CRLF показываются отдельно; исходные hashes/measurements не переписываются. Nginx access log содержит path/status/request ID без query; request-scoped raw error log выключен. Backend 4xx/5xx проходят без изменения, собственные ошибки gateway имеют JSON 502/504 с `details.source=gateway`.
+
+### Чистый запуск, повтор и восстановление W17
+
+Проверяйте точный опубликованный commit в новом checkout без личного `.env`, старых
+venv/node_modules/build/model artifacts. Сначала проверьте `docker compose ls`,
+containers/volumes и свободные loopback ports. Для нового испытания нужны новые project
+и volumes; существующие пользовательские стеки не останавливайте и не удаляйте.
+Обычный Compose проверяет synthetic MVP и routing; полный EU import выполняется отдельно.
+
+В отдельном процессе очистите унаследованные DATABASE/ALEMBIC/POSTGRES/PG/RISK/MODEL/
+ROUTING/SCENARIO/GEOCODING/VITE/COMPOSE settings. Для полного bootstrap явно задайте
+тестовую policy: его EU smoke отправляет coordinates, а production default `[]`
+намеренно возвращает `endpoint_policy_unavailable`. Например, после получения Git
+objects PR #69:
+
+```powershell
+Get-ChildItem Env: | Where-Object {
+  $_.Name -match '^(DATABASE_|ALEMBIC_|POSTGRES_|PG|RISK_|MODEL_|ROUTING_|SCENARIO_|GEOCODING_|VITE_|COMPOSE_)' -or
+  $_.Name -in @('APP_ENV','PYTHONPATH','API_PORT','FRONTEND_PORT','API_ORIGIN','FRONTEND_ORIGIN','PYTEST_ADDOPTS','PYTEST_PLUGINS')
+} | ForEach-Object { Remove-Item -LiteralPath "Env:$($_.Name)" }
+$env:UV_PROJECT_ENVIRONMENT = Join-Path (Get-Location) '.venv'
+$env:API_PORT = '18008'       # сначала проверьте доступность всех трёх портов
+$env:FRONTEND_PORT = '18088'
+$env:POSTGRES_PORT = '15438'
+$env:GEOCODING_PROVIDER = 'off'
+$env:VITE_API_URL = '/api/v1'
+$taskPolicyRef = '6a4e75169a161bcc5d7b4640cc79d166bb85efac'
+$env:ROUTING_ENDPOINT_POLICIES_JSON = (git show "${taskPolicyRef}:docs/planning/week-17-participant-1-part1/endpoint-policies.test.json") -join "`n"
+$taskProject = 'freight-w17-acceptance' # новый project, без прежних containers/volumes
+New-Item -ItemType Directory -Force build | Out-Null
+$taskOverride = @{
+  services = @{
+    api = @{ image = "$taskProject-api"; labels = @{ 'io.freight-radar.w17-origin' = '1' } }
+    bootstrap = @{ image = "$taskProject-api"; labels = @{ 'io.freight-radar.w17-origin' = '1' } }
+    frontend = @{ image = "$taskProject-frontend"; labels = @{ 'io.freight-radar.w17-origin' = '1' } }
+    db = @{ labels = @{ 'io.freight-radar.w17-origin' = '1' } }
+  }
+  volumes = @{ postgres_data = @{ labels = @{ 'io.freight-radar.w17-origin' = '1' } } }
+}
+$taskOverride | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 build/w17-compose.json
+$env:COMPOSE_FILE = @('compose.yml', 'build/w17-compose.json') -join [IO.Path]::PathSeparator
+uv sync --frozen --all-extras
+uv run --frozen --no-sync python -m scripts.bootstrap_demo --project $taskProject --archive C:/path/to/w15-eu-sources.zip --report data/processed/w17-first.json
+uv run --frozen --no-sync python -m scripts.bootstrap_demo --project $taskProject --archive C:/path/to/w15-eu-sources.zip --skip-build --report data/processed/w17-repeat.json
+```
+
+Замените путь архива на проверенную локальную копию. Size/SHA-256 и каждый member
+проверяются по manifests; свежие upstream ответы не заменяют закреплённые bytes.
+Policy `w17-p1-test-bbox-v1` остаётся изолированной тестовой настройкой, а не production
+активацией или подтверждением №2. Первый прогон собирает candidate; `--skip-build`
+используется только для повтора. Ignored override задаёт отдельные image tags и ownership
+labels для services/volume. Один project name не изолирует общий image tag. Окружение
+этого отдельного процесса и override нужно сохранить для следующих Compose команд.
+
+Запишите source SHA, tools, image IDs, фактические container dependency versions,
+native/model hashes, readiness через frontend origin и OpenAPI контейнера. Сравните
+исходники image с checkout. Docker pip requirements используют диапазоны, а не uv.lock;
+контейнер нельзя называть frozen host environment. Package/base-image caches указываются
+отдельно. Перезапустите API/frontend, прочитайте прежние success/unreachable result UUID
+и сравните payload/identity и publication counts. Повторный импорт может создавать
+новые тестовые scenarios, но должен сохранять source/graph releases и исходные строки.
+
+Native/DB группы с полным EU графом выполняйте последовательно с импортом/restore.
+Для освобождения памяти временно останавливайте api/frontend только своих новых
+rehearsal projects, сохраняя DB и volumes. Не увеличивайте timeout ради pass и не
+останавливайте пользовательские стеки.
+
+DB checkpoint имеет два разных режима: прежний SQL fixture и read-only application.
+В собственном процессе с `WEEK14_DISPOSABLE_DB=1` и явным `WEEK14_DATABASE_URL`:
+
+```text
+python -m scripts.verify_week14_routing capture /tmp/routing.json
+python -m scripts.week14_db_checkpoint capture --profile application --checkpoint data/processed/w17-application-checkpoint.json
+```
+
+Routing capture запускается в API container с его model/native environment и создаёт
+настоящие HTTP/native результаты. Перед окончательным DB capture остановите все записи;
+checkpoint должен включать эти результаты. Routing verifier использует localhost:8000;
+для gateway-проверки Python wrapper может установить его модульную `API='http://frontend'`.
+Затем создайте `pg_dump -Fc -f ...` внутри DB container, перенесите dump через `docker cp`
+и запишите SHA-256. Создайте отдельную пустую target DB через template0 и выполните
+`pg_restore --exit-on-error --no-owner --no-privileges`. До сравнения не запускайте на
+target migrations/bootstrap/seed. Переключив URL на target, выполните application
+checkpoint `verify`, live `scripts.verify_week16_db`, затем поднимите API из тех же
+image IDs без bootstrap и выполните routing `verify` и исторические GET.
+
+Профиль application запрещает seed и требует непустые scenario/result/prediction данные.
+Он сравнивает rows/materialized views/sequences/definitions в meta/core/analytics/ml
+и Alembic revision; W16 дополнительно проверяет установленный catalog. App schema,
+owners/ACL/server roles/configuration не входят в эту сверку. Native/model находятся
+в image, а не в DB dump. SQL fixtures проходят свой отдельный source/target протокол;
+их result не является HTTP/native evidence. DB regression tests запускаются **после**
+snapshot equality и в fixture DB. Второй человек и совместная UI/map приёмка остаются
+отдельными gates; собственный повтор не считается независимым запуском.
 
 ## Границы текущей версии
 

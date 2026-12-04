@@ -1,7 +1,8 @@
 import { clearRouteDisplay, makeRouteRequest, runRouteComparison, runScenarioSave } from "./scenario-simulator-core.js";
+import {normalizeApiBase} from '../../api/api-base.js';
 
 const config = await (await fetch("./map-config.json")).json();
-const api = config.apiUrl?.replace(/\/$/, "");
+const api = normalizeApiBase(config.apiUrl);
 const status = document.querySelector("#status");
 const packInput = document.querySelector("#pack");
 const selection = document.querySelector("#selection");

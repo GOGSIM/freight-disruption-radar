@@ -90,6 +90,13 @@ def test_default_frontend_request_reaches_native_risk_aware_routing() -> None:
     root = Path(__file__).resolve().parents[2]
     payload = json.loads((root / "contracts/examples/route-request.json").read_text(encoding="utf-8"))
     app = create_app()
+    from backend.app.endpoint_policy import EndpointPolicy
+
+    app.state.router_registry.endpoint_policies = {"dev-mini": EndpointPolicy(
+        data_pack="dev-mini", graph_version="dev-mini-v1", network_release_id="1",
+        version="test-frontend-snap-v1", bbox=(-95.41,29.74,-95.33,29.78),
+        max_snap_distance_m=100,
+    )}
     app.state.risk_service = RiskModelService(
         FixedProbabilityBundle(),
         JsonFeatureRepository(root / "data/sample/dev-mini/ml/risk-features-v1.json"),

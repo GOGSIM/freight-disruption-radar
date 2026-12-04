@@ -3,6 +3,7 @@ import { installHazardLayers, hazardLayers, makeHazardLoaders, createHazardContr
   setOverlayVisible, mountHazardView } from "./hazard-map.js";
 import { requestForPack, configForRequest, overlaysAvailable,
   endpointInput, requestForInputs } from "./map-route-config.js";
+import { normalizeApiBase } from "../../api/api-base.js";
 
 const status = document.querySelector("#map-status");
 const controls = [...document.querySelectorAll("button, input")];
@@ -26,6 +27,7 @@ try {
   const response = await fetch("./map-config.json");
   if (!response.ok) throw new Error("Map configuration unavailable");
   const config = await response.json();
+  config.apiUrl = normalizeApiBase(config.apiUrl);
   if (pageDisposed) throw new Error("Page disposed");
   const routeContext = config.mode === "api" ? config.request?.risk_context : config.routeContext;
   document.querySelector("#route-hazard-id").textContent = routeContext?.hazard_id ?? "Unavailable";

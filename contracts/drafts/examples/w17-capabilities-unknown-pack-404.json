@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "not_found",
+    "message": "Unknown data pack",
+    "details": {
+      "reason_code": "unknown_data_pack",
+      "data_pack": "missing-pack"
+    },
+    "request_id": "w17-cap-404"
+  }
+}

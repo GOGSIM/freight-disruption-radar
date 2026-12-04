@@ -10,13 +10,14 @@ import hashlib
 import json
 import math
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.app import db, routing, scenario_store, scenarios
+from backend.app.routing_preconditions import routing_preconditions
 from backend.app.schemas import (
     EdgeRiskPredictionResponse,
     LineStringGeometry,
@@ -183,7 +184,9 @@ def _branch(snapshot, native, risk_version, aware):
     )
 
 
-def calculate(payload: RouteCompareRequest, request: Request) -> DiagnosticResponse:
+def calculate(
+    payload: RouteCompareRequest, request: Request, *, expected_identity=None
+) -> DiagnosticResponse:
     if payload.data_pack == "eu-nl-de-be-2024" and payload.risk_context is not None:
         raise RiskServiceUnavailable("EU risk inference is unavailable")
     registry = request.app.state.router_registry
@@ -204,11 +207,11 @@ def calculate(payload: RouteCompareRequest, request: Request) -> DiagnosticRespo
             raise RiskContextMismatch("Scenario snapshot mismatch")
     if payload.risk_context is not None and payload.data_pack != "dev-mini":
         raise RiskServiceUnavailable("ML risk diagnostics is supported only for dev-mini")
-    source = routing._resolve_node(
-        snapshot, explicit_node_id=payload.origin_node_id, coordinate=payload.origin
-    )
-    target = routing._resolve_destination(
-        snapshot, explicit_node_id=payload.destination_node_id, coordinate=payload.destination
+    source, target = routing.route_endpoints(
+        registry,
+        snapshot,
+        payload,
+        expected_identity=expected_identity,
     )
     targets = list(target) if isinstance(target, tuple) else [target]
     known = {edge.edge_id for edge in snapshot.edges}
@@ -298,9 +301,14 @@ def calculate(payload: RouteCompareRequest, request: Request) -> DiagnosticRespo
 
 
 @router.post("/compare-diagnostics", response_model=DiagnosticResponse)
-def compare_diagnostics(payload: DiagnosticRequest, request: Request, response: Response):
+def compare_diagnostics(
+    payload: DiagnosticRequest,
+    request: Request,
+    response: Response,
+    expected: Annotated[dict | None, Depends(routing_preconditions)] = None,
+):
     try:
-        result = calculate(payload, request)
+        result = calculate(payload, request, expected_identity=expected)
         if result.context.scenario_id:
             scenario = result.scenario
             result_id = scenario_store.save_result(

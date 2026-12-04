@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = ['meta', 'core', 'analytics', 'ml']
 
 
-def snapshot(connection):
+def snapshot(connection, *, profile='fixture'):
+    if profile not in ('fixture', 'application'):
+        raise ValueError('Unknown checkpoint profile')
     relations = connection.execute(
         "SELECT n.nspname,c.relname,c.relkind FROM pg_class c "
         "JOIN pg_namespace n ON n.oid=c.relnamespace "
@@ -49,12 +51,24 @@ def snapshot(connection):
         "FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
         "WHERE n.nspname=ANY(%s) ORDER BY 1,2,3,4,5", (SCHEMAS,) * 4,
     ).fetchall()
-    for table in ('core.road_edges', 'core.hazard_geometries', 'core.freight_flows',
-                  'analytics.od_route_assignments', 'analytics.od_route_edges',
-                  'analytics.hazard_road_impacts', 'analytics.mv_edge_freight_load',
-                  'analytics.scenario_results'):
+    required = ('core.road_edges', 'core.hazard_geometries', 'core.freight_flows',
+                'analytics.scenario_results')
+    if profile == 'fixture':
+        required += ('analytics.od_route_assignments', 'analytics.od_route_edges',
+                     'analytics.hazard_road_impacts', 'analytics.mv_edge_freight_load')
+    else:
+        required += ('public.alembic_version', 'analytics.scenarios',
+                     'ml.prediction_batches', 'ml.risk_predictions')
+    for table in required:
         if data.get(table, {}).get('rows', 0) < 1:
             raise ValueError(f'Restore checkpoint must contain {table}')
+    if profile == 'application':
+        # HTTP/native capture establishes the real result payloads separately.
+        # Do not seed or claim the W7 synthetic affected_roads oracle here.
+        return {'format': 'w17-application-db-v1', 'relations': data,
+                'definitions': [list(row) for row in definitions],
+                'scope': 'meta/core/analytics/ml and public.alembic_version; '
+                         'not app, owners, ACL, roles or server configuration'}
     affected = connection.execute(
         "SELECT a.* FROM core.hazard_events h CROSS JOIN LATERAL "
         "analytics.affected_roads(h.id,h.source_release_id,'w7-native','intersects',0) a "
@@ -70,11 +84,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['seed', 'capture', 'verify'])
     parser.add_argument('--checkpoint', type=Path)
+    parser.add_argument('--profile', choices=['fixture', 'application'], default='fixture',
+                        help='application captures real HTTP/native state without SQL fixtures')
     args = parser.parse_args()
     if os.environ.get('WEEK14_DISPOSABLE_DB') != '1':
         parser.error('WEEK14_DISPOSABLE_DB=1 is required')
     if args.action != 'seed' and args.checkpoint is None:
         parser.error('--checkpoint is required')
+    if args.action == 'seed' and args.profile != 'fixture':
+        parser.error('The application profile cannot seed a database')
     with psycopg.connect(os.environ['WEEK14_DATABASE_URL']) as connection:
         if args.action == 'seed':
             if connection.execute('SELECT count(*) FROM core.road_edges').fetchone()[0]:
@@ -83,11 +101,11 @@ def main():
             connection.execute((ROOT / 'database/tests/week14/restore-fixture.sql').read_text())
         else:
             connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
-            result = json.loads(json.dumps(snapshot(connection), default=str))
+            result = json.loads(json.dumps(snapshot(connection, profile=args.profile), default=str))
             if args.action == 'capture':
                 args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
-                args.checkpoint.write_text(json.dumps(result, indent=2) + '\n')
-            elif result != json.loads(args.checkpoint.read_text()):
+                args.checkpoint.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+            elif result != json.loads(args.checkpoint.read_text(encoding='utf-8')):
                 raise ValueError(
                     'Restored rows, sequences, constraints, indexes or functions differ'
                 )

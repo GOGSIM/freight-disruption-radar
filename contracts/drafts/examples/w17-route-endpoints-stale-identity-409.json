@@ -1,0 +1,19 @@
+{
+  "error": {
+    "code": "context_conflict",
+    "message": "Graph identity changed; reload capabilities",
+    "details": {
+      "reason_code": "graph_identity_mismatch",
+      "data_pack": "eu-nl-de-be-2024",
+      "expected": {
+        "graph_version": "old-version",
+        "network_release_id": "2026110803"
+      },
+      "actual": {
+        "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+        "network_release_id": "2026110803"
+      }
+    },
+    "request_id": "w17-resolve-409"
+  }
+}

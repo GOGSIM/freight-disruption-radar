@@ -116,8 +116,12 @@ def test_coordinate_endpoints_have_no_invented_incoming_manoeuvre(tmp_path, monk
     graph = _build_router_graph(snapshot)
     registry = RouterRegistry.from_data_packs({snapshot.data_pack_id: tmp_path / "manifest.yaml"})
     monkeypatch.setenv("ROUTING_GEOMETRY_SOURCE", "file")
-    app = create_app()
-    app.state.router_registry = registry
+    from backend.app.endpoint_policy import EndpointPolicy
+
+    policy = EndpointPolicy(data_pack=snapshot.data_pack_id, graph_version=snapshot.graph_version,
+                            network_release_id=str(snapshot.network_release_id), version="test-turn-snap-v1",
+                            bbox=(4,50,6,52), max_snap_distance_m=10)
+    app = create_app(router_registry=registry, endpoint_policies={snapshot.data_pack_id:policy})
     with TestClient(app) as client:
 
         def request(a, b):

@@ -1,0 +1,15 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-95.371, 29.753]},
+      "properties": {"osm_type": "N", "osm_id": 9223372036854775807, "name": "Fixture terminal", "city": "Houston", "country": "US"}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-95.372, 29.754]},
+      "properties": {"osm_type": "W", "osm_id": -9223372036854775808, "street": "Fixture Straße", "housenumber": "10", "city": "Houston"}
+    }
+  ]
+}

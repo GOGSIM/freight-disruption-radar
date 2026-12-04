@@ -53,7 +53,7 @@ async function reset() {
 try {
   const initial = await calculate(() => page.goto(frontend + "/scenario-workspace.html"));
   const config = await (await page.request.get(frontend + "/scenario-workspace-config.json")).json();
-  const api = config.apiUrl.replace(/\/$/, "");
+  const api = new URL(config.apiUrl, frontend).href.replace(/\/$/, "");
   const ready = await (await page.request.get(new URL("/health/ready", api).href)).json();
   assert.equal(ready.ok, true);
   assert.equal(ready.checks.feature_source.source, "postgres");

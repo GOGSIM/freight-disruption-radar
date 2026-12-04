@@ -15,6 +15,17 @@ jobs:
           node-version: "24"
       # Consumer-owned verification; same isolated template0 protocol reviewed in #55.
       # No production migration/index/backup service is introduced.
+      - name: Select explicit test policy for isolated coordinate controls
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          policies = json.loads(Path("backend/tests/fixtures/w16-endpoint-policies.test.json").read_text())
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write("ROUTING_ENDPOINT_POLICIES_JSON=" + json.dumps(policies) + "\n")
+          PY
       - name: Start isolated routing source
         run: docker compose -p freight-w14-routing-source up --build -d db bootstrap api
       - name: W15 fresh frontend and real browser rehearsal
@@ -70,8 +81,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m scripts.verify_router_freeze --check docs/routing/router-freeze.json
-          docker cp docs/routing/router-freeze.json "$(docker compose -p freight-w14-routing-target ps -q api):/tmp/router-freeze.json"
+          python -m scripts.verify_w17_freeze --component router \
+            --check docs/routing/router-freeze-w17.json \
+            --export-selected "$RUNNER_TEMP/w17-router-freeze.json"
+          docker cp "$RUNNER_TEMP/w17-router-freeze.json" "$(docker compose -p freight-w14-routing-target ps -q api):/tmp/router-freeze.json"
           docker compose -p freight-w14-routing-target exec -T api \
             python -m scripts.verify_week16_routing /tmp/week16-routing.json \
               --candidate "$GITHUB_SHA" --freeze /tmp/router-freeze.json

@@ -50,6 +50,14 @@ services:
       ROUTING_GEOMETRY_SOURCE: file
       ROUTING_EU_GRAPH_MANIFEST: /tmp/eu-routing-v2/manifest.yaml
       SCENARIO_WRITE_ENABLED: "1"
+      GEOCODING_PROVIDER: ${GEOCODING_PROVIDER:-off}
+      GEOCODING_PROVIDER_URL: ${GEOCODING_PROVIDER_URL:-https://photon.komoot.io}
+      GEOCODING_TIMEOUT_SECONDS: ${GEOCODING_TIMEOUT_SECONDS:-5}
+      GEOCODING_CACHE_TTL_SECONDS: ${GEOCODING_CACHE_TTL_SECONDS:-300}
+      GEOCODING_CACHE_MAX_ENTRIES: ${GEOCODING_CACHE_MAX_ENTRIES:-256}
+      GEOCODING_RATE_LIMIT_RPS: ${GEOCODING_RATE_LIMIT_RPS:-1}
+      GEOCODING_USER_AGENT: ${GEOCODING_USER_AGENT:-FreightDisruptionRadar/0.0.0}
+      ROUTING_ENDPOINT_POLICIES_JSON: ${ROUTING_ENDPOINT_POLICIES_JSON:-[]}
       SCENARIO_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-8080},http://127.0.0.1:${FRONTEND_PORT:-8080}
     depends_on:
       bootstrap:
@@ -61,7 +69,7 @@ services:
       - -ec
       - |
         python -m scripts.materialize_eu_graph --output /tmp/eu-routing-v2
-        exec uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+        exec uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers
     healthcheck:
       test:
         - CMD-SHELL
@@ -75,12 +83,9 @@ services:
       context: .
       dockerfile: Dockerfile.frontend
       args:
-        VITE_API_URL: http://localhost:${API_PORT:-8000}/api/v1
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
         VITE_API_MODE: api
         VITE_MAP_MODE: api
-    depends_on:
-      api:
-        condition: service_healthy
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
 

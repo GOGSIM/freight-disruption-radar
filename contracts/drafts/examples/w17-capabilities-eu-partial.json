@@ -1,0 +1,85 @@
+{
+  "id": "eu-nl-de-be-2024",
+  "ready": true,
+  "graph": {
+    "graph_version": "eu-osm-corridor-20261108-56f41ba47f7c-v2",
+    "network_release_id": "2026110803",
+    "policy_version": "osm-motor-vehicle-major-roads-v2"
+  },
+  "coverage": {
+    "bbox": [
+      4.3,
+      49.9,
+      8.9,
+      52.0
+    ],
+    "kind": "major-road-corridor",
+    "synthetic": false,
+    "note": "BBox не гарантирует доступ к сети или связность"
+  },
+  "endpoint_policy": {
+    "version": "w17-eu-draft-1",
+    "status": "draft",
+    "max_snap_distance_m": 1000.0,
+    "distance_metric": "haversine-to-endpoint",
+    "destination_mode": "arrival-state-set"
+  },
+  "capabilities": {
+    "routing": {
+      "state": "ready",
+      "reasons": []
+    },
+    "analytics": {
+      "state": "unavailable",
+      "reasons": [
+        {
+          "code": "eu_releases_missing",
+          "message": "Нужен полный импорт EU sources"
+        }
+      ]
+    },
+    "ml": {
+      "state": "unsupported",
+      "reasons": [
+        {
+          "code": "eu_ml_not_validated",
+          "message": "Нет принятой EU модели"
+        }
+      ]
+    },
+    "scenarios": {
+      "read": {
+        "state": "ready",
+        "reasons": []
+      },
+      "write": {
+        "state": "ready",
+        "reasons": []
+      },
+      "blocking": {
+        "state": "ready",
+        "reasons": []
+      },
+      "manual_risk": {
+        "state": "unsupported",
+        "reasons": [
+          {
+            "code": "risk_context_unavailable",
+            "message": "EU risk override недоступен"
+          }
+        ]
+      }
+    },
+    "geocoding": {
+      "state": "unknown",
+      "reasons": [
+        {
+          "code": "provider_not_probed",
+          "message": "Сеть Photon ещё не проверена"
+        }
+      ],
+      "provider": "photon",
+      "mode": "explicit-search"
+    }
+  }
+}

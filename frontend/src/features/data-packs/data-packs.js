@@ -1,4 +1,5 @@
 import {validateRoads, collectionBounds} from '../map/road-map.js';
+import {normalizeApiBase} from '../../api/api-base.js';
 
 export function validatePacks(rows) {
   if (!Array.isArray(rows)) throw Error('Некорректный каталог наборов данных');
@@ -16,6 +17,7 @@ export function validatePacks(rows) {
 }
 
 export function createPackController({fetcher = fetch, apiUrl, render}) {
+  apiUrl = normalizeApiBase(apiUrl);
   let packs = [], catalogGeneration = 0, graphGeneration = 0, catalogRequest, graphRequest, disposed = false;
   const emit = state => { if (!disposed) render(state); };
   async function read(url, signal) {
@@ -100,8 +102,7 @@ export async function mountPacks(doc, fetcher = fetch) {
   const response = await fetcher('./data-packs-config.json', {cache: 'no-store'});
   if (!response.ok) throw Error('Не удалось прочитать настройки каталога');
   const config = await response.json();
-  if (typeof config.apiUrl !== 'string' || !config.apiUrl.trim()) throw Error('Не задан адрес API');
-  const controller = createPackController({fetcher, apiUrl: config.apiUrl.replace(/\/$/, ''), render});
+  const controller = createPackController({fetcher, apiUrl: config.apiUrl, render});
   el('pack-select').addEventListener('change', () => controller.select(el('pack-select').value));
   el('pack-retry').addEventListener('click', () => controller.select(el('pack-select').value));
   el('pack-reload').addEventListener('click', controller.reload);

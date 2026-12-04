@@ -5,6 +5,7 @@ import vm from "node:vm";
 import * as roads from "../src/features/map/road-map.js";
 import * as hazards from "../src/features/hazards/hazard-map.js";
 import * as routeConfig from "../src/features/map/map-route-config.js";
+import * as apiBase from "../src/api/api-base.js";
 
 for (const mode of ["preview", "api", "eu", "invalid-url"]) test(`map entrypoint preserves overlays and fixed route context in ${mode}`, async () => {
   const html = await readFile(new URL("../src/features/map/map.html", import.meta.url), "utf8");
@@ -37,7 +38,7 @@ for (const mode of ["preview", "api", "eu", "invalid-url"]) test(`map entrypoint
   }
   const context = { hazard_id: mode === "preview" ? "dev-mini:noaa:NWS-2026-09-15-HOU-FLOOD" : "api-hazard",
     impact_version: mode === "preview" ? "intersects-v1" : "api-impact-v2" };
-  const fixtures = { "./map-config.json": { mode: ["eu", "invalid-url"].includes(mode) ? "api" : mode, apiUrl: "./api", routeContext: context,
+  const fixtures = { "./map-config.json": { mode: ["eu", "invalid-url"].includes(mode) ? "api" : mode, apiUrl: "/api/v1", routeContext: context,
     request: { data_pack: mode === "eu" ? "eu-nl-de-be-2024" : "dev-mini",
       origin_node_id: "1", destination_node_id: "6", risk_context: mode === "eu" ? null : context }, roadsUrl: "./roads-preview.json",
     routeUrl: "./route-comparison.json", hazardsUrl: "./hazards-preview.json",
@@ -50,7 +51,7 @@ for (const mode of ["preview", "api", "eu", "invalid-url"]) test(`map entrypoint
   fixtures["./freight-zones.geojson"] = JSON.parse(await readFile(new URL(
     "../../data/sample/dev-mini/freight_zones.geojson", import.meta.url), "utf8"));
   fixtures["./hazards-preview.json"].push({ ...fixtures["./hazards-preview.json"][0], id: "other-event" });
-  fixtures["./api/data-packs"] = [
+  fixtures["/api/v1/data-packs"] = [
     {id: "dev-mini", name: "Dev", status: "ready", graph_version: "dev-mini-v1"},
     {id: "eu-nl-de-be-2024", name: "EU", status: "ready", graph_version: "eu-v1"},
   ];
@@ -64,6 +65,7 @@ for (const mode of ["preview", "api", "eu", "invalid-url"]) test(`map entrypoint
     .replace(/^import[\s\S]*?from "\.\/road-map\.js";\r?\n/, "")
     .replace(/^import[\s\S]*?from "\.\/hazard-map\.js";\r?\n/, "")
     .replace(/^import[\s\S]*?from "\.\/map-route-config\.js";\r?\n/, "")
+    .replace(/^import[^\n]*from "\.\.\/\.\.\/api\/api-base\.js";\r?\n/, "")
     .replace('await import("./maplibre-gl.mjs")', "mapLibrary");
   const fetchFixture = async (url) => {
     assert.ok(Object.hasOwn(fixtures, url), `unexpected request: ${url}`);
@@ -71,7 +73,7 @@ for (const mode of ["preview", "api", "eu", "invalid-url"]) test(`map entrypoint
   };
   const window = new EventTarget();
   await vm.runInNewContext(`(async () => { ${source} })()`, {
-    ...roads, ...hazards, ...routeConfig, document, window, AbortController, URLSearchParams,
+    ...roads, ...hazards, ...routeConfig, ...apiBase, document, window, AbortController, URLSearchParams,
     structuredClone, location: {search: mode === "invalid-url"
       ? "?data_pack=eu-nl-de-be-2024&origin=invalid&destination=50.12,8.60" : ""},
     mapLibrary: { Map: MapStub, NavigationControl: class {}, ScaleControl: class {} },
