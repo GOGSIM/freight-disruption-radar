@@ -120,3 +120,19 @@ match the new `joint` records exactly (router 598 files / backend 435 files).
 The two active JSON files are identical to #68's reviewed sets; no previous-scope
 UI record was reintroduced and no fresh capture was needed. See the
 [3 December integration review](../planning/week-17-integration-2026-12-03.md).
+
+## Pending draft recovery candidate, 4 December 2026
+
+After the failed territory-reentry fix, the router set additionally contains
+the whole `p2-pending-recovery-20261204` candidate captured from committed source
+`01caec4b758f6f77f0dd07328881eadcf60bf576`. It uses the same expanded scope,
+including `.dockerignore`:598 files. Only the unified controller and its unified
+test file differ from the expanded-scope `joint` record. The original three
+expanded-scope records remain byte-for-byte unchanged; no previous-scope record
+was reintroduced. The router set now has four records; backend still has the
+original three and selects `joint` (435 files). Pending integration guards remain.
+
+The three-state and identical-to-#68 descriptions in the dated 3 December
+section record that earlier integration. The current router change has its own
+source and [focused evidence](../planning/week-17-pending-recovery-2026-12-04.md);
+it does not imply the backend owner's acceptance or final release approval.
