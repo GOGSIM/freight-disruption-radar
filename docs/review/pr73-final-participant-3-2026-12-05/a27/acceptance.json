@@ -55,20 +55,9 @@
     "Dirty territory switch prompts; cancel retains draft.",
     "EU roads ready: all 162787 features, 20 parts, one canvas; input remains usable.",
     "EU Food filter: 13000 t; Houston switch clears obsolete metrics/layers.",
-    "Final Demo and EU hazard popup includes actual source identity/time; GDACS centroid disclaimer preserved."
+    "Final Demo and EU hazard popup includes actual source identity/time; GDACS centroid disclaimer preserved.",
+    "Attribution link unobstructed with no control rectangle overlap at320/390/768/1280 after final CSS repair."
   ],
-  "fixed_finding": {
-    "before": "hazard-popup-1280.jpg",
-    "after": "hazard-popup-fixed-1280.jpg",
-    "commit": "753b6b9b4c9849ac4ec447b06088dc43148de6b6",
-    "cause": "GeoJSON omitted event provenance used by the existing popup.",
-    "proof": [
-      "popup-before: 2 failed, 16 passed",
-      "popup-after.xml: 26 passed",
-      "popup-fixed.json",
-      "gdacs-popup-fixed.json"
-    ]
-  },
   "limits": [
     "Successful OS fullscreen covered by participant 2 Chrome REG-2; IAB cannot independently establish that OS transition.",
     "Viewport simulation is not physical phone/Safari/Firefox acceptance.",
@@ -89,6 +78,26 @@
       "file": "analytics-768.jpg",
       "sha256": "609941391b94b4cc24fa8e4d5b79d3ba728255089392d481eb22f13984b74936",
       "bytes": 124083
+    },
+    {
+      "file": "attribution-fixed-1280.jpg",
+      "sha256": "fb06bed6b607342f6f88fce55a162676ed839ecdf0188d7b8b61184b45ada93d",
+      "bytes": 182605
+    },
+    {
+      "file": "attribution-fixed-320.jpg",
+      "sha256": "74d18582f9d353f5ad36f1b085b392d3e0aecd66a48dff89785ee3c82825b009",
+      "bytes": 4236
+    },
+    {
+      "file": "attribution-fixed-390.jpg",
+      "sha256": "2b5d302b10cbef15e62a9693840b64a0ce0fc757a3d591f0c3cca8016ff0b5c9",
+      "bytes": 58630
+    },
+    {
+      "file": "attribution-fixed-768.jpg",
+      "sha256": "024726a365ed3bd83a38a8913f6e26419c69d3e78385a42e02a1cc8a440c092f",
+      "bytes": 131564
     },
     {
       "file": "demo-table-390.jpg",
@@ -184,6 +193,34 @@
       "file": "scenarios-768.jpg",
       "sha256": "1bd3ec8c824a9814583ff24774ce5dd853cd3c939389eff7887d4ab03fb56051",
       "bytes": 126981
+    }
+  ],
+  "final_layout_source": "f630880691ab1302c7acbfb9d525a208c332bd5b",
+  "final_layout_evidence": "attribution-fixed.json",
+  "final_candidate": "38f4e6360c1d3d5b21e36d7bd713fb2d9cc3dbfc",
+  "fixed_findings": [
+    {
+      "before": "hazard-popup-1280.jpg",
+      "after": "hazard-popup-fixed-1280.jpg",
+      "commit": "753b6b9b4c9849ac4ec447b06088dc43148de6b6",
+      "cause": "GeoJSON omitted event provenance used by the existing popup.",
+      "proof": [
+        "popup-before: 2 failed, 16 passed",
+        "popup-after.xml: 26 passed",
+        "popup-fixed.json",
+        "gdacs-popup-fixed.json"
+      ]
+    },
+    {
+      "commits": [
+        "c86522a08139f06ad218da535d9e09eb7c653079",
+        "f630880691ab1302c7acbfb9d525a208c332bd5b"
+      ],
+      "finding": "Participant1 P3: route-fit button overlaps OpenStreetMap attribution on mobile; geometric overlap also confirmed on desktop.",
+      "comment": "https://github.com/GOGSIM/freight-disruption-radar/pull/73#issuecomment-7442543680",
+      "change": "Reserve52px bottom clearance in final base/tablet/mobile action rules.",
+      "red": "390px attribution center hit #u-fit; overlap=true.",
+      "green": "320/390/768/1280px: no rectangle overlap, attribution center hits its link, one canvas; actual build;348x2 frontend tests."
     }
   ]
 }

@@ -1,0 +1,190 @@
+{
+  "source": "f630880691ab1302c7acbfb9d525a208c332bd5b",
+  "before": {
+    "width": 390,
+    "overlap": true,
+    "hit": "u-fit"
+  },
+  "after": [
+    {
+      "attribution": {
+        "bottom": 813.3999881744385,
+        "height": 9.600000381469728,
+        "left": 201.9375,
+        "right": 315,
+        "top": 803.7999877929688,
+        "width": 113.0625,
+        "x": 201.9375,
+        "y": 803.7999877929688
+      },
+      "attributionHit": true,
+      "canvas": 1,
+      "controls": [
+        {
+          "id": "u-fit",
+          "rect": {
+            "bottom": 792,
+            "height": 40,
+            "left": 142.15000915527344,
+            "right": 273.77500915527344,
+            "top": 752,
+            "width": 131.625,
+            "x": 142.15000915527344,
+            "y": 752
+          }
+        },
+        {
+          "id": "u-fullscreen",
+          "rect": {
+            "bottom": 792,
+            "height": 40,
+            "left": 281.7749938964844,
+            "right": 309.9999942779541,
+            "top": 752,
+            "width": 28.225000381469727,
+            "x": 281.7749938964844,
+            "y": 752
+          }
+        }
+      ],
+      "hit": "A",
+      "overlap": false,
+      "width": 320
+    },
+    {
+      "attribution": {
+        "bottom": 813.3999881744385,
+        "height": 9.600000381469728,
+        "left": 272.3374938964844,
+        "right": 385.3999938964844,
+        "top": 803.7999877929688,
+        "width": 113.0625,
+        "x": 272.3374938964844,
+        "y": 803.7999877929688
+      },
+      "attributionHit": true,
+      "canvas": 1,
+      "controls": [
+        {
+          "id": "u-fit",
+          "rect": {
+            "bottom": 792,
+            "height": 40,
+            "left": 200.5,
+            "right": 343.3249969482422,
+            "top": 752,
+            "width": 142.8249969482422,
+            "x": 200.5,
+            "y": 752
+          }
+        },
+        {
+          "id": "u-fullscreen",
+          "rect": {
+            "bottom": 792,
+            "height": 40,
+            "left": 351.32501220703125,
+            "right": 380.4000129699707,
+            "top": 752,
+            "width": 29.075000762939453,
+            "x": 351.32501220703125,
+            "y": 752
+          }
+        }
+      ],
+      "hit": "A",
+      "overlap": false,
+      "width": 390
+    },
+    {
+      "attribution": {
+        "bottom": 997.800012588501,
+        "height": 13.600000381469728,
+        "left": 612.25,
+        "right": 763,
+        "top": 984.2000122070312,
+        "width": 150.75,
+        "x": 612.25,
+        "y": 984.2000122070312
+      },
+      "attributionHit": true,
+      "canvas": 1,
+      "controls": [
+        {
+          "id": "u-fit",
+          "rect": {
+            "bottom": 972,
+            "height": 40,
+            "left": 550.0250244140625,
+            "right": 710.0625305175781,
+            "top": 932,
+            "width": 160.03750610351562,
+            "x": 550.0250244140625,
+            "y": 932
+          }
+        },
+        {
+          "id": "u-fullscreen",
+          "rect": {
+            "bottom": 972,
+            "height": 40,
+            "left": 718.0625,
+            "right": 754,
+            "top": 932,
+            "width": 35.9375,
+            "x": 718.0625,
+            "y": 932
+          }
+        }
+      ],
+      "hit": "A",
+      "overlap": false,
+      "width": 768
+    },
+    {
+      "attribution": {
+        "bottom": 773.800012588501,
+        "height": 13.600000381469728,
+        "left": 1124.25,
+        "right": 1275,
+        "top": 760.2000122070312,
+        "width": 150.75,
+        "x": 1124.25,
+        "y": 760.2000122070312
+      },
+      "attributionHit": true,
+      "canvas": 1,
+      "controls": [
+        {
+          "id": "u-fit",
+          "rect": {
+            "bottom": 748,
+            "height": 40,
+            "left": 1062.0250244140625,
+            "right": 1222.062530517578,
+            "top": 708,
+            "width": 160.03750610351562,
+            "x": 1062.0250244140625,
+            "y": 708
+          }
+        },
+        {
+          "id": "u-fullscreen",
+          "rect": {
+            "bottom": 748,
+            "height": 40,
+            "left": 1230.0625,
+            "right": 1266,
+            "top": 708,
+            "width": 35.9375,
+            "x": 1230.0625,
+            "y": 708
+          }
+        }
+      ],
+      "hit": "A",
+      "overlap": false,
+      "width": 1280
+    }
+  ]
+}

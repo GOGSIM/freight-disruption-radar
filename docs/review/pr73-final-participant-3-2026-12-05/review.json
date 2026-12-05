@@ -4,7 +4,7 @@
   "pr": "https://github.com/GOGSIM/freight-disruption-radar/pull/73",
   "accepted_main": "e993b08dfe02575d44a31428f131f633ebbc73a8",
   "tested_candidate": "3a5326ad5accb8c23aecf39e55e0040a43ddf2aa",
-  "runtime_source": "e0526f6d300b1fc52673bcb2fe4b251dbc2c1261",
+  "runtime_source": "f630880691ab1302c7acbfb9d525a208c332bd5b",
   "disposition": "Demonstration and local integration PASS; merge gate CI-3 remains OPEN pending explicit owner permission or exception.",
   "roles": {
     "1": {
@@ -15,7 +15,7 @@
     "2": {
       "UI-2": "PASS: capability-aware default/isolated-policy examples",
       "PERF-2": "PASS with profiled hardware limits",
-      "REG-2": "PASS: published runtime regression plus independent checks here"
+      "REG-2": "PASS: independent final A27 and attribution repair from participant1 follow-up included."
     },
     "3": {
       "BE-3": "PASS",
@@ -40,6 +40,17 @@
       "change": "Bootstrap locks source writes and advances sequence to at least existing max/current sequence; no row/ID rewrite.",
       "red": "Fresh volume max10/sequence1; new allocation2 fails new regression.",
       "green": "Repeat bootstrap and five regressions; rebuilt image on a second empty volume max11/sequence11, five tests."
+    },
+    {
+      "commits": [
+        "c86522a08139f06ad218da535d9e09eb7c653079",
+        "f630880691ab1302c7acbfb9d525a208c332bd5b"
+      ],
+      "finding": "Participant1 P3: route-fit button overlaps OpenStreetMap attribution on mobile; geometric overlap also confirmed on desktop.",
+      "comment": "https://github.com/GOGSIM/freight-disruption-radar/pull/73#issuecomment-7442543680",
+      "change": "Reserve52px bottom clearance in final base/tablet/mobile action rules.",
+      "red": "390px attribution center hit #u-fit; overlap=true.",
+      "green": "320/390/768/1280px: no rectangle overlap, attribution center hits its link, one canvas; actual build;348x2 frontend tests."
     }
   ],
   "tests": {
@@ -93,7 +104,9 @@
       "skipped_DB": 119,
       "subtests": 48,
       "warnings": 4,
-      "environment": "Clean clone from final candidate git bundle, matching native image, network disabled; DB suites separately."
+      "environment": "Clean clone from final candidate git bundle, matching native image, network disabled; DB suites separately.",
+      "source_candidate": "3a5326ad5accb8c23aecf39e55e0040a43ddf2aa",
+      "subsequent_scope": "Only frontend CSS clearance and freeze/evidence; Python/native/backend inputs unchanged."
     },
     "database": {
       "passed": 125,
@@ -119,8 +132,9 @@
         "npm run build"
       ],
       "environment": "Clean git archive, Linux Node24, both API base modes.",
-      "tested_source": "6cd280c",
-      "subsequent_frontend_diff": "empty"
+      "tested_source": "38f4e6360c1d3d5b21e36d7bd713fb2d9cc3dbfc",
+      "subsequent_frontend_diff": "none",
+      "log": "frontend-final.log"
     },
     "cpp": {
       "passed": 60,
@@ -229,5 +243,20 @@
     "Photon": "off",
     "EU": "Full data loaded; 44000t; unavailable capabilities stated explicitly"
   },
-  "merge_action": "Not performed; MR stays Draft until CI decision and owner merge approval."
+  "merge_action": "Not performed; MR stays Draft until CI decision and owner merge approval.",
+  "final_candidate": "38f4e6360c1d3d5b21e36d7bd713fb2d9cc3dbfc",
+  "backend_runtime_source": "e0526f6d300b1fc52673bcb2fe4b251dbc2c1261",
+  "freeze": {
+    "candidate": "pr73-final-20261205-f630880",
+    "backend_files": 437,
+    "router_files": 604,
+    "pending": 0,
+    "require_integrated": "PASS on final candidate",
+    "prior_published_router_candidate": "preserved"
+  },
+  "discussion_review": {
+    "unresolved_inline_threads": 0,
+    "latest_participant1_comment": 7442543680,
+    "known_P3_followups": "JSON body interruption fixed/resolved; inaccessible evidence fixed80188; attribution fixed here."
+  }
 }
