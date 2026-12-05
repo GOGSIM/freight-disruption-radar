@@ -52,11 +52,13 @@ try{
   assert.equal(unreachable.pair.scenario.status,"unreachable");
   assert.ok(unreachable.pair.baseline.comparison.shortest.edge_ids.length);
   assert.equal(await page.locator("#u-baseline-group").isVisible(),true);
-  assert.equal(await page.locator("#u-comparison-group").isVisible(),true);
+  assert.equal(await page.locator("#u-comparison-group").isVisible(),false);
   assert.equal(await page.locator("#u-baseline-results .route-card.reference-card").count(),2);
   assert.equal(await page.locator("#u-baseline-results button").count(),0);
-  assert.equal(await page.locator("#u-comparison-results .route-card").count(),2);
-  checks.push("unreachable scenario preserves two noninteractive baseline cards and two changed-route cards");
+  assert.equal(await page.locator("#u-comparison-results .route-card:visible").count(),0);
+  assert.match(await page.locator("#u-scenario-status").innerText(),/Маршрут между выбранными точками недостижим/);
+  assert.equal(await page.locator("#u-scenario-status").getAttribute("data-state"),"error");
+  checks.push("unreachable scenario preserves the noninteractive baseline, reports failure and hides changed-route choices");
   await reset();await page.locator('[data-view="route"]').click();await page.locator("#u-destination-id").fill("1");const zero=await calculate(()=>page.locator("#u-calculate").click());assert.deepEqual(zero.pair.baseline.comparison.shortest.edge_ids,[]);assert.equal(zero.pair.baseline.comparison.shortest.geometry,null);assert.ok((await page.locator("#u-route-results").innerText()).includes("Нулевой маршрут"));checks.push("same-node route invents no geometry");
   for(const width of[320,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await page.locator("canvas").count(),1);await page.screenshot({path:resolve(output,`workspace-${width}.png`),fullPage:true});}
   assert.deepEqual(errors,[]);await writeFile(resolve(output,"rehearsal.json"),JSON.stringify({status:"ok",frontend,checks,widths:[320,768,1280],scenarioWrites,scenarioId,savedResultId:blocked.resultId,batch:initial.pair.context.batch_fingerprint,graph:initial.pair.context.graph_version},null,2)+"\n");
