@@ -18,6 +18,17 @@ jobs:
           python-version: "3.11"
       - name: Install bootstrap manifest dependencies
         run: python -m pip install "pydantic>=2.13" "PyYAML>=6.0"
+      - name: Select explicit test policy for isolated EU coordinate controls
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          policies = json.loads(Path("backend/tests/fixtures/w16-endpoint-policies.test.json").read_text(encoding="utf-8"))
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write("ROUTING_ENDPOINT_POLICIES_JSON=" + json.dumps(policies) + "\n")
+          PY
       - name: Start and verify both demo modes twice
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

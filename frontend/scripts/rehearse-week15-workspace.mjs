@@ -47,7 +47,16 @@ try{
   assert.equal(manual.pair.baseline.segments.shortest.find(s=>s.edge_id==="103").manual_risk,null);
   await page.locator("#u-scenario-diagnostics").click();await page.locator("#u-about[open]").waitFor();assert.ok((await page.locator("#u-about-content").innerText()).includes("103"));await page.locator("#u-about-close").click();
   checks.push("manual zero survives UI, HTTP and native trace, with segment diagnostics");
-  await reset();await edit("101",true);await edit("107",true);const unreachable=await calculate(()=>page.locator("#u-save").click());assert.equal(unreachable.pair.scenario.status,"unreachable");assert.ok(unreachable.pair.baseline.comparison.shortest.edge_ids.length);assert.equal(await page.locator("#u-scenario-results .route-card").count(),2);checks.push("unreachable scenario preserves baseline");
+  await reset();await edit("101",true);await edit("107",true);
+  const unreachable=await calculate(()=>page.locator("#u-save").click());
+  assert.equal(unreachable.pair.scenario.status,"unreachable");
+  assert.ok(unreachable.pair.baseline.comparison.shortest.edge_ids.length);
+  assert.equal(await page.locator("#u-baseline-group").isVisible(),true);
+  assert.equal(await page.locator("#u-comparison-group").isVisible(),true);
+  assert.equal(await page.locator("#u-baseline-results .route-card.reference-card").count(),2);
+  assert.equal(await page.locator("#u-baseline-results button").count(),0);
+  assert.equal(await page.locator("#u-comparison-results .route-card").count(),2);
+  checks.push("unreachable scenario preserves two noninteractive baseline cards and two changed-route cards");
   await reset();await page.locator('[data-view="route"]').click();await page.locator("#u-destination-id").fill("1");const zero=await calculate(()=>page.locator("#u-calculate").click());assert.deepEqual(zero.pair.baseline.comparison.shortest.edge_ids,[]);assert.equal(zero.pair.baseline.comparison.shortest.geometry,null);assert.ok((await page.locator("#u-route-results").innerText()).includes("Нулевой маршрут"));checks.push("same-node route invents no geometry");
   for(const width of[320,768,1280]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await page.locator("canvas").count(),1);await page.screenshot({path:resolve(output,`workspace-${width}.png`),fullPage:true});}
   assert.deepEqual(errors,[]);await writeFile(resolve(output,"rehearsal.json"),JSON.stringify({status:"ok",frontend,checks,widths:[320,768,1280],scenarioWrites,scenarioId,savedResultId:blocked.resultId,batch:initial.pair.context.batch_fingerprint,graph:initial.pair.context.graph_version},null,2)+"\n");
