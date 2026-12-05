@@ -167,10 +167,13 @@ def snapshot():
         ).fetchall()
         events = conn.execute(
             """SELECT h.id::text AS hazard_id,h.source_record_id,t.code AS hazard_type,
+            t.name,s.code AS source_code,
             h.start_at,h.end_at,h.severity,g.geometry_method,g.confidence,
             ST_AsGeoJSON(g.geom,15)::json AS geometry FROM core.hazard_events h JOIN
             core.hazard_types t ON t.id=h.hazard_type_id JOIN core.hazard_geometries g ON
-            g.hazard_id=h.id AND g.geometry_key='centroid' WHERE h.source_release_id=%s AND
+            g.hazard_id=h.id AND g.geometry_key='centroid'
+            JOIN meta.dataset_releases r ON r.id=h.source_release_id
+            JOIN meta.data_sources s ON s.id=r.source_id WHERE h.source_release_id=%s AND
             g.source_release_id=%s AND h.start_at < %s AND (h.end_at IS NULL OR h.end_at >=
             %s) ORDER BY h.id LIMIT 101""",
             (hr, hr, END, START),

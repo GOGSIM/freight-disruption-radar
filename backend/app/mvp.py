@@ -103,8 +103,15 @@ def snapshot(run_id, freight_release_id, assignment_version, period_start, perio
         ''', graph)
         hazards = layer(conn, '''
             SELECT g.id::text AS geometry_id,g.hazard_id::text,g.geometry_method,g.confidence,
+                   t.name,s.code AS source_code,h.source_record_id,
+                   h.start_at::text,h.end_at::text,
                    ST_AsGeoJSON(g.geom)::json AS geometry,count(*) OVER() AS feature_count
-            FROM core.hazard_geometries g WHERE g.hazard_id=%s ORDER BY g.id
+            FROM core.hazard_geometries g
+            JOIN core.hazard_events h ON h.id=g.hazard_id
+            JOIN core.hazard_types t ON t.id=h.hazard_type_id
+            JOIN meta.dataset_releases r ON r.id=h.source_release_id
+            JOIN meta.data_sources s ON s.id=r.source_id
+            WHERE g.hazard_id=%s ORDER BY g.id
         ''', (context['hazard_id'],))
         zones = layer(conn, '''
             WITH flows AS (

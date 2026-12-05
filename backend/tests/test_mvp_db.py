@@ -56,6 +56,33 @@ def test_mvp_missing_context_and_non_overlapping_period(context):
     assert result['routes']==[]
 
 
+def test_hazard_popup_metadata_matches_the_selected_database_event(context):
+    from fastapi.testclient import TestClient
+    from backend.app.main import create_app
+    from backend.app.routing import RouterRegistry
+
+    result = snapshot(*context)
+    with db.connect() as conn:
+        expected = conn.execute('''
+            SELECT t.name, s.code AS source_code, h.source_record_id,
+                   h.start_at::text, h.end_at::text
+            FROM core.hazard_events h
+            JOIN core.hazard_types t ON t.id=h.hazard_type_id
+            JOIN meta.dataset_releases r ON r.id=h.source_release_id
+            JOIN meta.data_sources s ON s.id=r.source_id WHERE h.id=%s
+        ''', (result['context']['hazard_id'],)).fetchone()
+    app = create_app(router_registry=RouterRegistry.from_data_packs({}))
+    response = TestClient(app).get('/api/v1/mvp', params=dict(
+        run_id=context[0], freight_release_id=context[1], assignment_version=context[2],
+        period_start=context[3].isoformat(), period_end=context[4].isoformat(),
+    ))
+    assert response.status_code == 200, response.text
+    features = response.json()['layers']['hazards']['features']
+    assert features
+    for feature in features:
+        assert {key: feature['properties'][key] for key in expected} == expected
+
+
 def test_map_truncation_never_changes_analytics(context,monkeypatch):
     monkeypatch.setattr('backend.app.mvp.LIMIT',1)
     result=snapshot(*context)

@@ -269,5 +269,8 @@ def test_eu_release_scoped_null_analytics(tmp_path, monkeypatch, damage):
                 assert result.monetary_value is None and result.currency_code is None
                 assert result.layers["zones"].total == 2
                 assert result.layers["hazards"].total == 1
+                hazard = result.layers["hazards"].features[0]["properties"]
+                assert hazard["source_code"] == "gdacs"
+                assert hazard["start_at"] and hazard["source_record_id"]
                 assert result.release_ids["boundaries"] == str(ids["gisco"])
         conn.rollback()
