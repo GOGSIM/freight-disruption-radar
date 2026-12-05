@@ -12052,7 +12052,7 @@
     },
     {
       "accepted_main": "e993b08dfe02575d44a31428f131f633ebbc73a8",
-      "component_sha256": "a3890281268d1590f123c3b33bd81122c15468674e9ae464b6d5d1f71c86f701",
+      "component_sha256": "69eb67db178724132fab7f888545e0cb2ba83f84d36890ac23dead72aee17708",
       "files": {
         ".dockerignore": {
           "bytes": 115,
@@ -14151,8 +14151,8 @@
         },
         "frontend/src/app/unified/styles.css": {
           "bytes": 17295,
-          "git_blob": "ecb79285238e935ebb43adb743a587e23a8237d1",
-          "sha256": "43dc28222d46120d4000cfe91278fa82fd7a54e7a9a5943e08f1c6c099115b61"
+          "git_blob": "1827fe875f67dfe614cc98376b0128a4dc0819aa",
+          "sha256": "c078abb874fab53082fc3f1792b997b425d3ed7598c62d818902d0077f0f50b2"
         },
         "frontend/src/app/unified/ui-messages.js": {
           "bytes": 10931,
@@ -15075,10 +15075,10 @@
           "sha256": "4fe5ebb6d57f4830829f08f06181d06fbf09f7f863925a6b652a7f1e0ff122cd"
         }
       },
-      "id": "pr73-final-20261205-b2fcb94",
+      "id": "pr73-final-20261205-f630880",
       "pending_integrations": [],
-      "source_commit": "b2fcb940168f96c050a0519a13ba60b2287f7ee7",
-      "source_tree": "d6230de328076e82fb47e8e9dba9bc76dc157fa1"
+      "source_commit": "f630880691ab1302c7acbfb9d525a208c332bd5b",
+      "source_tree": "5e05d5b6e676377bd7c2d83b85b088a48a727f5d"
     }
   ],
   "component": "router",
