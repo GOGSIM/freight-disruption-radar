@@ -19,7 +19,7 @@
 /* Reserve distinct map-control rows at every viewport height: attribution,
    route/fullscreen actions, then navigation. No control shares a hit target. */
 .workspace{min-height:240px}
-.map-actions{top:auto;right:14px;bottom:34px;flex-direction:row;align-items:flex-end;max-width:calc(100% - 28px);z-index:3}
+.map-actions{top:auto;right:14px;bottom:52px;flex-direction:row;align-items:flex-end;max-width:calc(100% - 28px);z-index:3}
 .map-actions button{min-height:40px}
 .maplibregl-ctrl-top-right{top:auto!important;bottom:154px!important;right:14px!important;z-index:3}
 .maplibregl-ctrl-top-right .maplibregl-ctrl{margin:0!important}
