@@ -1,0 +1,189 @@
+{
+  "result": "PASS",
+  "method": "Independent visual inspection of all three original images and live browser composition/actions/data; not a pixel-diff claim.",
+  "reference_commit": "05ce675d079b90916c7c5c47800dba3d15b6bdd6",
+  "frontend_source": "80188e7665a13444731a6573cb903991817cba38",
+  "frontend_unchanged_through": "3a5326ad5accb8c23aecf39e55e0040a43ddf2aa",
+  "final_popup_runtime": "e0526f6d300b1fc52673bcb2fe4b251dbc2c1261",
+  "browser": "Desktop IAB Chromium on Windows, viewport overrides 1280x800 / 768x1024 / 390x844, polygon controls also 320 px.",
+  "comparisons": [
+    {
+      "view": "route",
+      "reference": "docs/review/w17-participant-1-2026-12-04/a27/references/route.jpg",
+      "reference_sha256": "ccdcf60dbd1cbf6a916363fb51f9635eda938ccae471cec79cd4e00a951b95a2",
+      "screenshots": [
+        "a27/route-1280.jpg",
+        "a27/route-768.jpg",
+        "a27/route-390.jpg"
+      ],
+      "result": "PASS",
+      "matched": "Header, pack and view navigation; A/B controls, primary action, alternatives, map, legend and route overlays.",
+      "deliberate_differences": "Actual graph distances 3/3.6 km replace illustrative addresses, travel times and numbers. Accessible darker orange is deliberate."
+    },
+    {
+      "view": "scenarios",
+      "reference": "docs/review/w17-participant-1-2026-12-04/a27/references/scenarios.jpg",
+      "reference_sha256": "d9d55b90c726b86eb16d3b888e2536a1d2d340146934a5379bd106dc91483715",
+      "screenshots": [
+        "a27/scenarios-1280.jpg",
+        "a27/scenarios-768.jpg",
+        "a27/scenarios-390.jpg"
+      ],
+      "result": "PASS",
+      "matched": "Context and changes in sidebar; baseline/changed results are separate; calculate, save/share/reset; road closure on map.",
+      "deliberate_differences": "Immutable saved result context requires explicit recalculation after edits. Current source data replaces mock scenario dates and values."
+    },
+    {
+      "view": "analytics",
+      "reference": "docs/review/w17-participant-1-2026-12-04/a27/references/analytics.jpg",
+      "reference_sha256": "9ccb15fcbb7c4112d9c529d95773ab60bf901b25af81e6528534c0b7bc644e0a",
+      "screenshots": [
+        "a27/analytics-1280.jpg",
+        "a27/analytics-768.jpg",
+        "a27/analytics-390.jpg"
+      ],
+      "result": "PASS",
+      "matched": "Filters, KPI summary, map/legend, charts, table and source information. No metrics from the previous pack.",
+      "deliberate_differences": "Real Demo/EU totals 150000/44000 t; EU Food 13000 t; unavailable monetary/risk data explicitly unavailable. No invented current date or impact contour."
+    }
+  ],
+  "additional_checks": [
+    "Default policy[] example calculates IDs 1 to 6: 3000/3600 m.",
+    "Enter on safest card retains focus.",
+    "Invalid edge then edge 101 clears the error; save/recalculate succeeds.",
+    "Mobile draw retains Finish/Cancel/hint; Cancel returns focus to Draw.",
+    "Dirty territory switch prompts; cancel retains draft.",
+    "EU roads ready: all 162787 features, 20 parts, one canvas; input remains usable.",
+    "EU Food filter: 13000 t; Houston switch clears obsolete metrics/layers.",
+    "Final Demo and EU hazard popup includes actual source identity/time; GDACS centroid disclaimer preserved."
+  ],
+  "fixed_finding": {
+    "before": "hazard-popup-1280.jpg",
+    "after": "hazard-popup-fixed-1280.jpg",
+    "commit": "753b6b9b4c9849ac4ec447b06088dc43148de6b6",
+    "cause": "GeoJSON omitted event provenance used by the existing popup.",
+    "proof": [
+      "popup-before: 2 failed, 16 passed",
+      "popup-after.xml: 26 passed",
+      "popup-fixed.json",
+      "gdacs-popup-fixed.json"
+    ]
+  },
+  "limits": [
+    "Successful OS fullscreen covered by participant 2 Chrome REG-2; IAB cannot independently establish that OS transition.",
+    "Viewport simulation is not physical phone/Safari/Firefox acceptance.",
+    "Hardware limits remain explicit in participant 1/2 performance evidence; no claim of zero long tasks on all GPUs."
+  ],
+  "screenshots": [
+    {
+      "file": "analytics-1280.jpg",
+      "sha256": "59b37360ee7d55b75ea9d646ec0c65178f8d4aae39e3dd584413042dbad3a3ad",
+      "bytes": 169327
+    },
+    {
+      "file": "analytics-390.jpg",
+      "sha256": "e9c2bd11b004f42f26bc125722a1b4d41107729eae334461952770c5a5bbe86d",
+      "bytes": 51533
+    },
+    {
+      "file": "analytics-768.jpg",
+      "sha256": "609941391b94b4cc24fa8e4d5b79d3ba728255089392d481eb22f13984b74936",
+      "bytes": 124083
+    },
+    {
+      "file": "demo-table-390.jpg",
+      "sha256": "d2de3896c292818d6188187c98320c1e05e1f51396628207c3a417c87135c0f9",
+      "bytes": 37224
+    },
+    {
+      "file": "drawing-320.jpg",
+      "sha256": "e850facff4528437883d679bf1b50196f609c2bf4c6da9e9fe44a87961a79e06",
+      "bytes": 50200
+    },
+    {
+      "file": "drawing-390.jpg",
+      "sha256": "4dcfb529e6d659604db4dc28ae4c0ec8573acea5d827e44865dbf4f1c1ae016f",
+      "bytes": 61928
+    },
+    {
+      "file": "eu-food-table-1280.jpg",
+      "sha256": "8131d6b32156eaacc06d2c322736d9d711d5ef4da03af13cd234b07bca9528cf",
+      "bytes": 101448
+    },
+    {
+      "file": "eu-loading-1280.jpg",
+      "sha256": "da06886bd20ad449ac5d60d972de07f866dacf95faacd2d079284ae9969b6c48",
+      "bytes": 151381
+    },
+    {
+      "file": "eu-roads-ready-1280.jpg",
+      "sha256": "61810df31ef0bf938c0cbd89d50d69696b3a3d5600693659a73392d9f3085f58",
+      "bytes": 172881
+    },
+    {
+      "file": "gdacs-popup-fixed-1280.jpg",
+      "sha256": "6fd8ea0bc9e726b26c97edf9a4a281413a9eb42dc7f89baa202dfaa2a7273e3b",
+      "bytes": 159672
+    },
+    {
+      "file": "hazard-popup-1280.jpg",
+      "sha256": "bc4591ff1694477b182778996091be3661cd64a2648c797ed7794d7fb96d8fb3",
+      "bytes": 173177
+    },
+    {
+      "file": "hazard-popup-fixed-1280.jpg",
+      "sha256": "665502486ef7608bb0fd5431d5e7a8e22617793b9595d0f0de1b35d852acc0a4",
+      "bytes": 167841
+    },
+    {
+      "file": "houston-cleared-1280.jpg",
+      "sha256": "23aa5bf8a684997c7e9b301b4317d5b3cb1b0581757aef6f3082d039f7781375",
+      "bytes": 129183
+    },
+    {
+      "file": "ready-demo-1280.jpg",
+      "sha256": "d1a59f781bf4631a1be503b0cd251bbeea8d4516353511ff46aab8394257f2e1",
+      "bytes": 181677
+    },
+    {
+      "file": "route-1280.jpg",
+      "sha256": "d1a59f781bf4631a1be503b0cd251bbeea8d4516353511ff46aab8394257f2e1",
+      "bytes": 181677
+    },
+    {
+      "file": "route-390.jpg",
+      "sha256": "2bd81b7f75f5f4e2fed8e626f207f9e10b28f50215e600b7a75f648cfee7cc45",
+      "bytes": 55690
+    },
+    {
+      "file": "route-768.jpg",
+      "sha256": "e6cd75e559482fdf4bc252c2c747d1ffce2d18d1e217033293205d2a34937ec6",
+      "bytes": 134400
+    },
+    {
+      "file": "route-map-390.jpg",
+      "sha256": "086061142316fd4a051e7ba9dec198b4bfc7ed62cb472ed421e996e2751a9602",
+      "bytes": 57016
+    },
+    {
+      "file": "route-risk-1280.jpg",
+      "sha256": "6f420f2c8c2c9bcdfdbd9d98fb1cf3d99dd3a1aaaf72e57942987059b239a2a1",
+      "bytes": 183163
+    },
+    {
+      "file": "scenarios-1280.jpg",
+      "sha256": "af2832990a149a18b81b0c47932d0a52c352aa2a3cd6e2b49a2cee91a5d4e986",
+      "bytes": 176995
+    },
+    {
+      "file": "scenarios-390.jpg",
+      "sha256": "bc04b2edd5ecc4bbc2ac41682a3e6707ba531b917e9570a3c9598da012ad4d3e",
+      "bytes": 54468
+    },
+    {
+      "file": "scenarios-768.jpg",
+      "sha256": "1bd3ec8c824a9814583ff24774ce5dd853cd3c939389eff7887d4ab03fb56051",
+      "bytes": 126981
+    }
+  ]
+}

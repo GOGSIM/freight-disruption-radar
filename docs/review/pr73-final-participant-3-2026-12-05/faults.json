@@ -1,0 +1,73 @@
+{
+  "result": "PASS",
+  "records": [
+    {
+      "case": "before",
+      "path": "/api/v1/scenarios/dc3a24e3-5977-492a-a542-10fb0dd62eac/results/5e74b7b1-1a6b-4dcb-9300-c532b8b44bba",
+      "status": 200,
+      "elapsed_ms": 23.4
+    },
+    {
+      "case": "db-ready",
+      "path": "/health/ready",
+      "status": 503,
+      "elapsed_ms": 4030.7
+    },
+    {
+      "case": "db-risk",
+      "path": "/api/v1/routes/compare",
+      "status": 503,
+      "elapsed_ms": 4032.3
+    },
+    {
+      "case": "db-history",
+      "path": "/api/v1/scenarios/dc3a24e3-5977-492a-a542-10fb0dd62eac/results/5e74b7b1-1a6b-4dcb-9300-c532b8b44bba",
+      "status": 503,
+      "elapsed_ms": 4030.3
+    },
+    {
+      "case": "db-base",
+      "path": "/api/v1/routes/compare",
+      "status": 200,
+      "elapsed_ms": 32.6
+    },
+    {
+      "case": "db-capabilities",
+      "path": "/api/v1/data-packs/dev-mini/capabilities",
+      "status": 200,
+      "elapsed_ms": 1027.9
+    },
+    {
+      "case": "db-restored",
+      "path": "/api/v1/scenarios/dc3a24e3-5977-492a-a542-10fb0dd62eac/results/5e74b7b1-1a6b-4dcb-9300-c532b8b44bba",
+      "status": 200,
+      "elapsed_ms": 48.6
+    },
+    {
+      "case": "risk-restored",
+      "path": "/api/v1/routes/compare",
+      "status": 200,
+      "elapsed_ms": 201.4
+    },
+    {
+      "case": "api-stopped",
+      "status": 504,
+      "body": {
+        "error": {
+          "code": "gateway_timeout",
+          "message": "API upstream timed out",
+          "details": {
+            "source": "gateway"
+          },
+          "request_id": "fault-gateway"
+        }
+      }
+    },
+    {
+      "case": "api-restored",
+      "path": "/api/v1/scenarios/dc3a24e3-5977-492a-a542-10fb0dd62eac/results/5e74b7b1-1a6b-4dcb-9300-c532b8b44bba",
+      "status": 200,
+      "elapsed_ms": 59.3
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "review_date": "2026-12-05",
+  "reviewer_role": "participant-3",
+  "pr": "https://github.com/GOGSIM/freight-disruption-radar/pull/73",
+  "accepted_main": "e993b08dfe02575d44a31428f131f633ebbc73a8",
+  "tested_candidate": "3a5326ad5accb8c23aecf39e55e0040a43ddf2aa",
+  "runtime_source": "e0526f6d300b1fc52673bcb2fe4b251dbc2c1261",
+  "disposition": "Demonstration and local integration PASS; merge gate CI-3 remains OPEN pending explicit owner permission or exception.",
+  "roles": {
+    "1": {
+      "DATA-1": "PASS: versioned Photon v2 positive matrix 4/4; original unreachable kept negative",
+      "MAP-1": "PASS with measured GPU limits",
+      "A27-1": "PASS, independently compared here"
+    },
+    "2": {
+      "UI-2": "PASS: capability-aware default/isolated-policy examples",
+      "PERF-2": "PASS with profiled hardware limits",
+      "REG-2": "PASS: published runtime regression plus independent checks here"
+    },
+    "3": {
+      "BE-3": "PASS",
+      "AUTH-3": "PASS",
+      "INT-3": "PASS",
+      "A27-independent": "PASS",
+      "FREEZE-3": "PASS: backend437/router604 pending0",
+      "CI-3": "OPEN: Actions disabled; no owner exception yet"
+    }
+  },
+  "new_fixes": [
+    {
+      "commit": "753b6b9b4c9849ac4ec447b06088dc43148de6b6",
+      "finding": "Hazard popup missing actual event/source metadata",
+      "change": "Join existing event/type/release/source data; retain source identity and dates in MVP/EU GeoJSON.",
+      "red": "2 failed,16 passed",
+      "green": "26 DB/API tests plus actual browser popup in both packs"
+    },
+    {
+      "commit": "e0526f6d300b1fc52673bcb2fe4b251dbc2c1261",
+      "finding": "Fresh graph source ID10 did not advance identity; later source inserts could collide.",
+      "change": "Bootstrap locks source writes and advances sequence to at least existing max/current sequence; no row/ID rewrite.",
+      "red": "Fresh volume max10/sequence1; new allocation2 fails new regression.",
+      "green": "Repeat bootstrap and five regressions; rebuilt image on a second empty volume max11/sequence11, five tests."
+    }
+  ],
+  "tests": {
+    "junit": {
+      "python-full": {
+        "cases": 931,
+        "failure": 0,
+        "error": 0,
+        "skipped": 119
+      },
+      "db-tests": {
+        "cases": 125,
+        "failure": 0,
+        "error": 0,
+        "skipped": 0
+      },
+      "db-profile-roads": {
+        "cases": 8,
+        "failure": 0,
+        "error": 0,
+        "skipped": 0
+      },
+      "popup-after": {
+        "cases": 26,
+        "failure": 0,
+        "error": 0,
+        "skipped": 0
+      },
+      "source-identity-after": {
+        "cases": 5,
+        "failure": 0,
+        "error": 0,
+        "skipped": 0
+      },
+      "clean-image-db": {
+        "cases": 5,
+        "failure": 0,
+        "error": 0,
+        "skipped": 0
+      },
+      "cpp-tests": {
+        "cases": 60,
+        "failure": 0,
+        "error": 0,
+        "skipped": 0
+      }
+    },
+    "python": {
+      "command": "python -m pytest -q -rs -p no:cacheprovider --durations=12 --junitxml=python-full.xml",
+      "passed": 812,
+      "skipped_DB": 119,
+      "subtests": 48,
+      "warnings": 4,
+      "environment": "Clean clone from final candidate git bundle, matching native image, network disabled; DB suites separately."
+    },
+    "database": {
+      "passed": 125,
+      "deselected_profile_specific": 3,
+      "separate_correct_profiles_passed": 8,
+      "note": "Three cases need Houston/fresh-migration profiles. The 8-case profile overlaps 5 tests: do not sum as unique tests.",
+      "migration_SQL": [
+        "migrated_roads.sql",
+        "migrated_hazards.sql",
+        "migrated_impacts.sql",
+        "migrated_od_routes.sql"
+      ]
+    },
+    "frontend": {
+      "relative": 348,
+      "absolute": 348,
+      "failed": 0,
+      "skipped": 0,
+      "commands": [
+        "npm run lint",
+        "npm run typecheck",
+        "npm test",
+        "npm run build"
+      ],
+      "environment": "Clean git archive, Linux Node24, both API base modes.",
+      "tested_source": "6cd280c",
+      "subsequent_frontend_diff": "empty"
+    },
+    "cpp": {
+      "passed": 60,
+      "sanitizers": [
+        "AddressSanitizer",
+        "UndefinedBehaviorSanitizer"
+      ],
+      "commands": [
+        "cmake -S cpp-router -B build/cpp-audit -DCMAKE_BUILD_TYPE=Debug -DFREIGHT_ROUTER_BUILD_PYTHON_MODULE=OFF -DCMAKE_CXX_FLAGS=\"-fsanitize=address,undefined -fno-omit-frame-pointer\"",
+        "cmake --build build/cpp-audit",
+        "ASAN_OPTIONS=detect_leaks=1 ctest --test-dir build/cpp-audit --output-on-failure"
+      ]
+    },
+    "native_oracle": {
+      "seed": 7412026,
+      "result": "PASS",
+      "graphs": 160,
+      "routes": 5600,
+      "native_calls": 16800
+    },
+    "http": {
+      "requests": 203,
+      "parallel": 72,
+      "unexpected_500": 0,
+      "source": "753b6b9",
+      "subsequent_API_handlers_diff": "empty; only bootstrap sequence repair",
+      "checks": [
+        "identity headers/statuses",
+        "original coordinate inclusive bbox before snap/native",
+        "snap limits",
+        "zero length",
+        "direct/reverse",
+        "finite numeric bounds incl 1e308 ->422",
+        "ML guards",
+        "immutable historical results"
+      ]
+    },
+    "boundary_HTTP": {
+      "file": "boundary-http.json",
+      "source": "6cd280c",
+      "scope": "Real nginx/Uvicorn/raw headers and PostGIS writes/digests; later changes do not modify auth/router/seed."
+    },
+    "recovery": {
+      "file": "recovery.json",
+      "source": "753b6b9",
+      "scope": "Full pinned EU import44000t; repeated bootstrap; exact fingerprints for36 dump/restored tables; historical rows preserved."
+    },
+    "fault_injection": {
+      "file": "faults.json",
+      "dependency_down": 503,
+      "baseline_file_route": 200,
+      "gateway_actual": 504,
+      "after_recovery": 200,
+      "history_unchanged": true
+    },
+    "clean_upgrade": {
+      "file": "startup.json",
+      "fresh_image_regressions": "clean-image-db.xml",
+      "source": "e0526f6d300b1fc52673bcb2fe4b251dbc2c1261",
+      "health_demo_capability_worker_statuses": 200
+    },
+    "dependency_audits": {
+      "pip_known_vulnerabilities": 0,
+      "npm_known_vulnerabilities": 0,
+      "files": [
+        "python-audit.json",
+        "node-audit.json"
+      ]
+    },
+    "Photon": {
+      "repeated_this_run": false,
+      "prior_actual_live_source": "fe4166f",
+      "positive_pairs": "4/4",
+      "prior_report": "docs/review/w17-participant-3-2026-12-04.json",
+      "note": "Geocoder/router/graph unchanged. Current stack keeps provider off and policy[]; do not call offline coordinates new live evidence."
+    }
+  },
+  "performance_review": {
+    "participant1": "docs/review/w17-participant-1-2026-12-04/2026-12-05-followup/performance.json",
+    "participant2": "docs/review/w17-participant-2-2026-12-05/eu-before-after.json",
+    "participant2_8_documents": "max long task253–316 ->96–107ms; loading962–1111 ->2.6–3.6ms; index463–493 ->35–40ms; warm views27–74ms",
+    "remaining_limit": "Participant1 SwiftShader cold WebGL309ms; Metal55–70ms. Not evidence of zero stalls on every machine."
+  },
+  "CI": {
+    "repository_actions_enabled": false,
+    "workflow_default_token": "read",
+    "can_approve_PR": false,
+    "active_workflows": 6,
+    "self_hosted_runners": 0,
+    "CI_LINUX_RUNNER_variable": "absent, hosted defaults",
+    "permission": "Automatic approval review rejected persistent enablement without separate explicit authorization. Owner question pending; no setting changed, no exception inferred.",
+    "remote_green_CI_claimed": false
+  },
+  "preserved": [
+    "main unchanged",
+    "README unchanged",
+    "W16 inventories/checkers unchanged",
+    "production coordinate policy disabled",
+    "Houston/EU ML remains unvalidated where applicable",
+    "no dataset/model/build binaries/secrets added"
+  ],
+  "demo": {
+    "url": "http://127.0.0.1:18230",
+    "default": "Demo -> fill verified example -> Build; IDs1 to6,3/3.6km",
+    "policy": "[]",
+    "Photon": "off",
+    "EU": "Full data loaded; 44000t; unavailable capabilities stated explicitly"
+  },
+  "merge_action": "Not performed; MR stays Draft until CI decision and owner merge approval."
+}

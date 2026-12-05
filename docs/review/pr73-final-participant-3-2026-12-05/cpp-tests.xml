@@ -1,0 +1,543 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Linux-c++"
+	tests="60"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="59a6996fc26a"
+	time="3"
+	timestamp="2026-12-05T18:00:24"
+	>
+	<testcase name="Dijkstra chooses the shortest toy route" classname="Dijkstra chooses the shortest toy route" time="0.0351037" status="run">
+		<properties/>
+		<system-out>Filters: "Dijkstra chooses the shortest toy route"
+Randomness seeded to: 1190598133
+===============================================================================
+All tests passed (5 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Dijkstra returns an empty route for the same node" classname="Dijkstra returns an empty route for the same node" time="0.0312832" status="run">
+		<properties/>
+		<system-out>Filters: "Dijkstra returns an empty route for the same node"
+Randomness seeded to: 1967676263
+===============================================================================
+All tests passed (5 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Dijkstra reports an unreachable target" classname="Dijkstra reports an unreachable target" time="0.0311644" status="run">
+		<properties/>
+		<system-out>Filters: "Dijkstra reports an unreachable target"
+Randomness seeded to: 1421355755
+===============================================================================
+All tests passed (5 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Dijkstra rejects unknown endpoints" classname="Dijkstra rejects unknown endpoints" time="0.0367726" status="run">
+		<properties/>
+		<system-out>Filters: "Dijkstra rejects unknown endpoints"
+Randomness seeded to: 4229809301
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Dijkstra respects directed edges" classname="Dijkstra respects directed edges" time="0.0351584" status="run">
+		<properties/>
+		<system-out>Filters: "Dijkstra respects directed edges"
+Randomness seeded to: 3574718778
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Dijkstra tie-break is deterministic across edge insertion order" classname="Dijkstra tie-break is deterministic across edge insertion order" time="0.0344339" status="run">
+		<properties/>
+		<system-out>Filters: "Dijkstra tie-break is deterministic across edge insertion order"
+Randomness seeded to: 2961304895
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Dijkstra matches the versioned dev-mini route fixture" classname="Dijkstra matches the versioned dev-mini route fixture" time="0.0335212" status="run">
+		<properties/>
+		<system-out>Filters: "Dijkstra matches the versioned dev-mini route fixture"
+Randomness seeded to: 3732211406
+===============================================================================
+All tests passed (6 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="A-star and Dijkstra return the same optimum" classname="A-star and Dijkstra return the same optimum" time="0.0335178" status="run">
+		<properties/>
+		<system-out>Filters: "A-star and Dijkstra return the same optimum"
+Randomness seeded to: 1733252453
+===============================================================================
+All tests passed (6 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="A-star preserves endpoint and unreachable statuses" classname="A-star preserves endpoint and unreachable statuses" time="0.0318589" status="run">
+		<properties/>
+		<system-out>Filters: "A-star preserves endpoint and unreachable statuses"
+Randomness seeded to: 915202056
+===============================================================================
+All tests passed (3 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="scaled Haversine remains admissible for synthetic distances" classname="scaled Haversine remains admissible for synthetic distances" time="0.0404751" status="run">
+		<properties/>
+		<system-out>Filters: "scaled Haversine remains admissible for synthetic distances"
+Randomness seeded to: 1576026187
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="GraphLoader rejects invalid metadata and array shapes" classname="GraphLoader rejects invalid metadata and array shapes" time="0.0357246" status="run">
+		<properties/>
+		<system-out>Filters: "GraphLoader rejects invalid metadata and array shapes"
+Randomness seeded to: 1487005326
+===============================================================================
+All tests passed (6 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="GraphLoader rejects invalid node data" classname="GraphLoader rejects invalid node data" time="0.0348316" status="run">
+		<properties/>
+		<system-out>Filters: "GraphLoader rejects invalid node data"
+Randomness seeded to: 817476106
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="GraphLoader rejects invalid edge data" classname="GraphLoader rejects invalid edge data" time="0.0346126" status="run">
+		<properties/>
+		<system-out>Filters: "GraphLoader rejects invalid edge data"
+Randomness seeded to: 1885301520
+===============================================================================
+All tests passed (8 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="GraphLoader preserves the documented validation order" classname="GraphLoader preserves the documented validation order" time="0.0396296" status="run">
+		<properties/>
+		<system-out>Filters: "GraphLoader preserves the documented validation order"
+Randomness seeded to: 314707308
+===============================================================================
+All tests passed (8 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph stores directed outgoing edges" classname="Graph stores directed outgoing edges" time="0.0327888" status="run">
+		<properties/>
+		<system-out>Filters: "Graph stores directed outgoing edges"
+Randomness seeded to: 2174405410
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph reserve keeps the graph contract unchanged" classname="Graph reserve keeps the graph contract unchanged" time="0.0346729" status="run">
+		<properties/>
+		<system-out>Filters: "Graph reserve keeps the graph contract unchanged"
+Randomness seeded to: 2914803491
+===============================================================================
+All tests passed (3 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph stores outgoing edges in deterministic EdgeId order" classname="Graph stores outgoing edges in deterministic EdgeId order" time="0.0403108" status="run">
+		<properties/>
+		<system-out>Filters: "Graph stores outgoing edges in deterministic EdgeId order"
+Randomness seeded to: 875476498
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph rejects non-positive edge distance" classname="Graph rejects non-positive edge distance" time="0.0317606" status="run">
+		<properties/>
+		<system-out>Filters: "Graph rejects non-positive edge distance"
+Randomness seeded to: 66909276
+===============================================================================
+All tests passed (1 assertion in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph rejects missing endpoints" classname="Graph rejects missing endpoints" time="0.0332395" status="run">
+		<properties/>
+		<system-out>Filters: "Graph rejects missing endpoints"
+Randomness seeded to: 3508421630
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph rejects duplicate node ids" classname="Graph rejects duplicate node ids" time="0.0319129" status="run">
+		<properties/>
+		<system-out>Filters: "Graph rejects duplicate node ids"
+Randomness seeded to: 4168945828
+===============================================================================
+All tests passed (1 assertion in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph rejects duplicate edge ids" classname="Graph rejects duplicate edge ids" time="0.0462936" status="run">
+		<properties/>
+		<system-out>Filters: "Graph rejects duplicate edge ids"
+Randomness seeded to: 748985050
+===============================================================================
+All tests passed (1 assertion in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph rejects invalid edge distances" classname="Graph rejects invalid edge distances" time="0.0407392" status="run">
+		<properties/>
+		<system-out>Filters: "Graph rejects invalid edge distances"
+Randomness seeded to: 1994016537
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Graph rejects invalid edge risks" classname="Graph rejects invalid edge risks" time="0.0432963" status="run">
+		<properties/>
+		<system-out>Filters: "Graph rejects invalid edge risks"
+Randomness seeded to: 3145328284
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="route metrics use the active risk field" classname="route metrics use the active risk field" time="0.0395702" status="run">
+		<properties/>
+		<system-out>Filters: "route metrics use the active risk field"
+Randomness seeded to: 1885930935
+===============================================================================
+All tests passed (9 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="risk field rejects invalid probabilities" classname="risk field rejects invalid probabilities" time="0.041315" status="run">
+		<properties/>
+		<system-out>Filters: "risk field rejects invalid probabilities"
+Randomness seeded to: 621338906
+===============================================================================
+All tests passed (1 assertion in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="empty and unavailable routes expose consistent metrics" classname="empty and unavailable routes expose consistent metrics" time="0.034254" status="run">
+		<properties/>
+		<system-out>Filters: "empty and unavailable routes expose consistent metrics"
+Randomness seeded to: 1836947257
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="risk_lambda_zero" classname="risk_lambda_zero" time="0.0324893" status="run">
+		<properties/>
+		<system-out>Filters: "risk_lambda_zero"
+Randomness seeded to: 3936702804
+===============================================================================
+All tests passed (6 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="risk lambda zero preserves Dijkstra tie-breaking" classname="risk lambda zero preserves Dijkstra tie-breaking" time="0.0375022" status="run">
+		<properties/>
+		<system-out>Filters: "risk lambda zero preserves Dijkstra tie-breaking"
+Randomness seeded to: 859809285
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="high_risk_edge_avoided" classname="high_risk_edge_avoided" time="0.0383517" status="run">
+		<properties/>
+		<system-out>Filters: "high_risk_edge_avoided"
+Randomness seeded to: 3454833481
+===============================================================================
+All tests passed (8 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="dev-mini risk-aware route matches the versioned fixture" classname="dev-mini risk-aware route matches the versioned fixture" time="0.0346983" status="run">
+		<properties/>
+		<system-out>Filters: "dev-mini risk-aware route matches the versioned fixture"
+Randomness seeded to: 2093993779
+===============================================================================
+All tests passed (6 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="partial overlays fall back to immutable base risk" classname="partial overlays fall back to immutable base risk" time="0.043042" status="run">
+		<properties/>
+		<system-out>Filters: "partial overlays fall back to immutable base risk"
+Randomness seeded to: 3381547843
+===============================================================================
+All tests passed (3 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="risk overlays remain scoped to one search" classname="risk overlays remain scoped to one search" time="0.0406352" status="run">
+		<properties/>
+		<system-out>Filters: "risk overlays remain scoped to one search"
+Randomness seeded to: 29229596
+===============================================================================
+All tests passed (5 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="risk-aware routing validates lambda and finite cost" classname="risk-aware routing validates lambda and finite cost" time="0.0367011" status="run">
+		<properties/>
+		<system-out>Filters: "risk-aware routing validates lambda and finite cost"
+Randomness seeded to: 1139477692
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="risk-aware routing preserves endpoint statuses" classname="risk-aware routing preserves endpoint statuses" time="0.0414293" status="run">
+		<properties/>
+		<system-out>Filters: "risk-aware routing preserves endpoint statuses"
+Randomness seeded to: 2037308203
+===============================================================================
+All tests passed (8 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Dijkstra preserves sparse road IDs and ordered edge metrics" classname="Dijkstra preserves sparse road IDs and ordered edge metrics" time="0.0332023" status="run">
+		<properties/>
+		<system-out>Filters: "Dijkstra preserves sparse road IDs and ordered edge metrics"
+Randomness seeded to: 2202114177
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="Road graph routing respects one-way and disconnected components" classname="Road graph routing respects one-way and disconnected components" time="0.0310025" status="run">
+		<properties/>
+		<system-out>Filters: "Road graph routing respects one-way and disconnected components"
+Randomness seeded to: 10322914
+===============================================================================
+All tests passed (7 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="the C++ routing skeleton links and stores an edge" classname="the C++ routing skeleton links and stores an edge" time="0.0304903" status="run">
+		<properties/>
+		<system-out>Filters: "the C++ routing skeleton links and stores an edge"
+Randomness seeded to: 1055398027
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="GraphSnapshot exposes the agreed typed batch boundary" classname="GraphSnapshot exposes the agreed typed batch boundary" time="0.0298439" status="run">
+		<properties/>
+		<system-out>Filters: "GraphSnapshot exposes the agreed typed batch boundary"
+Randomness seeded to: 111491573
+===============================================================================
+All tests passed (9 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="GraphLoader exposes the agreed public signature" classname="GraphLoader exposes the agreed public signature" time="0.0308153" status="run">
+		<properties/>
+		<system-out>Filters: "GraphLoader exposes the agreed public signature"
+Randomness seeded to: 2641660630
+===============================================================================
+All tests passed (1 assertion in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="GraphLoadError preserves its code and index" classname="GraphLoadError preserves its code and index" time="0.0312139" status="run">
+		<properties/>
+		<system-out>Filters: "GraphLoadError preserves its code and index"
+Randomness seeded to: 806528762
+===============================================================================
+All tests passed (3 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="all router objectives preserve empty invalid unreachable and zero results" classname="all router objectives preserve empty invalid unreachable and zero results" time="0.0421169" status="run">
+		<properties/>
+		<system-out>Filters: "all router objectives preserve empty invalid unreachable and zero results"
+Randomness seeded to: 1172585359
+===============================================================================
+All tests passed (147 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="tiny finite distances retain their weighted risk" classname="tiny finite distances retain their weighted risk" time="0.050245" status="run">
+		<properties/>
+		<system-out>Filters: "tiny finite distances retain their weighted risk"
+Randomness seeded to: 41703795
+===============================================================================
+All tests passed (9 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="reconstruction never returns nonfinite distance after rounding" classname="reconstruction never returns nonfinite distance after rounding" time="0.0441149" status="run">
+		<properties/>
+		<system-out>Filters: "reconstruction never returns nonfinite distance after rounding"
+Randomness seeded to: 422714035
+===============================================================================
+All tests passed (12 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="scenario owns blocked directions and explicit zero overrides" classname="scenario owns blocked directions and explicit zero overrides" time="0.0410946" status="run">
+		<properties/>
+		<system-out>Filters: "scenario owns blocked directions and explicit zero overrides"
+Randomness seeded to: 765394749
+===============================================================================
+All tests passed (9 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="scenario status, target set and objective invariants" classname="scenario status, target set and objective invariants" time="0.040901" status="run">
+		<properties/>
+		<system-out>Filters: "scenario status\, target set and objective invariants"
+Randomness seeded to: 2229492417
+===============================================================================
+All tests passed (14 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="simultaneous scenarios share a const graph without leaking request state" classname="simultaneous scenarios share a const graph without leaking request state" time="0.0540291" status="run">
+		<properties/>
+		<system-out>Filters: "simultaneous scenarios share a const graph without leaking request state"
+Randomness seeded to: 3493931323
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="snapshot identity owns its strings and manual graphs have no invented identity" classname="snapshot identity owns its strings and manual graphs have no invented identity" time="0.0387678" status="run">
+		<properties/>
+		<system-out>Filters: "snapshot identity owns its strings and manual graphs have no invented identity"
+Randomness seeded to: 3762979090
+===============================================================================
+All tests passed (5 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="the same algorithms accept global coordinates and independent graph versions" classname="the same algorithms accept global coordinates and independent graph versions" time="0.0447741" status="run">
+		<properties/>
+		<system-out>Filters: "the same algorithms accept global coordinates and independent graph versions"
+Randomness seeded to: 3870663214
+===============================================================================
+All tests passed (45 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="endpoint target sets agree with an exhaustive single-target oracle" classname="endpoint target sets agree with an exhaustive single-target oracle" time="0.0482042" status="run">
+		<properties/>
+		<system-out>Filters: "endpoint target sets agree with an exhaustive single-target oracle"
+Randomness seeded to: 3776164794
+===============================================================================
+All tests passed (127 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="request-scoped blocked edges change route without mutating graph" classname="request-scoped blocked edges change route without mutating graph" time="0.0415166" status="run">
+		<properties/>
+		<system-out>Filters: "request-scoped blocked edges change route without mutating graph"
+Randomness seeded to: 4127284224
+===============================================================================
+All tests passed (4 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="blocked edge wins over risk override" classname="blocked edge wins over risk override" time="0.0422529" status="run">
+		<properties/>
+		<system-out>Filters: "blocked edge wins over risk override"
+Randomness seeded to: 1555771645
+===============================================================================
+All tests passed (1 assertion in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="W14 physical target-set searches match independent directed oracle" classname="W14 physical target-set searches match independent directed oracle" time="0.966666" status="run">
+		<properties/>
+		<system-out>Filters: "W14 physical target-set searches match independent directed oracle"
+Randomness seeded to: 758777498
+===============================================================================
+All tests passed (108576 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="W14 model manual blocked objectives match independent oracle" classname="W14 model manual blocked objectives match independent oracle" time="0.830829" status="run">
+		<properties/>
+		<system-out>Filters: "W14 model manual blocked objectives match independent oracle"
+Randomness seeded to: 2044212265
+===============================================================================
+All tests passed (104264 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="diagnostics shares the oracle model while keeping scenario zero separate" classname="diagnostics shares the oracle model while keeping scenario zero separate" time="0.0321988" status="run">
+		<properties/>
+		<system-out>Filters: "diagnostics shares the oracle model while keeping scenario zero separate"
+Randomness seeded to: 594943922
+===============================================================================
+All tests passed (12 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="diagnostics blocking never leaks into baseline and trace" classname="diagnostics blocking never leaks into baseline and trace" time="0.0343048" status="run">
+		<properties/>
+		<system-out>Filters: "diagnostics blocking never leaks into baseline and trace"
+Randomness seeded to: 79460131
+===============================================================================
+All tests passed (5 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="diagnostics partial empty zero target and validation" classname="diagnostics partial empty zero target and validation" time="0.0332716" status="run">
+		<properties/>
+		<system-out>Filters: "diagnostics partial empty zero target and validation"
+Randomness seeded to: 4021749596
+===============================================================================
+All tests passed (11 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="diagnostics simultaneous comparisons own independent overlays" classname="diagnostics simultaneous comparisons own independent overlays" time="0.0355589" status="run">
+		<properties/>
+		<system-out>Filters: "diagnostics simultaneous comparisons own independent overlays"
+Randomness seeded to: 1102090743
+===============================================================================
+All tests passed (3 assertions in 1 test case)
+
+</system-out>
+	</testcase>
+	<testcase name="routing_benchmark_sanity" classname="routing_benchmark_sanity" time="0.022046" status="run">
+		<properties/>
+		<system-out>format=freight-router-benchmark-v1 dataset=synthetic-two-corridors-v1 nodes=60 edges=60 overlay_edges=11 source=0 target=11 iterations=3 warmup=1 lambda=2 build=debug compiler=gcc-14.2.0
+algorithm,median_us,p95_us,expanded_nodes,distance_m,weighted_risk,max_edge_risk
+dijkstra,532.473,647.273,47,1100,0.8999999762,0.8999999762
+astar,257.841,365.785,12,1100,0.8999999762,0.8999999762
+risk_aware,384.395,584.334,39,1755,0.05000000075,0.05000000075
+</system-out>
+	</testcase>
+	<testcase name="routing_benchmark_rejects_zero_iterations" classname="routing_benchmark_rejects_zero_iterations" time="0.00913892" status="run">
+		<properties/>
+		<system-out>benchmark error: invalid or excessive benchmark dimensions/iterations/lambda
+</system-out>
+	</testcase>
+	<testcase name="routing_benchmark_rejects_cost_overflow" classname="routing_benchmark_rejects_cost_overflow" time="0.0408117" status="run">
+		<properties/>
+		<system-out>benchmark error: route objective cost must remain finite
+</system-out>
+	</testcase>
+</testsuite>

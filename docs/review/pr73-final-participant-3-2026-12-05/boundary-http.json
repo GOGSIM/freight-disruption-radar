@@ -1,0 +1,34 @@
+{
+  "evidence": "Actual raw HTTP PUT through nginx and Uvicorn, PostGIS read/write, no mocked handler",
+  "result": "PASS",
+  "upgrade_get_demo_state_status": 200,
+  "unauthorized_writes": false,
+  "authorized_put_status": 200,
+  "custom_route_survives_repeat_seed": true,
+  "records": [
+    {
+      "case": "invalid-admin-0",
+      "status": 401
+    },
+    {
+      "case": "invalid-admin-1",
+      "status": 401
+    },
+    {
+      "case": "invalid-admin-2",
+      "status": 401
+    },
+    {
+      "case": "invalid-admin-3",
+      "status": 401
+    },
+    {
+      "case": "invalid-admin-4",
+      "status": 401
+    },
+    {
+      "case": "invalid-admin-5",
+      "status": 401
+    }
+  ]
+}
