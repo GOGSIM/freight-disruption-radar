@@ -1,0 +1,768 @@
+{
+  "date": "2026-12-05",
+  "participant": 3,
+  "pull_request": 73,
+  "reviewed_head": "53401dfb0959c2b1a04120ecbef630aed3ef7589",
+  "corrected_source": "6e87b003e495564872419ed0e97135c06b67dfee",
+  "scope": "Independent browser A27 composition, actions, responsive layout and factual data review",
+  "overall": "PARTIAL: written composition criteria exercised; original-reference comparison blocked",
+  "references": {
+    "written_criteria": "docs/planning/week-17-unified-product-plan.md:236-267 and A27 row",
+    "available": "Participant-1 current UI screenshots and reports; user screenshots showing current UI and defects",
+    "missing": "Original three Route/Scenarios/Analytics designer reference images or accessible canonical links",
+    "search": "Current repository image/reference inventory, referenced planning/review documents and PR73 discussion reviewed. PR69/71 descriptions and all fetched discussion comments contain no embedded image/attachment links for the originals. Available images are current UI evidence, not the originals.",
+    "consequence": "Cannot honestly certify visual correspondence to unavailable originals; A27 checkbox remains open. Written criteria review is not a waiver of reference comparison."
+  },
+  "environment": {
+    "browser": "Desktop Chromium through Codex in-app browser; actual screenshots and DOM/accessibility observations",
+    "stack": "Owned isolated fdr-pr73-p3 Compose, real nginx/API/PostGIS/native C++; pinned EU data previously imported",
+    "policy": "Default endpoint policies []; Photon off throughout this A27 session",
+    "viewports": [
+      "1280x800: all three views",
+      "768x1024: all three views",
+      "390x844: all three views, map/drawing/dialogs",
+      "320x844: analytics/drawing/about",
+      "1440x900: EU analytics/table"
+    ],
+    "no_claim": "No Safari/Firefox/physical phone test or pixel-perfect original-reference comparison"
+  },
+  "findings": [
+    {
+      "id": "A27-P3-contrast",
+      "status": "FIXED",
+      "commit": "6e87b00",
+      "file": "frontend/src/features/unified-analytics/analytics-view.css",
+      "before": "Active reload action: white 12px/400 text on rgb(250,133,11), contrast 2.492687:1",
+      "after": "Uses common --accent with #c94b12 fallback, white 14px/600 text, contrast 4.668050:1; darker hover",
+      "verification": "Actual computed styles in rebuilt browser; WCAG relative luminance calculation; new 1280/768/390/320 screenshots; Node24 tests/build"
+    },
+    {
+      "id": "UI-2",
+      "status": "EXISTING_OPEN",
+      "owner": 2,
+      "reproduction": "Default policy[] -> Demo -> checked example -> Build: coordinates filled but coordinate snapping is not configured. ID 1->6 works.",
+      "expected_fix": "Capabilities-aware supported Demo action/ID example without silently enabling test coordinate policy; test null and isolated configured policy.",
+      "evidence": "default-example-error-1280.jpg",
+      "scope": "Retested and reported; separate participant-2 runtime task not changed by contrast fix."
+    }
+  ],
+  "criteria": [
+    {
+      "area": "Header/navigation",
+      "result": "PASS",
+      "evidence": "One header with pack, three views and About. All accessible at tested widths; wraps on narrow screens."
+    },
+    {
+      "area": "Sidebar/map composition",
+      "result": "PASS",
+      "evidence": "Desktop sidebar320px with own scroll; tablet290px; narrow drawer collapses, fit action exposes map. No document horizontal overflow in recorded states."
+    },
+    {
+      "area": "Style/readability",
+      "result": "PASS_AFTER_FIX",
+      "evidence": "Light surfaces, shared action accent; discovered active-action contrast fixed. This is not a complete automated accessibility certification."
+    },
+    {
+      "area": "Route priorities",
+      "result": "PASS_WITH_UI2_EXCEPTION",
+      "evidence": "Working ID1->6 returns3km/3.6km; selected orange route, alternative/road styles and legend visible. Default coordinate example separately fails UI-2."
+    },
+    {
+      "area": "Scenario baseline/changes",
+      "result": "PASS",
+      "evidence": "Closure101, original3km vs saved3.6km; red dashed closure remains visible over the line; baseline section is separate from selectable changed variants. Reload reads saved result and exposes explicit new-baseline action."
+    },
+    {
+      "area": "Mobile polygon",
+      "result": "PASS",
+      "evidence": "390/320: Close polygon, Cancel and hint visible; finish disabled with zero vertices; Cancel returns focus to Draw."
+    },
+    {
+      "area": "Analytics figures/filter/table",
+      "result": "PASS",
+      "evidence": "Demo DB150000t and100% coverage; EU44000t, Food13000t in summary and table; unknown monetary value rendered as No data,3GDACS centroids with limitations."
+    },
+    {
+      "area": "Territory isolation",
+      "result": "PASS",
+      "evidence": "Houston clears Demo/EU metrics and layers, explains unavailable freight analytics; no substitute Demo numbers."
+    },
+    {
+      "area": "Provenance/keyboard",
+      "result": "PASS",
+      "evidence": "Synthetic badges and actual source/period limitations visible. Detail table/About open as dialogs; Escape closes and returns focus to invoking control. OSM attribution visible."
+    },
+    {
+      "area": "Fullscreen/zoom separation",
+      "result": "PARTIAL_ENVIRONMENT",
+      "evidence": "320px DOM rectangles do not overlap: zoom-out y689,h40; fullscreen y770,h40. Fullscreen invocation produced controlled browser-denied message in IAB. Successful OS fullscreen transition not claimed."
+    },
+    {
+      "area": "Original reference correspondence",
+      "result": "BLOCKED_MISSING_REFERENCES",
+      "evidence": "No original three images available; current screenshots and written criteria are insufficient for exact reference signoff."
+    }
+  ],
+  "regression": {
+    "source": "6e87b00",
+    "node": 24,
+    "relative_api_passed": 334,
+    "absolute_api_passed": 334,
+    "failed": 0,
+    "skipped": 0,
+    "lint": "PASS",
+    "typecheck": "PASS",
+    "build": "PASS both API configurations",
+    "method": "Clean git archive into Linux Node24 container, generated /api/v1 and absolute API URL, existing frontend suite; rebuilt real nginx frontend",
+    "limits": "CSS-only runtime change; prior Python/native/DB results were not relabelled as a new backend run. Remote CI not run or enabled."
+  },
+  "freeze": {
+    "candidate": "pr73-a27-20261205-6e87b00",
+    "source": "6e87b003e495564872419ed0e97135c06b67dfee",
+    "backend_files": 437,
+    "router_files": 600,
+    "require_integrated": "PASS both components; integrity, not release approval"
+  },
+  "layout_observations": [
+    {
+      "name": "route-1280",
+      "viewport": {
+        "height": 800,
+        "width": 1280
+      },
+      "document": {
+        "scrollWidth": 1280,
+        "width": 1280
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 736,
+        "height": 736,
+        "scrollHeight": 1155,
+        "width": 320,
+        "x": 0,
+        "y": 64
+      }
+    },
+    {
+      "name": "route-top-1280",
+      "viewport": {
+        "height": 800,
+        "width": 1280
+      },
+      "document": {
+        "scrollWidth": 1280,
+        "width": 1280
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 736,
+        "height": 736,
+        "scrollHeight": 1155,
+        "width": 320,
+        "x": 0,
+        "y": 64
+      }
+    },
+    {
+      "name": "route-768",
+      "viewport": {
+        "height": 1024,
+        "width": 768
+      },
+      "document": {
+        "scrollWidth": 768,
+        "width": 768
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 924,
+        "height": 924,
+        "scrollHeight": 1188,
+        "width": 290,
+        "x": 0,
+        "y": 100
+      }
+    },
+    {
+      "name": "route-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 1150,
+        "width": 300,
+        "x": 0,
+        "y": 184
+      }
+    },
+    {
+      "name": "route-map-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 0,
+        "height": 0,
+        "scrollHeight": 0,
+        "width": 0,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "name": "fullscreen-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 0,
+        "height": 0,
+        "scrollHeight": 0,
+        "width": 0,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "name": "scenarios-1280",
+      "viewport": {
+        "height": 800,
+        "width": 1280
+      },
+      "document": {
+        "scrollWidth": 1280,
+        "width": 1280
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 736,
+        "height": 736,
+        "scrollHeight": 1765,
+        "width": 320,
+        "x": 0,
+        "y": 64
+      }
+    },
+    {
+      "name": "scenarios-768",
+      "viewport": {
+        "height": 1024,
+        "width": 768
+      },
+      "document": {
+        "scrollWidth": 768,
+        "width": 768
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 924,
+        "height": 924,
+        "scrollHeight": 1868,
+        "width": 290,
+        "x": 0,
+        "y": 100
+      }
+    },
+    {
+      "name": "scenarios-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 1768,
+        "width": 300,
+        "x": 0,
+        "y": 184
+      }
+    },
+    {
+      "name": "drawing-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 0,
+        "height": 0,
+        "scrollHeight": 0,
+        "width": 0,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "name": "drawing-320",
+      "viewport": {
+        "height": 844,
+        "width": 320
+      },
+      "document": {
+        "scrollWidth": 320,
+        "width": 320
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 0,
+        "height": 0,
+        "scrollHeight": 0,
+        "width": 0,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "name": "analytics-1280",
+      "viewport": {
+        "height": 800,
+        "width": 1280
+      },
+      "document": {
+        "scrollWidth": 1280,
+        "width": 1280
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 736,
+        "height": 736,
+        "scrollHeight": 1329,
+        "width": 320,
+        "x": 0,
+        "y": 64
+      }
+    },
+    {
+      "name": "analytics-768",
+      "viewport": {
+        "height": 1024,
+        "width": 768
+      },
+      "document": {
+        "scrollWidth": 768,
+        "width": 768
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 924,
+        "height": 924,
+        "scrollHeight": 1329,
+        "width": 290,
+        "x": 0,
+        "y": 100
+      }
+    },
+    {
+      "name": "analytics-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 1313,
+        "width": 300,
+        "x": 0,
+        "y": 184
+      }
+    },
+    {
+      "name": "demo-table-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 1313,
+        "width": 300,
+        "x": 0,
+        "y": 184
+      }
+    },
+    {
+      "name": "eu-analytics-1440",
+      "viewport": {
+        "height": 900,
+        "width": 1440
+      },
+      "document": {
+        "scrollWidth": 1440,
+        "width": 1440
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 836,
+        "height": 836,
+        "scrollHeight": 1036,
+        "width": 320,
+        "x": 0,
+        "y": 64
+      }
+    },
+    {
+      "name": "eu-food-table-1440",
+      "viewport": {
+        "height": 900,
+        "width": 1440
+      },
+      "document": {
+        "scrollWidth": 1440,
+        "width": 1440
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 836,
+        "height": 836,
+        "scrollHeight": 980,
+        "width": 320,
+        "x": 0,
+        "y": 64
+      }
+    },
+    {
+      "name": "eu-food-table-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 964,
+        "width": 300,
+        "x": 0,
+        "y": 184
+      }
+    },
+    {
+      "name": "houston-empty-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 575,
+        "width": 300,
+        "x": 0,
+        "y": 184
+      }
+    },
+    {
+      "name": "analytics-after-1280",
+      "viewport": {
+        "height": 800,
+        "width": 1280
+      },
+      "document": {
+        "scrollWidth": 1280,
+        "width": 1280
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 736,
+        "height": 736,
+        "scrollHeight": 1329,
+        "width": 320,
+        "x": 0,
+        "y": 64
+      }
+    },
+    {
+      "name": "analytics-after-768",
+      "viewport": {
+        "height": 1024,
+        "width": 768
+      },
+      "document": {
+        "scrollWidth": 768,
+        "width": 768
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 924,
+        "height": 924,
+        "scrollHeight": 1329,
+        "width": 290,
+        "x": 0,
+        "y": 100
+      }
+    },
+    {
+      "name": "analytics-after-390",
+      "viewport": {
+        "height": 844,
+        "width": 390
+      },
+      "document": {
+        "scrollWidth": 390,
+        "width": 390
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 1313,
+        "width": 300,
+        "x": 0,
+        "y": 184
+      }
+    },
+    {
+      "name": "analytics-after-320",
+      "viewport": {
+        "height": 844,
+        "width": 320
+      },
+      "document": {
+        "scrollWidth": 320,
+        "width": 320
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 1313,
+        "width": 280,
+        "x": 0,
+        "y": 184
+      }
+    },
+    {
+      "name": "about-320",
+      "viewport": {
+        "height": 844,
+        "width": 320
+      },
+      "document": {
+        "scrollWidth": 320,
+        "width": 320
+      },
+      "canvas": 1,
+      "header": 1,
+      "panel": {
+        "clientHeight": 575,
+        "height": 576,
+        "scrollHeight": 1313,
+        "width": 280,
+        "x": 0,
+        "y": 184
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "route-1280.jpg",
+      "source": "53401df",
+      "bytes": 181152,
+      "sha256": "11705cbf919cd252d806af78a750c792a8819b964e253f84cf2083d77eae663d"
+    },
+    {
+      "file": "route-768.jpg",
+      "source": "53401df",
+      "bytes": 132218,
+      "sha256": "aeff93f84333de6685c4d286c411cbb4f3d22863ff38af877dbcf8a16432b14b"
+    },
+    {
+      "file": "route-390.jpg",
+      "source": "53401df",
+      "bytes": 54775,
+      "sha256": "601925724f6680f4041bbe755ced46f310a41d4746d3d529f8bce1f08e2f35ed"
+    },
+    {
+      "file": "route-map-390.jpg",
+      "source": "53401df",
+      "bytes": 61458,
+      "sha256": "c108b93d5597578d8d697252d02f22516ed1d156972ef819643fbd291543da22"
+    },
+    {
+      "file": "scenarios-1280.jpg",
+      "source": "53401df",
+      "bytes": 169153,
+      "sha256": "346f458c262f78d6ff73dba28f8e41462306bea9929f8e363b1d4e463e41f0d5"
+    },
+    {
+      "file": "scenarios-768.jpg",
+      "source": "53401df",
+      "bytes": 124834,
+      "sha256": "582a8574912471b19f3c380932de721a28ed4d4115de07f7eacc5c8122e25e23"
+    },
+    {
+      "file": "scenarios-390.jpg",
+      "source": "53401df",
+      "bytes": 54240,
+      "sha256": "846decebd89a9b9bd13f28d8f77f399d0c5ba180e138ca7f4fa6120350f67be8"
+    },
+    {
+      "file": "analytics-after-1280.jpg",
+      "source": "6e87b00",
+      "bytes": 168585,
+      "sha256": "cd73080bf6d74f4e830ba3394758203a6ed92cb1018519e5c1cf7f3dd3726fc5"
+    },
+    {
+      "file": "analytics-after-768.jpg",
+      "source": "6e87b00",
+      "bytes": 122726,
+      "sha256": "e6140a6d3a3b4bfee5b58d229e5c572d7b1736ca6bf172bdb8aeecf2e515e9c3"
+    },
+    {
+      "file": "analytics-after-390.jpg",
+      "source": "6e87b00",
+      "bytes": 51521,
+      "sha256": "a85e7866f1f4f0c821b0445cf02b22c551eb5a8ae2336e9186e071bc820454aa"
+    },
+    {
+      "file": "analytics-after-320.jpg",
+      "source": "6e87b00",
+      "bytes": 41513,
+      "sha256": "57e7f2bff692e9fbea014968598915de672f13fd40fc0d856545222ee909506d"
+    },
+    {
+      "file": "analytics-1280.jpg",
+      "source": "53401df",
+      "bytes": 161037,
+      "sha256": "741e7aebdaea57afe7a94f282e6d272678108ffc2015e941557cb2e963c97a67"
+    },
+    {
+      "file": "drawing-390.jpg",
+      "source": "53401df",
+      "bytes": 60901,
+      "sha256": "0b15ffedc445c997d82288976bb2c0915a503b5e88070dbef2722aa1c930487a"
+    },
+    {
+      "file": "drawing-320.jpg",
+      "source": "53401df",
+      "bytes": 50112,
+      "sha256": "50320ff79de1de9896ed941607d5a52f2b59140900e3f464113ec8c361570da4"
+    },
+    {
+      "file": "demo-table-390.jpg",
+      "source": "53401df",
+      "bytes": 35677,
+      "sha256": "1fffe61267e79a30859959f6e391b2f20ecbef1e9ded1cfd3c35ceac19bb2ef4"
+    },
+    {
+      "file": "eu-analytics-1440.jpg",
+      "source": "53401df",
+      "bytes": 164350,
+      "sha256": "2eabf0a29de83c688217ae65d4a22a82423d17442d891116483afd47d4231947"
+    },
+    {
+      "file": "eu-food-table-1440.jpg",
+      "source": "53401df",
+      "bytes": 114593,
+      "sha256": "908795d54e44c5dae8c7862d72fe9d9d498e9e6575d3fb6f93073ad5cdde2698"
+    },
+    {
+      "file": "eu-food-table-390.jpg",
+      "source": "53401df",
+      "bytes": 36890,
+      "sha256": "1dfb747070639acf785dedf35c3931f459bec63589f9bc3982adc06d4218c020"
+    },
+    {
+      "file": "houston-empty-390.jpg",
+      "source": "53401df",
+      "bytes": 48405,
+      "sha256": "a67677f0f24f49007f3139caee6c2609700255d68b8412fac00f26eb835fb851"
+    },
+    {
+      "file": "about-320.jpg",
+      "source": "6e87b00",
+      "bytes": 55211,
+      "sha256": "9b120c642e0ddb21330d7276f939e9a62a5996c57182a8edec1604906321b819"
+    },
+    {
+      "file": "default-example-error-1280.jpg",
+      "source": "53401df",
+      "bytes": 181093,
+      "sha256": "0bbf493a3fb98ceac85af01d2831662125d6b850a408475a1912a37b1b7b5a2f"
+    }
+  ],
+  "team_status": "A27 remains partial until original-reference comparison. UI-2/PERF-2/REG-2 and CI gates remain separate. This report does not approve merging.",
+  "unchanged": [
+    "README",
+    "main",
+    "production policy",
+    "routing/data/model semantics",
+    "historical W16 inventories"
+  ]
+}
