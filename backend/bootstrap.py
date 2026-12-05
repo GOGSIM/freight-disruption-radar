@@ -158,6 +158,17 @@ def main() -> int:
     }
     with psycopg.connect(database_url) as connection:
         with connection.cursor() as cursor:
+            # The graph loader inserts its pinned source ID explicitly, which
+            # does not advance PostgreSQL's identity sequence. Synchronize before
+            # future source inserts, preserving an already advanced counter.
+            cursor.execute('LOCK TABLE meta.data_sources IN SHARE ROW EXCLUSIVE MODE')
+            cursor.execute("""
+                select setval(
+                    pg_get_serial_sequence('meta.data_sources', 'id'),
+                    greatest((select max(id) from meta.data_sources),
+                             (select last_value from meta.data_sources_id_seq))
+                )
+            """)
             cursor.execute(
                 """
                 insert into core.hazard_types(code, name)

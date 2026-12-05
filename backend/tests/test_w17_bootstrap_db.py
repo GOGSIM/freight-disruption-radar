@@ -1,6 +1,7 @@
 """Repeat-bootstrap identity regression on the disposable, bootstrapped application DB."""
 
 import os
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -12,6 +13,17 @@ pytestmark = pytest.mark.skipif(
     os.getenv("WEEK8_DISPOSABLE_TEST_DB") != "1" or not db.is_configured(),
     reason="Requires the dedicated migrated/bootstrapped W17 application database",
 )
+
+
+def test_bootstrap_source_identity_allocates_after_pinned_graph_source():
+    with psycopg.connect(db.database_url()) as connection:
+        with connection.transaction(force_rollback=True):
+            highest = connection.execute('SELECT max(id) FROM meta.data_sources').fetchone()[0]
+            inserted = connection.execute(
+                "INSERT INTO meta.data_sources(code,name) VALUES (%s,'Identity regression') RETURNING id",
+                ('w17-source-' + uuid4().hex,),
+            ).fetchone()[0]
+            assert inserted > highest, 'Bootstrap must advance identity past the pinned graph source'
 
 
 def test_existing_freight_source_reuses_identity_without_consuming_sequence():
