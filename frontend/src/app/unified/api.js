@@ -1,6 +1,7 @@
 import {isUuid, identityHeaders, validateCapabilities, validateSearch, validateResolution} from "./contracts.js";
 import {validateRoadLayer} from "../../features/shared-map/road-layer.js";
 import {normalizeApiBase} from "../../api/api-base.js";
+import {readRoadResponse} from "./road-reader.js";
 
 const roadIndexes = new WeakMap();
 const roadTimings = new WeakMap();
@@ -8,12 +9,16 @@ export const getRoadIndex = data => roadIndexes.get(data) ?? new Map();
 export const getRoadTimings = data => roadTimings.get(data) ?? null;
 async function indexRoads(data, signal, progress) {
   const index = new Map();
+  let sliceStart=performance.now();
   for (let start=0; start<data.features.length; start+=2048) {
     if (signal?.aborted) throw Error("Загрузка графа отменена.");
     const end = Math.min(start+2048,data.features.length);
     for (let i=start;i<end;i++) index.set(data.features[i].properties.edge_id,data.features[i]);
     progress?.({phase:"index",completed:end,total:data.features.length});
-    if (end<data.features.length) await new Promise(resolve=>setTimeout(resolve,0));
+    if (end<data.features.length && performance.now()-sliceStart>=8) {
+      await (globalThis.scheduler?.yield?.() ?? new Promise(resolve=>setTimeout(resolve,0)));
+      sliceStart=performance.now();
+    }
   }
   if (signal?.aborted) throw Error("Загрузка графа отменена.");
   roadIndexes.set(data,index);
@@ -36,7 +41,7 @@ export function apiBase(value, origin) {
   return url.href.replace(/\/$/, "");
 }
 
-export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "en"}) {
+export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "en", roadWorkerFactory}) {
   if (!["en", "ru", "de", "nl", "fr"].includes(geocodingLanguage)) throw Error("Неподдерживаемый язык поиска адресов.");
   const url = apiBase(base, origin), roads = new Map(), loadingRoads = new Map();
   async function response(path, {body, signal, headers = {}} = {}) {
@@ -47,14 +52,14 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
       headers: requestHeaders,
       ...(body === undefined ? {} : {body: JSON.stringify(body)})});
   }
-  async function json(path, options, timings) {
+  async function json(path, options, timings, reader) {
     const requestStart = performance.now();
-    const r = await response(path, options);
-    if (timings) timings.headersMs = performance.now() - requestStart;
+    const r = await (reader ? reader() : response(path, options));
+    if (timings) timings.headersMs = r.roadTimings?.headersMs ?? performance.now() - requestStart;
     let data;
     const bodyStart = performance.now();
     try {data = await r.json();} catch {throw new ApiError(`API вернул некорректный ответ (HTTP ${r.status}).`, r.status);}
-    if (timings) timings.bodyDecodeParseMs = performance.now() - bodyStart;
+    if (timings) Object.assign(timings,{bodyDecodeParseMs:performance.now()-bodyStart},r.roadTimings??{});
     const resultId = r.headers?.get("X-Scenario-Result-ID") ?? null;
     if (resultId !== null && !isUuid(resultId)) throw Error("Некорректная идентичность результата API.");
     if (!r.ok) {
@@ -96,7 +101,14 @@ export function createApi({base, origin, fetcher = fetch, geocodingLanguage = "e
       entry.promise = (async () => {
         try {
           const timings = {};
-          const data = (await json(`/roads?${new URLSearchParams({data_pack: pack})}`, {signal}, timings)).data;
+          const path=`/roads?${new URLSearchParams({data_pack:pack})}`;
+          // Injected transports retain their own request/error semantics. Unsupported
+          // workers fall back before issuing any HTTP request; failures after start do not.
+          const background=pack==="eu-nl-de-be-2024" && (roadWorkerFactory || (fetcher===globalThis.fetch && typeof Worker!=="undefined"));
+          const reader=background ? ()=>readRoadResponse(url+path,{signal,onProgress,workerFactory:roadWorkerFactory}).catch(error=>{
+            if(error.workerUnavailable&&!signal?.aborted)return response(path,{signal});throw error;
+          }) : null;
+          const data = (await json(path, {signal}, timings, reader)).data;
           if (loadingRoads.get(key) !== entry || signal?.aborted) throw Error("Загрузка графа отменена.");
           const validationStart = performance.now();
           await validateRoadLayer(data,signal,(completed,total)=>onProgress?.({phase:"validation",completed,total}));

@@ -35,7 +35,7 @@
           <div id="u-origin" class="endpoint"></div>
           <div class="swap-row"><button type="button" id="u-swap" class="quiet" aria-label="Поменять точки A и Б местами">⇅ <span>Поменять местами</span></button></div>
           <div id="u-destination" class="endpoint"></div>
-          <div id="u-demo-help" class="demo-help" hidden><p class="hint">Демо содержит только 6 учебных узлов. Точка привязывается к ближайшему допустимому узлу, а не к середине линии; внутри пунктирной границы дорога и путь не гарантированы.</p><button type="button" id="u-demo-example" class="quiet full">Заполнить проверенный учебный пример A → Б</button></div>
+          <div id="u-demo-help" class="demo-help" hidden><p class="hint">Демо содержит только 6 учебных узлов. Точка привязывается к ближайшему допустимому узлу, а не к середине линии; внутри пунктирной границы дорога и путь не гарантированы.</p><button type="button" id="u-demo-example" class="quiet full" disabled>Заполнить проверенный учебный пример A → Б</button><p id="u-demo-example-note" class="hint" aria-live="polite"></p></div>
           <details class="risk-options"><summary>Параметры маршрута</summary>
             <label class="check"><input id="u-use-risk" type="checkbox" checked> Учитывать учебный ML-риск</label>
             <label class="lambda">Вес риска λ <input id="u-lambda" type="number" min="0" step="0.1" value="2"></label>

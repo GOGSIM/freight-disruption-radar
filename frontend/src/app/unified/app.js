@@ -5,7 +5,8 @@ import {locationFor} from "./navigation.js";
 import {createHistoryNavigation} from "./history.js";
 import {createMap as defaultMap} from "./map-host.js";
 import {mountAnalytics as defaultAnalytics} from "../../features/unified-analytics/analytics-shell-slot.js";
-import {demoExample, demoNodes} from "../../features/shared-map/demo-nodes.js";
+import {demoNodes} from "../../features/shared-map/demo-nodes.js";
+import {supportedDemoExample, fillDemoExample, demoIdPoint} from "./demo-example.js";
 import {userMessage, capabilityMessage, compatibleAnalyticsLayers} from "./ui-messages.js";
 import {emptyCollection, routeCollection} from "../../features/map/road-map.js";
 import {validateDiagnostics, segmentCollection} from "../../features/routing/risk-segments.js";
@@ -237,7 +238,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     const context = {pack: s.pack, graphVersion, generation: s.generation, analyticsIdentity: analyticIdentity};
     const key = JSON.stringify(context); if (key !== mapContextKey) {adapter.setContext(context); mapContextKey = key;}
     if (s.roads !== previousRoads) {previousRoads = s.roads; roadsIndex = getRoadIndex(s.roads); byId("edge-list").replaceChildren(); let shown = 0; for (const id of roadsIndex.keys()) {if (shown++ === 100) break; const option = doc.createElement("option"); option.value = id; byId("edge-list").append(option);}}
-    if (measurePerformance) {const timings=getRoadTimings(s.roads);for(const field of ["headersMs","bodyDecodeParseMs","validationFreezeMs","indexMs"]) {const name="roads"+field[0].toUpperCase()+field.slice(1);if(timings)byId("app").dataset[name]=String(timings[field]);else delete byId("app").dataset[name];}}
+    if (measurePerformance) {const timings=getRoadTimings(s.roads);for(const field of ["headersMs","bodyDecodeParseMs","assemblyMs","offMainThread","validationFreezeMs","indexMs"]) {const name="roads"+field[0].toUpperCase()+field.slice(1);if(timings&&timings[field]!==undefined)byId("app").dataset[name]=String(timings[field]);else delete byId("app").dataset[name];}}
     const nextRouteKey = [s.route.baseline, s.route.comparison, s.route.selected, s.route.unreachable, s.view, Boolean(s.scenario.overrides.length)];
     if (!routeKey || nextRouteKey.some((x, i) => x !== routeKey[i])) {
       routeKey = nextRouteKey;
@@ -247,12 +248,12 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
       const original = s.view === "scenarios" && (s.route.comparison || scenarioDraft), baseline = original ? s.route.baseline : active;
       baselineCollection = baseline ? {...routeCollection(baseline, graphVersion), features: routeCollection(baseline, graphVersion).features.filter(f => original ? f.properties.variant === s.route.selected : f.properties.variant !== s.route.selected)} : EMPTY;
     }
-    const nextEndpointKey = JSON.stringify([s.endpoints, s.route.resolution]);
+    const nextEndpointKey = JSON.stringify([s.pack, s.capabilities?.graph?.graph_version, s.endpoints, s.route.resolution]);
     if (endpointKey !== nextEndpointKey) {
       endpointKey = nextEndpointKey; endpointCollection = {type: "FeatureCollection", features: []}; connections = {type: "FeatureCollection", features: []};
       for (const side of ["origin", "destination"]) {
         const p = s.endpoints[side]; let point;
-        try {point = p.selected ? coordinate(p.selected) : p.mode === "coordinates" && p.lat.trim() && p.lon.trim() ? coordinate({lat: Number(p.lat), lon: Number(p.lon)}) : null;} catch {point = null;}
+        try {point = p.selected ? coordinate(p.selected) : p.mode === "coordinates" && p.lat.trim() && p.lon.trim() ? coordinate({lat: Number(p.lat), lon: Number(p.lon)}) : demoIdPoint(s,p);} catch {point = null;}
         if (!point) continue;
         endpointCollection.features.push({type: "Feature", properties: {side}, geometry: {type: "Point", coordinates: [point.lon, point.lat]}});
         const snap = s.route.resolution?.[side];
@@ -282,6 +283,9 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     byId("notice").hidden = !s.notice; byId("notice").textContent = s.notice ?? "";
     renderActionErrors();
     byId("demo-help").hidden = s.pack !== "dev-mini";
+    const example = supportedDemoExample(s);
+    byId("demo-example").disabled = !example;
+    byId("demo-example-note").textContent = example?.note ?? "Сначала дождитесь загрузки исходного графа Демо.";
     for (const side of ["origin", "destination"]) renderEndpoint(s, side);
     byId("use-risk").checked = s.useRisk; byId("use-risk").disabled = s.pack !== "dev-mini" || unavailable(s.capabilities?.capabilities.ml.state); value("lambda", s.lambda);
     byId("risk-note").textContent = s.pack === "dev-mini" ? "Только учебный маршрутный ML-контекст. Базовый риск непрогнозируемых рёбер наследуется; ноль не означает безопасность." : "Для выбранной территории ML-риск недоступен. Кратчайший путь работает независимо.";
@@ -290,7 +294,8 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
     for (const id of ["route-diagnostics", "scenario-diagnostics"]) byId(id).disabled = !s.route.diagnostics || !s.roads;
     byId("fit").disabled = !responseForView(s)?.[s.route.selected]?.geometry;
     byId("route-status").dataset.state = s.route.error ? "error" : s.route.status;
-    byId("route-status").textContent = s.route.error ? userMessage(s.route.error) : (s.route.status === "loading" ? "Проверка координат и расчёт маршрута…" : s.route.status === "historical" ? "Прочитан сохранённый результат. Новый расчёт не выполнялся." : s.route.baseline ? "Маршрут рассчитан по выбранному графу." : s.capabilityError ? userMessage(s.capabilityError) : "Выберите точки A и Б.");
+    const preparing = s.capabilityStatus === "loading" || (!s.capabilityError && canRequestRouting(s.capabilities) && !s.roads);
+    byId("route-status").textContent = s.route.error ? userMessage(s.route.error) : (s.route.status === "loading" ? "Проверка координат и расчёт маршрута…" : s.route.status === "historical" ? "Прочитан сохранённый результат. Новый расчёт не выполнялся." : s.route.baseline ? "Маршрут рассчитан по выбранному графу." : s.capabilityError ? userMessage(s.capabilityError) : preparing ? "Загрузка дорожной сети… Форму можно заполнять." : "Выберите точки A и Б.");
     routeCards(byId("route-results"), s.route.baseline, s.route.selected);
     if (s.route.resolution) for (const side of ["origin", "destination"]) {
       const snap = s.route.resolution[side], letter = side === "origin" ? "A" : "Б";
@@ -352,7 +357,7 @@ export async function mountUnified(doc, {fetcher = fetch, createMap = defaultMap
   const returnDrawingFocus = () => {showPanel(true); byId("draw").focus();};
   listen(byId("finish-draw"), "click", () => run(async () => {const before = store.get(); await controller.polygon(before.map.polygon); const after = store.get(); if (after.pack === before.pack && after.generation === before.generation && after.view === before.view && !after.map.drawing) returnDrawingFocus();}, "polygon"));
   listen(byId("cancel-draw"), "click", () => {controller.cancelDrawing(); clearError("polygon"); returnDrawingFocus();});
-  listen(byId("demo-example"), "click", () => {for (const [index, side] of ["origin", "destination"].entries()) {const [lon, lat] = demoExample[index].geometry.coordinates; controller.updateEndpoint(side, {mode:"coordinates",text:"",lat:String(lat),lon:String(lon)});} byId("calculate").focus();});
+  listen(byId("demo-example"), "click", () => run(() => {fillDemoExample(controller); byId("calculate").focus();}));
   listen(byId("toggle-panel"), "click", () => showPanel(byId("app").classList.contains("panel-collapsed")));
   listen(byId("fit"), "click", () => {if (win.matchMedia("(max-width:600px)").matches) showPanel(false); const s = store.get(); adapter?.fitRoute(responseForView(s)?.[s.route.selected]?.geometry);});
   listen(byId("fullscreen"), "click", () => run(async () => {try {if (doc.fullscreenElement) await doc.exitFullscreen(); else await doc.querySelector(".map-area").requestFullscreen();} catch {throw Error("Браузер не разрешил полноэкранный режим. Карта остаётся доступной в текущем окне.");}}, "display"));

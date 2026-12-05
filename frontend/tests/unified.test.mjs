@@ -10,6 +10,7 @@ import {legacyLocation} from "../src/app/unified/legacy-adapter.js";
 import {createMap} from "../src/app/unified/map-host.js";
 import {mountAnalytics} from "../src/app/unified/analytics-slot.js";
 import {userMessage} from "../src/app/unified/ui-messages.js";
+import {supportedDemoExample, fillDemoExample, demoIdPoint} from "../src/app/unified/demo-example.js";
 
 const roadsFixture = JSON.parse(await readFile(new URL("../../contracts/examples/roads-preview.json", import.meta.url)));
 const comparison = JSON.parse(await readFile(new URL("../../contracts/examples/route-comparison.json", import.meta.url)));
@@ -32,6 +33,31 @@ function resolution(request, capabilities) {
 const response = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {status, headers: {"Content-Type": "application/json", ...headers}});
 const pending = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+for (const policy of [null, "active", "draft"]) test(`Demo example works with ${policy} coordinate policy without hidden POST`,async()=>{
+  const catalog=caps();catalog.endpoint_policy=policy ? {...catalog.endpoint_policy,status:policy} : null;
+  const h=harness({catalog});await h.controller.loadPack();
+  fillDemoExample(h.controller);
+  const state=h.controller.store.get();assert.equal(h.calls.some(c=>c.body),false);
+  const configured=policy==="active";
+  assert.equal(state.endpoints.origin.mode,configured?"coordinates":"id");
+  assert.deepEqual(demoIdPoint(state,{mode:"id",text:"1"}),{lat:29.75,lon:-95.4});
+  await h.controller.calculate();assert.equal(h.controller.store.get().route.status,"ready");
+  const post=h.calls.find(c=>c.path==="/routes/compare");assert.ok(post);
+  assert.equal(h.calls.some(c=>c.path==="/route-endpoints/resolve"),configured);
+  if(configured)assert.deepEqual(post.body.origin,{lat:29.75,lon:-95.4});
+  else {assert.equal(post.body.origin_node_id,"1");assert.equal(post.body.destination_node_id,"6");assert.equal(post.headers.has("If-Endpoint-Policy-Version"),false);}
+  h.controller.dispose();
+});
+
+test("Demo example cannot invent node IDs for a different or unavailable graph",()=>{
+  for(const change of [s=>{s.pack="osm-houston-downtown";},s=>{s.capabilities.graph.graph_version="replacement";},s=>{s.capabilityStatus="loading";}]){
+    const state={...initialState(),capabilities:caps(),capabilityStatus:"ready"};change(state);
+    assert.equal(supportedDemoExample(state),null);
+  }
+  const state={...initialState(),pack:"osm-houston-downtown",capabilities:caps()};
+  assert.equal(demoIdPoint(state,{mode:"id",text:"1"}),null);
+});
 
 for (const reason of ["provider_rate_limited","local_rate_limited"]) test(`real ${reason} envelope preserves Retry-After and displays only a localized search error`,async()=>{
   let attempts=0;
