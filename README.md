@@ -235,19 +235,13 @@ $$
 
 ```mermaid
 flowchart TD
-    S["Источники и закреплённые snapshots"] --> E["ETL · нормализация · provenance"]
+    S["Источники / snapshots"] --> E["ETL / provenance"]
     E --> D[("PostgreSQL / PostGIS")]
-    D --> F["Feature pipeline · cutoff / leakage audit"]
-    F --> T["Обучение · сравнение · оценка"]
-    T --> M["Версионированный model artifact"]
-    D --> I["ML inference · объяснения"]
-    M --> I
-    I --> O["Request-scoped risk overlay"]
+    D --> M["ML: признаки, обучение, inference"]
     D --> A["FastAPI · контракты · сценарии"]
-    A --> R["C++ / pybind11 · graph search"]
-    O --> R
-    R --> A
-    A <--> U["Web UI / MapLibre · карта и аналитика"]
+    M -->|risk overlay| R["C++ / pybind11 · маршрутизация"]
+    A <--> R
+    A <--> U["Web UI / MapLibre"]
 ```
 
 | Слой | Технологии и ответственность |
