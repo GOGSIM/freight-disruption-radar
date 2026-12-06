@@ -1,6 +1,6 @@
 # W16 shortest / safest / scenario demonstration
 
-Use the real API/native/PostGIS stack from [README](../../README.md#быстрый-запуск).
+Use the real API/native/PostGIS stack from [README](../../README.md#quick-start).
 Preview fixtures demonstrate layout only. W15 Scenario UX/browser acceptance
 depends on [#61](https://github.com/GOGSIM/freight-disruption-radar/pull/61).
 The real-source clean bootstrap from [#59](https://github.com/GOGSIM/freight-disruption-radar/pull/59)

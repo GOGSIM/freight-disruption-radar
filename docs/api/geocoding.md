@@ -187,7 +187,7 @@ The `interactive` origin phase leaves an explicitly chosen `off`/`photon` mode
 running for manual use, reporting the observed configuration without a public
 probe. It defaults to off and does not alter production defaults. The bounded
 `live` phase still turns Photon off in `finally`. See the
-[isolated startup commands](../../README.md#изолированная-проверка-w17-origin).
+[isolated verification commands](#address-smoke-matrix-v2).
 
 For rejected coordinates, use `resolution.origin/destination.input`, `snapped`,
 `snap_distance_m`, `max_snap_distance_m` and `reason.code` to explain the refusal.

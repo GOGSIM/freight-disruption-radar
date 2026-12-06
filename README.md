@@ -2,354 +2,357 @@
 
 # Freight Disruption Radar
 
-**Анализ угроз грузоперевозкам, объяснимое машинное обучение и маршрутизация с учётом риска**
+**English · [Русский](README-ru.md) · [ML documentation](README-ML.md)**
 
-Учебно-исследовательская геоинформационная система<br>
+**Freight disruption analysis, explainable machine learning, and risk-aware routing**
+
+An educational and research geospatial information system<br>
 Geospatial Analytics · Machine Learning · Graph Algorithms · Scenario Analysis
 
-[Суть проекта](#суть-проекта) · [Машинное обучение](#машинное-обучение) · [Результаты](#результаты-и-проверка) · [Быстрый запуск](#быстрый-запуск)
+[Overview](#project-overview) · [Machine Learning](#machine-learning) · [Results](#results-and-verification) · [Quick Start](#quick-start)
 
 </div>
 
 ---
 
-**Freight Disruption Radar** объединяет дорожную сеть, грузопотоки и сведения об опасных событиях в одной системе. Пользователь видит пространственное положение угроз, сравнивает кратчайший маршрут с маршрутом с учётом риска и проверяет, как перекрытия дорог меняют доступность пути.
+**Freight Disruption Radar** brings road networks, freight flows, and hazardous events into a single system. Users can inspect threats on a map, compare the shortest route with a risk-aware alternative, and explore how road closures affect connectivity.
 
-ML-компонент оценивает вероятность высокого значения **proxy-показателя воздействия** для пары «событие × участок дороги». Прогноз передаётся в графовый маршрутизатор; исходные данные, версия модели и причины оценки сохраняются в контексте расчёта. Результат можно исследовать на карте, сравнить со сценарием и воспроизвести.
+The ML component estimates the probability of a **high-impact proxy label** for an event–road-edge pair. Predictions feed into the graph routing engine; data identity, model version, and explanations remain part of the calculation context. Results can be inspected on the map, compared across scenarios, and reproduced.
 
-| Задача | Реализованный результат |
+| Objective | Implemented result |
 |---|---|
-| Связать разнородные данные | Версионируемые наборы дорог, грузопотоков, границ и событий; пространственная обработка в PostGIS |
-| Оценить риск на дороге | Полный ML pipeline: признаки, контроль утечки, обучение, сравнение моделей, inference и объяснения |
-| Учесть риск при выборе пути | Native-маршрутизатор C++ с Dijkstra, A* и отдельной risk-aware стратегией |
-| Проверить последствия решений | Неизменяемые сценарии перекрытий и ручных оценок риска, сравнение исходного и изменённого маршрутов |
-| Сделать результат проверяемым | Контракты API, происхождение данных, проверки артефактов, автоматические и браузерные тесты |
+| Connect heterogeneous data | Versioned roads, freight flows, boundaries, and events, with spatial processing in PostGIS |
+| Estimate road-edge risk | An ML pipeline covering features, leakage checks, training, model comparison, inference, and explanations |
+| Incorporate risk into route choice | A native C++ engine with Dijkstra, A*, and a separate risk-aware search strategy |
+| Explore intervention effects | Immutable road-closure and manual-risk scenarios, with baseline-versus-modified route comparison |
+| Make results verifiable | API contracts, data provenance, artifact checks, automated tests, and browser acceptance |
 
-![Интерфейс сравнения маршрутов: учебный пример с оценкой риска](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)
+![Route comparison interface showing a synthetic risk-aware example](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)
 
-*Демонстрационный граф: кратчайший маршрут — 3 км, маршрут с учётом риска — 3,6 км. Геометрия, события и ML-оценки этого примера учебные; подложка карты — OpenStreetMap.*
+*Demonstration graph: the shortest route is 3 km; the risk-aware route is 3.6 km. The geometry, events, and ML scores in this example are synthetic. The basemap is OpenStreetMap.*
 
-## Содержание
+## Contents
 
-- [Суть проекта](#суть-проекта)
-- [Возможности системы](#возможности-системы)
-- [Данные и территории](#данные-и-территории)
-- [Машинное обучение](#машинное-обучение)
-- [Маршрутизация и сценарии](#маршрутизация-и-сценарии)
-- [Архитектура](#архитектура)
-- [Результаты и проверка](#результаты-и-проверка)
-- [Быстрый запуск](#быстрый-запуск)
-- [Документация и состав проекта](#документация-и-состав-проекта)
-- [Команда и источники](#команда-и-источники)
+- [Project overview](#project-overview)
+- [System capabilities](#system-capabilities)
+- [Data and geographic coverage](#data-and-geographic-coverage)
+- [Machine learning](#machine-learning)
+- [Routing and scenarios](#routing-and-scenarios)
+- [Architecture](#architecture)
+- [Results and verification](#results-and-verification)
+- [Quick start](#quick-start)
+- [Documentation and repository structure](#documentation-and-repository-structure)
+- [Team and data attribution](#team-and-data-attribution)
 
-## Суть проекта
+## Project overview
 
-### Проблема
+### The problem
 
-Кратчайший путь не учитывает, что дорожный участок может находиться в зоне опасного события или обслуживать значительный грузопоток. При этом сведения о дорогах, грузах и угрозах имеют разные географические масштабы, временные интервалы и степень достоверности. Одного наложения слоёв на карту недостаточно, чтобы корректно сравнить варианты движения.
+The shortest route does not account for a road segment being exposed to a hazardous event or carrying a substantial freight load. Road, freight, and hazard datasets also differ in geographic resolution, observation period, and reliability. Displaying overlapping map layers alone does not establish a sound basis for comparing route alternatives.
 
-**Цель проекта** — построить воспроизводимую систему поддержки анализа: от получения и пространственного согласования данных до оценки риска, расчёта альтернативного маршрута и объяснения результата пользователю.
+**The project goal** is to build a reproducible decision-support prototype: acquire and spatially reconcile data, estimate risk, calculate an alternative route, and explain the result to the user.
 
-### Исследовательская постановка
+### Research framing
 
-Проект проверяет, как связать три уровня анализа:
+The system connects three levels of analysis:
 
-1. **Geospatial analysis:** какие дороги и грузопотоки связаны с рассматриваемым событием и насколько полны исходные данные.
-2. **Machine Learning:** как по доступным на момент события признакам оценить высокий уровень потенциального воздействия на участок дороги.
-3. **Graph optimization:** как использовать оценку риска в стоимости пути и сравнить результат с физически кратчайшим маршрутом.
+1. **Geospatial analysis:** identify roads and freight flows associated with an event, while preserving information about data coverage.
+2. **Machine learning:** estimate a high level of potential edge impact using features available at the event observation cutoff.
+3. **Graph optimization:** incorporate risk into path cost and compare the resulting route with the physically shortest path.
 
-Главный результат — работающая интеграция этих уровней с явной идентичностью данных и расчётов. Система предназначена для учебных исследований, демонстрации методов и воспроизводимых сценарных экспериментов.
+The main contribution is an operational integration of these levels with explicit data and calculation identities. The system supports education, method demonstrations, and reproducible scenario experiments.
 
-### Основные понятия
+### Key concepts
 
-| Понятие | Значение в проекте |
+| Concept | Meaning in this project |
 |---|---|
-| **Hazard** | Опасное событие с источником, временем, геометрией и характеристиками интенсивности |
-| **Exposure** | Грузопоток, связанный с затронутыми участками по определённому способу назначения маршрутов; не фактический ущерб |
-| **Proxy target** | Вычисляемый показатель высокого воздействия, используемый вместо отсутствующих наблюдений реальных задержек и потерь |
-| **Edge risk** | Оценка для направленного ребра графа; её происхождение может быть модельным, базовым или заданным пользователем |
-| **Risk-aware route** | Путь, минимизирующий стоимость с учётом длины и риска при выбранном весе риска |
-| **Data provenance** | Происхождение данных: источник, выпуск, период, контрольная сумма и связь с производным результатом |
+| **Hazard** | An event with a source, time, geometry, and severity information |
+| **Exposure** | Freight associated with affected road segments under a specified route-assignment method; it is not observed loss |
+| **Proxy target** | A computed high-impact indicator used because observed shipment delays and losses are unavailable |
+| **Edge risk** | A score attached to a directed graph edge; it may come from a model, the base graph, or a user override |
+| **Risk-aware route** | A path minimizing a cost that combines distance and risk under a selected risk weight |
+| **Data provenance** | Source, release, period, checksum, and the connection between input data and derived results |
 
-## Возможности системы
+## System capabilities
 
-Интерфейс объединяет три рабочих режима с общей картой и переключением территории.
+The application has three workspaces sharing one map and a geographic data-pack selector.
 
-| Режим | Что доступно пользователю |
+| Workspace | User capabilities |
 |---|---|
-| **Маршрут** | Выбор точек, проверенный учебный пример, сравнение кратчайшего и risk-aware пути, просмотр расстояния и агрегированных оценок риска, диагностика рёбер |
-| **Сценарии** | Перекрытие направленных рёбер, ручное изменение риска, выбор области полигоном, пересчёт и сравнение с исходным результатом, сохранение и открытие результата по ссылке |
-| **Аналитика** | Грузопотоки, товарные категории, события и границы; выбор согласованного снимка данных, таблицы, сведения об источниках и покрытии |
+| **Route** | Select endpoints, load a verified educational example, compare shortest and risk-aware routes, inspect distances and aggregate risk, and open edge diagnostics |
+| **Scenarios** | Block directed edges, override risk, select an area with a polygon, recalculate and compare routes, save a result, and reopen it by link |
+| **Analytics** | Inspect freight flows, commodity categories, events, and boundaries; select a consistent data snapshot, inspect tables, and review source and coverage information |
 
-Карта отображает доступные для территории слои: дорожную сеть, маршруты, угрозы, грузовые зоны и изменения сценария. Интерфейс адаптирован для desktop, tablet и mobile, включая работу с клавиатуры и управление полигоном на узком экране.
+The map displays layers available for the selected territory: roads, routes, hazards, freight zones, and scenario changes. The interface supports desktop, tablet, and mobile layouts, keyboard operation, and polygon controls on narrow screens.
 
-Адресный поиск через **Photon** и привязка координат к графу реализованы как отдельно настраиваемые возможности. В стандартном запуске они выключены; учебный пример работает по ID узлов. Включение, границы территории и допустимое расстояние привязки задаются явной policy — см. [руководство](docs/api/geocoding.md).
+Address search through **Photon** and coordinate-to-graph resolution are separately configured capabilities. Both are off in the default quick start; the educational example uses node IDs. Enabling them requires an explicit policy defining geographic bounds and maximum snap distance. See the [geocoding guide](docs/api/geocoding.md).
 
-## Данные и территории
+## Data and geographic coverage
 
-В системе разделены учебные данные, реальные дорожные графы и внешняя аналитика. Для каждого набора явно определено, какие функции и выводы он поддерживает.
+Synthetic examples, real road graphs, and external analytics are kept distinct. Each pack defines which functions and conclusions it supports.
 
-| Набор | Состав и масштаб | Поддерживаемый результат |
+| Data pack | Contents and scale | Supported result |
 |---|---|---|
-| **Демо — `dev-mini`** | 6 узлов, 12 направленных рёбер; синтетические грузы и события; 15 исторических ML-наблюдений | Полная демонстрация аналитики, ML, маршрутов и сценариев |
-| **Хьюстон — `osm-houston-downtown`** | Закреплённый реальный OSM-фрагмент центра города, компонента из 350 узлов | Маршрутизация по дорожной сети и сценарные расчёты; отдельная модель реального риска не принята |
-| **Европа — `eu-nl-de-be-2024`** | OSM major-road corridor NL–DE: 148 844 состояния графа, 162 787 направленных переходов; Eurostat, GISCO и GDACS | Маршрутизация, сценарии и аналитика реальных источников; ML-риск EU недоступен |
+| **Demo — `dev-mini`** | 6 nodes, 12 directed edges, synthetic freight and hazards, and 15 historical ML observations | An integrated demonstration of analytics, ML, routing, and scenarios |
+| **Houston — `osm-houston-downtown`** | A pinned real OSM downtown extract, restricted to a 350-node component | Road routing and scenario calculations; a real-data risk model has not been accepted |
+| **Europe — `eu-nl-de-be-2024`** | An OSM major-road corridor NL–DE with 148,844 graph states and 162,787 directed transitions; Eurostat, GISCO, and GDACS data | Routing, scenarios, and real-source analytics; EU ML risk is unavailable |
 
-Европейский граф учитывает направление движения и подготовленные ограничения поворотов. Его состояния и переходы — элементы маршрутизатора: их нельзя напрямую считать числом перекрёстков и физических дорог.
+The European graph preserves direction and prepared turn restrictions. Its states and transitions are routing elements and must not be interpreted directly as counts of intersections or physical roads.
 
-### Внешние источники
+### External sources
 
-| Источник | Использование | Существенная особенность |
+| Source | Role | Interpretation |
 |---|---|---|
-| **OpenStreetMap** | Топология, направления и геометрия дорог | Закреплённые snapshots; автомобильные въезды и HGV-пригодность маршрута отдельно не подтверждены |
-| **Eurostat — `road_go_cta_gtt`** | Годовые грузопотоки NL → DE за 2024 год, категории GT01 и GT04 | 44 000 т относятся к перевозкам бельгийских операторов; это не весь поток между странами |
-| **GISCO 2024** | Страновые полигоны NL и DE | Административные границы для аналитики, не границы воздействия события |
-| **GDACS** | Три выбранных события наводнений NL/DE/BE за июль 2024 года | Геометрия представлена центроидами, а не контурами затопления |
+| **OpenStreetMap** | Road topology, direction, and geometry | Pinned snapshots; vehicle access to individual premises and HGV suitability are not independently validated |
+| **Eurostat — `road_go_cta_gtt`** | Annual NL → DE freight for 2024, categories GT01 and GT04 | 44,000 tonnes carried by Belgian operators, rather than all freight between the two countries |
+| **GISCO 2024** | NL and DE country polygons | Administrative boundaries used for analytics, rather than event-impact footprints |
+| **GDACS** | Three selected flood events in NL/DE/BE in July 2024 | Geometries are event centroids, rather than flood extents |
 
-Реализованы адаптеры грузовых и hazard-данных, в том числе FAF, Eurostat и GDACS. ETL нормализует записи, сохраняет идентичность источника и выпуска, проверяет manifest и контрольные суммы. Повторный импорт закреплённых источников сохраняет согласованность выпусков и не создаёт дубликаты грузопотоков и событий.
+Freight and hazard adapters include FAF, Eurostat, and GDACS. ETL normalizes records, preserves source and release identity, and verifies manifests and checksums. Reimporting pinned inputs preserves release consistency and does not duplicate freight flows or events.
 
-Неизвестная стоимость EU-грузов хранится как `NULL`. Статистика не превращает отсутствие значения в нулевой ущерб. Годовой объём грузов также не назначается дорожному ребру без явного расчёта и не считается автоматически доступным до даты события.
+Unknown EU monetary values remain `NULL`; missing values are not interpreted as zero loss. An annual country-level freight total is not assigned to a road edge without an explicit calculation, nor assumed to have been available before an event.
 
-Описание источников и закреплённого архива: [EU source guide](docs/etl/demo-sources.md), [data-pack manifest](contracts/data-packs/eu-nl-de-be-2024/manifest.yaml).
+Source definitions and the pinned archive are documented in the [EU source guide](docs/etl/demo-sources.md) and [data-pack manifest](contracts/data-packs/eu-nl-de-be-2024/manifest.yaml).
 
-## Машинное обучение
+## Machine learning
 
-ML-часть реализована как самостоятельный воспроизводимый pipeline, подключённый к API и маршрутизатору. Она включает подготовку признаков, проверку временной доступности данных, сравнение моделей, сохранение артефактов, online/batch inference и объяснения отдельных оценок.
+The ML component is a reproducible pipeline connected to the API and router. It covers feature preparation, temporal availability checks, model comparison, artifact persistence, online/batch inference, and per-prediction explanations.
 
-### Задача и целевая переменная
+**[README-ML.md](README-ML.md)** provides the detailed methodology, model configuration, equations, evaluation, reproduction commands, and limitations.
 
-Единица наблюдения — **`hazard_event × road_edge`** на момент начала события. Модель решает задачу бинарной классификации и возвращает вероятность положительного класса **`high_impact_proxy`**.
+### Prediction task and target
 
-Положительная метка определяется зафиксированным правилом:
+One observation is a **`hazard_event × road_edge`** pair at the event start time. The binary classifier predicts the probability of the positive **`high_impact_proxy`** class.
+
+The frozen positive-label rule is:
 
 ```text
-exposed_tonnage ≥ 100 000 т
-или exposed_value_usd ≥ 200 000 000 USD
-или (hazard_severity ≥ 0,75 и affected_road_edge_count ≥ 2)
+exposed_tonnage >= 100,000 tonnes
+OR exposed_value_usd >= 200,000,000 USD
+OR (hazard_severity >= 0.75 AND affected_road_edge_count >= 2)
 ```
 
-Это показатель для приоритизации потенциального воздействия. Он не измеряет задержку конкретного автомобиля, фактические потери перевозчика или вероятность аварии. Исходные поля `target_*`, из которых строится метка, исключены из predictor allowlist. Полная постановка приведена в [target definition](docs/ml/target-definition.md).
+The label supports impact prioritization. It does not measure a specific truck's delay, a carrier's realized losses, or accident probability. The `target_*` fields used to construct labels are excluded from the predictor allowlist. See the [target definition](docs/ml/target-definition.md).
 
-### Признаки и подготовка данных
+### Features and preprocessing
 
-Схема **`risk-features-v1`** содержит 11 исходных признаков:
+The **`risk-features-v1`** schema contains 11 input features:
 
-| Группа | Признаки | Смысл |
+| Group | Features | Meaning |
 |---|---|---|
-| Событие | `hazard_type`, `hazard_severity`, `geometry_confidence`, `event_month` | Тип, интенсивность, достоверность геометрии и сезонный контекст |
-| Пространственное воздействие | `impact_method`, `buffer_m` | Способ связи события с дорогой и размер буфера |
-| Дорога | `road_class`, `edge_length_m` | Класс и длина направленного участка |
-| Предшествующая грузовая нагрузка | `baseline_tonnage`, `baseline_value_usd`, `commodity_count` | Объём, стоимость и разнообразие грузов, известные до события |
+| Event | `hazard_type`, `hazard_severity`, `geometry_confidence`, `event_month` | Type, intensity, geometry confidence, and seasonal context |
+| Spatial impact | `impact_method`, `buffer_m` | Method of associating the event with roads and its buffer size |
+| Road | `road_class`, `edge_length_m` | Directed segment class and length |
+| Pre-event freight load | `baseline_tonnage`, `baseline_value_usd`, `commodity_count` | Freight volume, value, and diversity available before the event |
 
-Числовые пропуски обрабатываются медианами обучающей части, категории — детерминированным **one-hot encoding**. Для Logistic Regression применяется **StandardScaler**. Preprocessing обучается вместе с моделью на соответствующей обучающей части и сохраняется в одном артефакте.
+Missing numeric values use training-partition medians; categorical features use deterministic **one-hot encoding**. Logistic Regression also applies **StandardScaler**. Preprocessing is fitted on the appropriate training partition and saved with the estimator.
 
-**Контроль data leakage** проверяет допустимый набор predictors, согласованность схемы и временные ограничения. В частности, `freight_feature_at ≤ feature_cutoff_at`, а cutoff совпадает с временем наблюдения. Данные, появившиеся после начала события, не допускаются как предшествующие признаки. Все записи одного события остаются в одной части выборки.
+**Data leakage checks** cover predictor selection, schema consistency, and temporal constraints. In particular, `freight_feature_at ≤ feature_cutoff_at`, with the cutoff equal to observation time. Post-event information is not accepted as a pre-event feature. All rows for an event remain in the same partition.
 
-### Эксперимент и сравнение моделей
+### Experiment and model comparison
 
-Зафиксированный учебный датасет содержит **15 синтетических наблюдений: 7 положительных и 8 отрицательных**, с января 2025 по март 2026 года. Разбиение хронологическое, без перемешивания — **grouped temporal split 60/20/20**:
+The committed dataset contains **15 synthetic observations: 7 positive and 8 negative**, covering January 2025 through March 2026. A chronological, unshuffled **grouped temporal split of 60/20/20** is used:
 
-| Часть | Наблюдения | Положительные / отрицательные | Использование |
+| Partition | Observations | Positive / negative | Purpose |
 |---|---:|---:|---|
-| Train | 9 | 4 / 5 | Обучение кандидатов и preprocessing |
-| Validation | 3 | 2 / 1 | Сравнение кандидатов |
-| Test | 3 | 1 / 2 | Итоговая оценка выбранной модели |
+| Train | 9 | 4 / 5 | Fit candidate models and preprocessing |
+| Validation | 3 | 2 / 1 | Compare candidates |
+| Test | 3 | 1 / 2 | Evaluate the selected model |
 
-Реализованы три кандидата: **Logistic Regression**, **Random Forest** и **XGBoost**. Общий `random_state = 42`, параметры версионированы в [конфигурации](ml/configs/week-6-7-v1.json). Выбор выполняется по максимальной **Average Precision (AP)**, затем по минимальному **Brier score**; при равенстве сохраняется фиксированный порядок кандидатов. После выбора победитель переобучается на Train + Validation и оценивается на отложенном Test.
+The candidates are **Logistic Regression**, **Random Forest**, and **XGBoost**, with `random_state = 42` and [versioned configuration](ml/configs/week-6-7-v1.json). Selection maximizes validation **Average Precision (AP)**, then minimizes **Brier score**, with a fixed candidate order for remaining ties. The winner is refitted on Train + Validation and evaluated on the held-out Test partition.
 
-| Кандидат | Validation AP ↑ | Validation Brier ↓ | Validation ROC AUC ↑ |
+| Candidate | Validation AP ↑ | Validation Brier ↓ | Validation ROC AUC ↑ |
 |---|---:|---:|---:|
-| **Logistic Regression** | **1,000000** | **0,002498** | **1,000000** |
-| Random Forest | 1,000000 | 0,007770 | 1,000000 |
-| XGBoost | 0,666667 | 0,271600 | 0,500000 |
+| **Logistic Regression** | **1.000000** | **0.002498** | **1.000000** |
+| Random Forest | 1.000000 | 0.007770 | 1.000000 |
+| XGBoost | 0.666667 | 0.271600 | 0.500000 |
 
-**Выбрана Logistic Regression:** при одинаковой AP с Random Forest она получила меньший Brier score. На отложенных **трёх** наблюдениях результат выбранной модели: **AP = 1,0 · ROC AUC = 1,0 · Brier score ≈ 0,000412**.
+**Logistic Regression was selected:** its AP tied with Random Forest, while its Brier score was lower. On the **three** held-out test observations, the selected model achieved **AP = 1.0 · ROC AUC = 1.0 · Brier score ≈ 0.000412**.
 
-- **Average Precision** характеризует качество ранжирования положительных примеров с учётом precision и recall; больше — лучше.
-- **Brier score** — средний квадрат ошибки вероятностного прогноза; меньше — лучше. Одно это число не доказывает калибровку вероятностей.
-- **ROC AUC** характеризует разделение классов по оценке модели; больше — лучше.
+- **Average Precision** summarizes positive-example ranking through precision and recall; higher is better.
+- **Brier score** is the mean squared probability error; lower is better. A low score alone does not establish probability calibration.
+- **ROC AUC** measures class separation by model score; higher is better.
 
-> **Как интерпретировать качество.** Эти метрики подтверждают работу pipeline на небольшом контролируемом примере. Три тестовых наблюдения не позволяют надёжно оценить обобщающую способность. Кроме того, proxy-метка и часть predictors используют связанные характеристики воздействия. AP = 1,0 здесь не означает «100 % точности на реальных перевозках» и не доказывает превосходство Logistic Regression на других данных.
+> **Interpreting these results.** The metrics verify pipeline behavior on a small controlled example. Three test observations cannot establish reliable generalization. The proxy label also shares related impact information with some predictors. AP = 1.0 here does not mean “100% accuracy on real freight operations” or establish that Logistic Regression outperforms the alternatives on other datasets.
 
-Числа повторно воспроизведены **6 декабря 2026 года** в одноразовом Linux-контейнере без сети: scikit-learn 1.9.1, XGBoost 3.2.0. Отдельно проверено совпадение прогнозов baseline с артефактом приложения на всех 15 наблюдениях с допуском `1e-12`. Активный Docker build обучает именно Logistic Regression baseline; сравнение трёх кандидатов — отдельный воспроизводимый эксперимент с тем же победителем.
+The numbers were reproduced on **6 December 2026** in a disposable, offline Linux container using scikit-learn 1.9.1 and XGBoost 3.2.0. Baseline predictions matched the application's artifact on all 15 observations within `1e-12`. The Docker build trains the Logistic Regression baseline; the three-candidate comparison is a separate reproducible experiment with the same winner.
 
-### Inference, объяснения и идентичность модели
+### Inference, explanations, and model identity
 
-| Компонент | Реализованное поведение |
+| Component | Implemented behavior |
 |---|---|
-| **Model artifact** | `model.joblib` содержит preprocessing и estimator; metadata — версии схемы/конфигурации/модели, порядок признаков, checksum датасета и артефакта, отчёт обучения |
-| **Online inference** | Модель загружается при старте приложения. Во время HTTP-запроса обучение не выполняется; признаки получает backend, клиент не передаёт произвольный feature vector |
-| **Batch inference** | Несколько hazard-контекстов, проверка идентичности и fingerprint результата; готовый пустой расчёт отличим от отсутствующего или незавершённого |
-| **Explainability** | Вклады признаков и базовое значение: аддитивное объяснение Logistic Regression в шкале log-odds, Tree SHAP для древесных моделей; явно указаны метод и шкала |
-| **Интеграция с графом** | Вероятности `[0, 1]` передаются как `EdgeId → probability` overlay для конкретного запроса; graph/model/feature/impact identity проверяется до применения |
-| **Отказ при несовместимости** | Нет подстановки учебной модели вместо отсутствующей реальной; несовместимый или недоступный артефакт даёт явную ошибку |
+| **Model artifact** | `model.joblib` stores preprocessing and estimator; metadata records schema/config/model versions, feature order, dataset and artifact checksums, and the training report |
+| **Online inference** | The model loads at startup. Requests do not train models; the backend obtains features rather than accepting arbitrary client feature vectors |
+| **Batch inference** | Multiple hazard contexts, identity checks, and result fingerprints; a completed empty calculation differs from an absent or incomplete calculation |
+| **Explainability** | Feature contributions and a base value: additive Logistic Regression explanations on the log-odds scale, and Tree SHAP for tree models, with explicit method and output scale |
+| **Graph integration** | Probabilities in `[0, 1]` form a request-scoped `EdgeId → probability` overlay; graph/model/feature/impact identity is checked before use |
+| **Compatibility failures** | Missing real-data models are not replaced with the demo artifact; incompatible or unavailable artifacts produce explicit errors |
 
-Объяснение относится к выводу модели. Ручная оценка пользователя, калибровка и базовый риск графа сохраняют собственный смысл и не выдаются за вклад ML-признака.
+Explanations describe the model output. Calibration, manual scenario overrides, and graph base risk retain their own meanings and are not presented as ML feature contributions.
 
-Linux-артефакт демонстрации: `logistic_regression-risk-features-v1-dcba55ddd2bb`. Версия зависит от байтового checksum датасета; различие LF/CRLF может менять идентификатор при одинаковом нормализованном содержимом. Политика идентичности и ограничения приведены в [model card](docs/ml/model-card-dev-mini.md).
+The Linux demo model is `logistic_regression-risk-features-v1-dcba55ddd2bb`. Its identity depends on the dataset byte checksum; LF/CRLF differences can change the identifier despite identical normalized content. See the [model card](docs/ml/model-card-dev-mini.md) for identity policy and limitations.
 
-### Подготовка к оценке на реальных данных
+### Evaluation on real data
 
-Для отдельного Houston-эксперимента реализован pipeline с проверкой внешнего export/manifest, четырьмя временными частями **Train / Calibration / Validation / Test**, **Platt calibration**, выбором порога по validation F1 и итоговыми AP, Brier, ROC AUC, precision, recall и F1. Предусмотрен анализ ошибок на validation без использования test для подбора решений.
+A separate Houston pipeline implements external export/manifest validation, four chronological **Train / Calibration / Validation / Test** partitions, **Platt calibration**, threshold selection by validation F1, and held-out AP, Brier, ROC AUC, precision, recall, and F1. Validation-only error analysis supports investigation without tuning on test data.
 
-Это готовая методическая и программная основа, но опубликованного принятого результата обучения на реальных Houston-данных в текущей демонстрации нет. Для EU также отсутствует принятая модель: годовую страновую статистику нельзя без отдельного обоснования использовать как доступную до события нагрузку конкретного ребра. Географический перенос synthetic-модели не выполняется автоматически.
+This is an implemented evaluation framework; an accepted real-Houston training result is not part of the current demonstration. There is also no accepted EU model: annual country-level freight totals cannot be treated as pre-event edge loads without additional evidence. The synthetic model is not automatically transferred to another geography.
 
-Для подтверждения прикладного качества нужны репрезентативные исторические наблюдения, независимый ground truth, предсобытийные признаки, отдельная проверка калибровки и оценка на новых периодах и территориях.
+Applied validation requires representative historical observations, independent ground truth, pre-event predictors, calibration assessment, and evaluation on new periods and territories.
 
-## Маршрутизация и сценарии
+## Routing and scenarios
 
-### Как ML влияет на выбор пути
+### How predictions affect route choice
 
-Дорожная сеть представлена направленным графом. Физически кратчайший путь ищется **Dijkstra** или **A\***; risk-aware стратегия использует поиск Dijkstra с другой стоимостью допустимого ребра:
+Roads form a directed graph. **Dijkstra** or **A\*** finds the physically shortest path; the risk-aware strategy uses Dijkstra search with a different permitted-edge cost:
 
 $$
 c(e) = d(e)\,\bigl(1 + \lambda\,r(e)\bigr),\qquad \lambda \geq 0.
 $$
 
-Здесь $d(e)$ — длина участка в метрах, $r(e)$ — эффективный риск в `[0, 1]`, а $\lambda$ — выбранный вес риска. Увеличение веса может сделать более длинный маршрут предпочтительным. В ответе сохраняется физическая длина пути; значение целевой функции не подменяет километры или время поездки.
+Here $d(e)$ is length in metres, $r(e)$ is effective edge risk in `[0, 1]`, and $\lambda$ is the selected risk weight. Increasing the weight can favor a longer route. Returned distance remains physical path length; objective cost is not reported as kilometres or travel time.
 
-Порядок применения изменений: **перекрытие исключает ребро; иначе ручной риск → ML-прогноз → базовый риск графа**. Отсутствие модельной оценки не означает нулевой риск. Недоступный ML-контекст показывается явно.
+The precedence is **closure excludes an edge; otherwise manual risk → ML prediction → graph base risk**. Missing model coverage does not establish zero risk. An unavailable ML context is shown explicitly.
 
-Агрегированная оценка маршрута — среднее рисков рёбер, взвешенное по длине; отдельно выводится максимальный риск ребра. Среднее не является вероятностью сбоя всего маршрута.
+Route-level risk is the length-weighted mean of edge scores; maximum edge risk is reported separately. The weighted mean is not the probability of an entire route failing.
 
-### Контрольный пример
+### Control example
 
-Для Демо, узлов `1 → 6`, стандартного ML-контекста и `λ = 2`:
+For Demo nodes `1 → 6`, the standard ML context, and `λ = 2`:
 
-| Вариант | Длина | Взвешенная оценка риска | Максимальный риск ребра |
+| Route | Distance | Weighted risk score | Maximum edge risk |
 |---|---:|---:|---:|
-| Кратчайший | 3,0 км | ≈ 0,72 | ≈ 0,87 |
-| С учётом риска | 3,6 км | ≈ 0,18 | ≈ 0,20 |
+| Shortest | 3.0 km | ≈ 0.72 | ≈ 0.87 |
+| Risk-aware | 3.6 km | ≈ 0.18 | ≈ 0.20 |
 
-В этом учебном случае дополнительная длина составляет **20 %**. Снижение модельной оценки показывает влияние выбранной функции стоимости; оно не является измерением сокращения реальных аварий или убытков.
+The alternative is **20% longer** in this educational example. The lower score demonstrates the selected objective's effect; it is not an observed reduction in accidents or losses.
 
-### Сценарный анализ
+### Scenario analysis
 
-Сценарий задаёт изменения поверх исходного графа: перекрытия и ручные risk overrides. Overlay относится к конкретному расчёту и не изменяет общий граф для других запросов. Полигон помогает выбрать затронутые рёбра; затем пользователь видит и подтверждает набор изменений.
+Scenarios add closures and manual risk overrides on top of the original graph. Each overlay belongs to a calculation and does not mutate the graph shared by other requests. Polygon selection identifies candidate edges; users inspect and apply changes.
 
-Сохранённые сценарии и результаты неизменяемы: правки создают новую копию, а открытие сохранённого результата не запускает скрытый пересчёт. Система различает недостижимый путь, недопустимые точки, недоступную модель и успешный маршрут нулевой длины.
+Saved scenarios and results are immutable: edits create a new copy, and opening a saved result does not trigger a hidden recalculation. The system distinguishes an unreachable path, invalid endpoints, an unavailable model, and a successful zero-length route.
 
-Алгоритмы, численная устойчивость и независимые oracle-проверки описаны в [routing guide](docs/routing/algorithms.md); устройство overlays — в [scenario contract](contracts/scenario-v1.md).
+See the [routing guide](docs/routing/algorithms.md) for algorithms, numerical behavior, and independent oracle checks, and the [scenario contract](contracts/scenario-v1.md) for saved-state semantics.
 
-## Архитектура
+## Architecture
 
 ```mermaid
 flowchart TD
-    S["Источники / snapshots"] --> E["ETL / provenance"]
+    S["Sources / snapshots"] --> E["ETL / provenance"]
     E --> D[("PostgreSQL / PostGIS")]
-    D --> M["ML: признаки, обучение, inference"]
-    D --> A["FastAPI · контракты · сценарии"]
-    M -->|risk overlay| R["C++ / pybind11 · маршрутизация"]
+    D --> M["ML: features, training, inference"]
+    D --> A["FastAPI · contracts · scenarios"]
+    M -->|risk overlay| R["C++ / pybind11 · routing"]
     A <--> R
     A <--> U["Web UI / MapLibre"]
 ```
 
-| Слой | Технологии и ответственность |
+| Layer | Technologies and responsibility |
 |---|---|
-| **Данные** | PostgreSQL, PostGIS, SQL, Alembic — версии источников, пространственные связи, грузопотоки, сценарии и результаты |
-| **ETL** | Python — providers, manifests, checksum validation, нормализация и повторяемая загрузка |
-| **ML** | scikit-learn, XGBoost, SHAP, NumPy, joblib — признаки, обучение, оценка и inference |
-| **Маршрутизатор** | C++20, pybind11, CMake — граф, Dijkstra/A*, risk-aware поиск и диагностика |
-| **API** | FastAPI, Pydantic, OpenAPI — валидация, согласование identity, обработка ошибок и orchestration |
-| **Интерфейс** | JavaScript ES modules, MapLibre GL, nginx — единая карта, формы, сравнение маршрутов и аналитика |
-| **Поставка и проверки** | Docker Compose, GitHub Actions, pytest, Catch2, браузерные сценарии — повторяемый запуск и regression testing |
+| **Data** | PostgreSQL, PostGIS, SQL, Alembic — source releases, spatial relations, freight flows, scenarios, and results |
+| **ETL** | Python — providers, manifests, checksum validation, normalization, and repeatable loading |
+| **ML** | scikit-learn, XGBoost, SHAP, NumPy, joblib — features, training, evaluation, and inference |
+| **Router** | C++20, pybind11, CMake — graph, Dijkstra/A*, risk-aware search, and diagnostics |
+| **API** | FastAPI, Pydantic, OpenAPI — validation, identity reconciliation, errors, and orchestration |
+| **Interface** | JavaScript ES modules, MapLibre GL, nginx — shared map, forms, route comparisons, and analytics |
+| **Delivery and testing** | Docker Compose, GitHub Actions, pytest, Catch2, browser scenarios — repeatable startup and regression testing |
 
-Python отвечает за данные, ML и orchestration; поиск пути выполняется в C++. Контракты API связывают вычисления с конкретными версиями графа, модели, расчёта воздействия и набора данных.
+Python handles data, ML, and orchestration; C++ performs path search. API contracts associate calculations with graph, model, impact-calculation, and data-pack versions.
 
-## Результаты и проверка
+## Results and verification
 
-### Функциональный результат
+### Functional results
 
-| Область | Подтверждённый результат |
+| Area | Verified result |
 |---|---|
-| Полная демонстрация | Данные → ML inference → native route → карта; сохранение сценария и результата |
-| Аналитика Демо | Согласованный учебный снимок грузопотоков — **150 000 т** |
-| Аналитика EU | **44 000 т**, в том числе Food — **13 000 т**; 2 страновые зоны, 3 события GDACS; неизвестная стоимость сохранена |
-| Повторяемость запуска | Сборка и проверки одной командой; повторный импорт и stop/restart с сохранением данных |
-| Проверяемость ML | Версионированные признаки и артефакты, temporal split, воспроизведённые метрики и совпадение baseline/inference |
-| Пользовательский интерфейс | Три режима и общая карта; независимая визуальная приёмка desktop/tablet/mobile, включая узкий экран 320 px |
+| Integrated demonstration | Data → ML inference → native route → map, with scenario and result persistence |
+| Demo analytics | A consistent synthetic freight snapshot totaling **150,000 tonnes** |
+| EU analytics | **44,000 tonnes**, including **13,000 tonnes** of Food; 2 country zones and 3 GDACS events; unknown monetary value preserved |
+| Repeatable startup | One-command build and checks; repeat import and stop/restart preserve data |
+| ML reproducibility | Versioned features and artifacts, a temporal split, reproduced metrics, and matching baseline/inference predictions |
+| User interface | Three workspaces and a shared map; independent desktop/tablet/mobile visual acceptance, including polygon controls at 320 px |
 
-### Вычислительный эксперимент маршрутизатора
+### Routing experiment
 
-На закреплённых EU-контрольных направлениях выполнено сравнение Dijkstra и A*: **3 warmup-запуска и 30 измерений на алгоритм и случай**, оба порядка запуска. Во всех **900 измеряемых вызовах** EU + Демо прошли проверки корректности.
+Dijkstra and A* were compared on pinned EU control directions using **3 warmups and 30 measurements per algorithm and case**, in both execution orders. Correctness checks passed for all **900 measured calls** across EU and Demo cases.
 
-В опубликованном эксперименте медиана A* составляла **0,167–0,883 от медианы Dijkstra**, а число раскрытых узлов — **0,177–0,633**. Это сравнение алгоритмов на одинаковых входных данных, не ускорение между версиями проекта. Измерялись native search/pybind без HTTP и загрузки данных, на Windows 11 / Python 3.12.14 / GCC 16.1.0 Release; приведённые значения не являются гарантией задержки сервиса.
+In that experiment, A* median runtime was **0.167–0.883 of Dijkstra's**, while expanded-node counts were **0.177–0.633 of Dijkstra's**. This compares algorithms on the same inputs, rather than performance across software revisions. Measurements cover native search/pybind rather than HTTP or data loading, on Windows 11 / Python 3.12.14 / GCC 16.1.0 Release; they are not a service-latency guarantee.
 
-Методика, аппаратно-зависимые результаты, исходные 30-sample ряды и правила расчёта P95 находятся в [benchmark report](docs/benchmarks/week-16-router.md).
+The [benchmark report](docs/benchmarks/week-16-router.md) provides methodology, machine-dependent results, raw 30-sample series, and P95 calculation rules.
 
-### Контроль качества
+### Quality assurance
 
-Проверки охватывают уровни системы независимо друг от друга:
+Checks exercise system layers independently:
 
-- **Unit и contract tests:** валидация признаков, leakage, обучение и загрузка модели, API/OpenAPI, frontend state и численные границы native-модуля.
-- **Независимые алгоритмические проверки:** сравнение маршрутов с Floyd–Warshall oracle на контрольных графах, проверки направлений, перекрытий и нулевого пути.
-- **DB integration:** чистые миграции, ограничения, SQL-агрегации, повторный импорт, восстановление и неизменяемость сохранённых результатов.
-- **End-to-end:** frontend origin → nginx → API → PostGIS/native, чистый Docker start, повторный start, остановка, восстановление после отказа БД и отклонение повреждённого архива.
-- **Browser и visual acceptance:** расчёт и переключение маршрутов, сценарии, аналитика, адаптивность и доступность управления.
+- **Unit and contract tests:** feature validation, leakage, model training/loading, API/OpenAPI, frontend state, and native numeric boundaries.
+- **Independent algorithm checks:** a Floyd–Warshall oracle on control graphs, directionality, closures, and zero-length paths.
+- **DB integration:** clean migrations, constraints, SQL aggregates, repeat import, restore, and immutable saved results.
+- **End-to-end:** frontend origin → nginx → API → PostGIS/native, clean Docker startup, repeated startup, stop, DB-outage recovery, and corrupted-archive rejection.
+- **Browser and visual acceptance:** route calculation/selection, scenarios, analytics, responsive layouts, and accessible controls.
 
-Контрольный прогон исходного кода `829fe12` от 6 декабря 2026 года: **825 passed, 119 skipped, 48 subtests**, 4 warnings в полном Linux Python/native suite; **37 passed** в Windows-наборе launcher/HTTP/freeze; **11 Docker lifecycle cases**; **7 workflows / 18 jobs GitHub Actions — success**. DB-skips в первом прогоне покрываются отдельными DB/Docker-проверками; пересекающиеся наборы не суммируются. Текущий статус доступен в [GitHub Actions](https://github.com/GOGSIM/freight-disruption-radar/actions).
+The reference run on source `829fe12`, dated 6 December 2026, recorded **825 passed, 119 skipped, 48 subtests**, and 4 warnings in the full Linux Python/native suite; **37 passed** in the Windows launcher/HTTP/freeze suite; **11 Docker lifecycle cases**; and **7 GitHub Actions workflows / 18 jobs — success**. Separate DB/Docker checks cover database-dependent checks skipped in the first suite; overlapping suites are not added together. Current results are available in [GitHub Actions](https://github.com/GOGSIM/freight-disruption-radar/actions).
 
-### Границы применимости
+### Applicability limits
 
-Демонстрационная готовность подтверждает работоспособность системы, но не прикладную валидность модели на реальных перевозках. Существенные ограничения текущего результата:
+Demonstration readiness establishes system functionality, not applied ML validity on real freight operations. Important limits are:
 
-- Synthetic ML имеет слишком малую выборку и proxy-разметку для выводов о реальных задержках или потерях.
-- Houston/EU road routing не подтверждает въезды на объекты, ограничения HGV или время в пути; для них нужна отдельная валидация.
-- GDACS-центроид не задаёт область затопления, а годовой Eurostat-поток не задаёт маршрут отдельной перевозки.
-- Производительность большой EU-карты зависит от WebGL/GPU; внешним OSM-тайлам нужен доступ к сети.
+- Synthetic ML has too few observations and proxy labels to establish real delay or loss prediction.
+- Houston/EU road routing does not validate property access, HGV restrictions, or travel time.
+- A GDACS centroid does not define a flood footprint; annual Eurostat flows do not identify individual shipment routes.
+- Large EU map performance depends on WebGL/GPU, and external OSM tiles need network access.
 
-## Быстрый запуск
+## Quick start
 
-Нужен работающий **Docker с Compose** и поддержкой `--wait` / `--wait-timeout` (Linux containers). Из корня клона:
+Start **Docker with Compose**, supporting `--wait` / `--wait-timeout` and Linux containers. From the clone root:
 
 | Windows / PowerShell | Linux / macOS |
 |---|---|
 | `.\radar.cmd` | `sh ./radar.sh` |
 
-После сборки, импорта и проверок откройте **[http://localhost:8080/](http://localhost:8080/)**. Дополнительные Python/Node/C++ инструменты на компьютере не нужны.
+After the build, import, and checks succeed, open **[http://localhost:8080/](http://localhost:8080/)**. No host Python/Node/C++ installation is required.
 
-**Первая загрузка EU:** задайте `GITHUB_TOKEN` с `Contents: read` либо положите закреплённый `w15-eu-sources.zip` в `data/processed/quickstart/`. Для запуска без этого архива добавьте `basic`. Повторный полный запуск использует проверенный кеш. Первая сборка требует интернета.
+**First EU import:** provide `GITHUB_TOKEN` with `Contents: read`, or place the pinned `w15-eu-sources.zip` in `data/processed/quickstart/`. Add `basic` to start without that archive. Subsequent full starts reuse the verified cache. The initial build requires internet access.
 
-Для показа ML: **Демо → Маршрут → «Заполнить проверенный учебный пример A → Б» → «Построить маршрут»**. Остановка с сохранением данных: `.\radar.cmd stop` или `sh ./radar.sh stop`.
+For the ML demonstration: **Demo → Route → “Заполнить проверенный учебный пример A → Б” → “Построить маршрут”** (the UI currently uses Russian labels). Stop while retaining data: `.\radar.cmd stop` or `sh ./radar.sh stop`.
 
-## Документация и состав проекта
+## Documentation and repository structure
 
-| Тема | Где изучить подробнее |
+| Topic | Further reading |
 |---|---|
-| ML: постановка, признаки и качество | [Target](docs/ml/target-definition.md) · [Feature pipeline](docs/ml/week-6-7-feature-pipeline.md) · [Model card](docs/ml/model-card-dev-mini.md) · [Training / comparison](ml/training/pipeline.py) |
-| ML: калибровка и inference | [Houston training pipeline](ml/training/week12.py) · [Inference](ml/inference) · [Explanation contract](contracts/risk-explanations-v1.md) |
-| Маршрутизация | [Алгоритмы](docs/routing/algorithms.md) · [C++ module и сборка](cpp-router/README.md) · [Benchmarks](docs/benchmarks/week-16-router.md) |
-| Данные и воспроизводимость импорта | [Источники EU](docs/etl/demo-sources.md) · [Manifests](contracts/data-packs/eu-nl-de-be-2024) · [ETL providers](etl/providers) |
-| API и интеграция | [OpenAPI](contracts/openapi-v1.json) · [API guide](docs/api/openapi.md) · [Geocoding и snap policy](docs/api/geocoding.md) |
-| База данных и сценарии | [Domain model](database/docs/domain-model.md) · [Scenario contract](contracts/scenario-v1.md) · [Миграции](migrations) |
-| Интерфейс и приёмка | [Frontend](frontend) · [Visual acceptance](docs/review/pr73-final-participant-3-2026-12-05/a27/acceptance.json) |
-
-Основные каталоги репозитория:
+| Complete ML methodology | **[README-ML.md](README-ML.md)** — models, evaluation, inference, explanations, reproduction, and limitations |
+| ML definitions and code | [Target](docs/ml/target-definition.md) · [Features](docs/ml/week-6-7-feature-pipeline.md) · [Model card](docs/ml/model-card-dev-mini.md) · [Training/comparison](ml/training/pipeline.py) |
+| Calibration and inference | [Houston pipeline](ml/training/week12.py) · [Inference](ml/inference) · [Explanation contract](contracts/risk-explanations-v1.md) |
+| Routing | [Algorithms](docs/routing/algorithms.md) · [C++ module/build](cpp-router/README.md) · [Benchmarks](docs/benchmarks/week-16-router.md) |
+| Data and import reproducibility | [EU sources](docs/etl/demo-sources.md) · [Manifests](contracts/data-packs/eu-nl-de-be-2024) · [ETL providers](etl/providers) |
+| API and integration | [OpenAPI](contracts/openapi-v1.json) · [API guide](docs/api/openapi.md) · [Geocoding/snap policy](docs/api/geocoding.md) |
+| Database and scenarios | [Domain model](database/docs/domain-model.md) · [Scenario contract](contracts/scenario-v1.md) · [Migrations](migrations) |
+| Interface and acceptance | [Frontend](frontend) · [Visual acceptance](docs/review/pr73-final-participant-3-2026-12-05/a27/acceptance.json) |
 
 ```text
-backend/      FastAPI, сервисы, валидация и API-тесты
+backend/      FastAPI, services, validation, and API tests
 ml/           features → training → evaluation → inference
-etl/          providers, нормализация и загрузка данных
-cpp-router/   граф, алгоритмы, native bindings и Catch2-тесты
-frontend/     единый Web UI и карта
-database/     SQL, пространственная модель и аналитика
+etl/          providers, normalization, and data loading
+cpp-router/   graph algorithms, native bindings, and Catch2 tests
+frontend/     unified web interface and map
+database/     SQL, spatial data model, and analytics
 migrations/   Alembic migrations
-contracts/    OpenAPI, схемы и межмодульные контракты
-data/         samples, manifests и закреплённые наборы
-scripts/      bootstrap, проверки и воспроизведение экспериментов
-docs/         методика, model card, benchmarks и review evidence
+contracts/    OpenAPI, schemas, and cross-component contracts
+data/         samples, manifests, and pinned data packs
+scripts/      bootstrap, checks, and experiment reproduction
+docs/         methodology, model card, benchmarks, and review evidence
 ```
 
-Сырые datasets, скачанные ZIP, model binaries, dumps и build outputs не включаются в Git. Модели создаются из закреплённых входных данных; БД и кеш источников сохраняются в локальных Docker volumes.
+Raw datasets, downloaded ZIPs, model binaries, dumps, and build outputs are not committed. Models are generated from pinned inputs; local Docker volumes retain the database and source cache.
 
-## Команда и источники
+## Team and data attribution
 
-| Участник | Область результата |
+| Participant | Contribution area |
 |---|---|
-| **№1** | PostGIS, модель данных, SQL-аналитика, подготовка источников, картографические слои |
-| **№2** | C++ routing core, pybind11, алгоритмические проверки, routing UI и производительность |
-| **№3** | FastAPI, ETL, ML pipeline, inference, контракты и интеграционные проверки |
+| **1** | PostGIS, data model, SQL analytics, source preparation, and map layers |
+| **2** | C++ routing core, pybind11, algorithm verification, routing UI, and performance |
+| **3** | FastAPI, ETL, ML pipeline, inference, contracts, and integration checks |
 
-Разработка ведётся в отдельных ветках через PR и межмодульное review; изменения требуют зелёных проверок и approval другого участника. Правила — в [CONTRIBUTING.md](CONTRIBUTING.md). Shared frontend проверяется №1/№2; изменения схемы БД — №1/№3.
+The standard contribution process uses branches, pull requests, cross-component review, passing checks, and another participant's approval. See [CONTRIBUTING.md](CONTRIBUTING.md). Shared frontend changes are reviewed by participants 1/2; database-schema changes by participants 1/3.
 
-Дороги: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Аналитические источники: [Eurostat](https://ec.europa.eu/eurostat), [GISCO](https://ec.europa.eu/eurostat/web/gisco), [GDACS](https://www.gdacs.org/); GISCO © EuroGeographics — условия и идентичность конкретных файлов приведены в manifests. Использование внешних данных не означает одобрение проекта их поставщиками.
+Roads: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Analytics sources: [Eurostat](https://ec.europa.eu/eurostat), [GISCO](https://ec.europa.eu/eurostat/web/gisco), and [GDACS](https://www.gdacs.org/). GISCO © EuroGeographics; manifests record file-specific terms and identities. Using these sources does not imply provider endorsement.
