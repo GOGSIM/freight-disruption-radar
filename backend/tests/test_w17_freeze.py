@@ -14,6 +14,21 @@ def commit(root):
     return freeze.git(root, "rev-parse", "HEAD").decode().strip()
 
 
+@pytest.mark.parametrize('component', ['backend', 'router'])
+@pytest.mark.parametrize('launcher', ['radar.cmd', 'radar.sh', 'compose.quickstart.yml'])
+def test_quickstart_inputs_cannot_drift_outside_review(tmp_path, component, launcher):
+    freeze.git(tmp_path, 'init', '-q')
+    freeze.git(tmp_path, 'config', 'user.name', 'Quickstart freeze test')
+    freeze.git(tmp_path, 'config', 'user.email', 'test@example.invalid')
+    (tmp_path / launcher).write_text('reviewed startup\n')
+    source = commit(tmp_path)
+    snapshot = freeze.bundle(component, [freeze.capture(tmp_path, component, 'quickstart', source, [])])
+    freeze.verify(tmp_path, component, snapshot, require_integrated=True)
+    (tmp_path / launcher).write_text('unreviewed startup\n')
+    with pytest.raises(ValueError, match='modified working file'):
+        freeze.verify(tmp_path, component, snapshot)
+
+
 @pytest.fixture
 def candidates(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_COUNT", "0")

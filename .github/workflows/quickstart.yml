@@ -1,0 +1,44 @@
+name: quickstart
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows-launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - run: python -m pytest backend/tests/test_quickstart.py -q
+  clean-repeat-stop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      FDR_PROJECT: freight-quickstart-ci
+      POSTGRES_PORT: '15483'
+      API_PORT: '18253'
+      FRONTEND_PORT: '18252'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Basic Docker-only start
+        run: sh ./radar.sh basic
+      - name: Full import, cached repeat, stop and restart
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sh ./radar.sh
+          sh ./radar.sh check-full
+          sh ./radar.sh stop
+          sh ./radar.sh
+          sh ./radar.sh status
+      - name: Logs
+        if: failure()
+        run: sh ./radar.sh logs
+      - name: Stop own project, preserve volumes
+        if: always()
+        run: sh ./radar.sh stop

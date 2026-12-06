@@ -1,0 +1,31 @@
+# Used only by radar.cmd / radar.sh; the existing Compose entry stays compatible.
+services:
+  bootstrap:
+    image: ${COMPOSE_PROJECT_NAME}-quickstart-api
+  api:
+    image: ${COMPOSE_PROJECT_NAME}-quickstart-api
+  frontend:
+    build:
+      args:
+        # Quickstart always uses its nginx origin, including non-default ports.
+        VITE_API_URL: /api/v1
+  prepare-eu:
+    profiles: [tools]
+    image: ${COMPOSE_PROJECT_NAME}-quickstart-api
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-freight}:${POSTGRES_PASSWORD:-change_me}@db:5432/${POSTGRES_DB:-freight}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - quickstart_sources:/app/data/raw/week-10-eu
+      - quickstart_cache:/app/data/processed
+      - ./data/processed/quickstart:/transfer:ro
+    command: [python, -m, scripts.quickstart, import-eu]
+  check:
+    profiles: [tools]
+    image: ${COMPOSE_PROJECT_NAME}-quickstart-api
+    environment:
+      QUICKSTART_ORIGIN: http://frontend
+    command: [python, -m, scripts.quickstart, check]
+volumes:
+  quickstart_sources:
+  quickstart_cache:
