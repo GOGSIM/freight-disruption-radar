@@ -1,60 +1,42 @@
-# Contracts
+# API and integration contracts
 
-После появления FastAPI единственным schema source of truth для REST API является Pydantic → OpenAPI.
+The REST schema source of truth is Pydantic → [OpenAPI](openapi-v1.json).
+See the [API guide](../docs/api/openapi.md) for request conventions and examples.
 
-`examples/` содержит versioned bootstrap/mock payloads. Frontend в `VITE_API_MODE=mock` использует их через MSW. CI должен валидировать примеры против актуального OpenAPI, когда соответствующие endpoints появятся.
+## Contracts by responsibility
 
-Python ↔ C++ batch-граница для дорожного графа зафиксирована в
-[`graph-snapshot-v0.md`](graph-snapshot-v0.md).
+| Area | Definition |
+|---|---|
+| Graph snapshot and loading | [Snapshot](graph-snapshot-v0.md) · [Loader](graph-loader-v0.md) |
+| Route results and risk metrics | [Current native result](route-result-v2.md) · [REST API](openapi-v1.json) |
+| Request-scoped model risk | [Risk overlay](risk-overlay-v1.md) |
+| Scenario persistence and routing | [Scenario API](scenario-v1.md) · [Routing](scenario-routing-v1.md) · [Overlay](scenario-overlay-v1.md) |
+| Captured prediction explanations | [Explanations](risk-explanations-v1.md) |
+| Route diagnostics and identity | [Diagnostics](route-risk-diagnostics-v1.md) |
+| Freight exposure | [Exposure](freight-exposure-v1.md) |
+| Synthetic analytics | [MVP](mvp-v1.md) |
+| Address search, capabilities and coordinate resolution | [Geocoding guide](../docs/api/geocoding.md) |
 
-Публичный GraphLoader API, ошибки, ownership памяти и правила атомарности
-зафиксированы в [`graph-loader-v0.md`](graph-loader-v0.md) и реализованы в
-`cpp-router/src/graph_loader.cpp`.
+The version suffix identifies a contract format. Earlier route-result formats
+remain available for compatibility with their named examples and consumers;
+they are not alternative descriptions of the current HTTP API.
 
-W5 HazardLayer использует list/detail fixtures. В ответах HazardListItem и
-HazardDetailResponse поле severity обязательно, но допускает null (тяжесть неизвестна),
-либо число от 0 до 1. Это соответствует nullable severity в core.hazard_events;
-UI отображает null как Unknown, не подменяя нулём. Адаптер и ограничения текущего single-geometry контракта описаны в
-[`week-5-hazards-map.md`](../docs/planning/week-5-hazards-map.md).
-`database/queries/hazard_features.sql` — reference GeoJSON export для review;
-он не заменяет действующий Pydantic/OpenAPI контракт.
+## Fixtures and consumers
 
-Публичный shortest-path result и стабильные статусы определены в
-[`route-result-v0.md`](route-result-v0.md).
-Week 5–6 risk metrics, risk field и A* correctness boundary описаны в
-[`route-result-v1.md`](route-result-v1.md). Текущий pybind payload находится в
-`examples/route-result.json`; исторический v0 сохранён отдельно как
-`examples/route-result-v0.json`.
+[examples](examples/) contains request/response fixtures and explicitly named
+historical formats. [drafts/examples](drafts/examples/) retains the geocoding,
+capabilities, and endpoint-resolution fixtures read by regression tests.
 
-W6: `GET /api/v1/impacts?limit=100` uses `ImpactSummary` in Pydantic.
-It returns newest saved run summaries (maximum 200), string IDs, graph/release,
-method/radius/version, calculation timestamp, event provenance, count and full
-length. Empty list is distinct from a completed run with zero edges. Database
-unavailability returns 503, never mock impacts. Setup and persistence semantics:
-[`week-6-calculation.md`](../database/docs/week-6-calculation.md).
-Demo-state also requires the severity field but accepts explicit null for unknown
-severity, both GET and PUT (DemoHazardInput). New demo installations use the updated
-`database/supabase_demo.sql`. Existing `app.hazards` installations must apply
-`database/upgrade_demo_nullable_severity.sql` before sending nullable severity.
-This is a separate legacy app schema; the core W5 Alembic migration already allows null.
+Fixtures establish payload shape, not live provider availability or production
+policy approval. Compare a fixture with the matching schema, graph, model, and
+data-pack identity before using it as an example.
 
+Unknown hazard severity and monetary values remain nullable when the schema
+permits them. Missing dependencies produce explicit errors rather than mock
+success. A completed calculation with zero affected edges is distinct from an
+absent or incomplete calculation.
 
-Week 7 risk-aware objective, shortest/safest comparison и граница
-model-risk → native router зафиксированы в
-[`route-result-v2.md`](route-result-v2.md).
-
-`examples/risk-predict-request.json` и `examples/risk-predict-response.json` фиксируют пакетный
-Week 6–7 REST-контракт edge-risk inference. Клиент передаёт только идентичность набора, hazard и
-impact/model versions; готовые признаки от клиента запрещены.
-
-Request-scoped Python → C++ overlay зафиксирован в
-[`risk-overlay-v1.md`](risk-overlay-v1.md). Несовместимость или отсутствие требуемых native-методов
-приводит к явному `503`, а не к Python fallback.
-
-`examples/route-request.json` — стандартный учебный запрос frontend для `dev-mini`.
-Lambda передаётся только в `risk_context` вместе с `hazard_id` и `impact_version`;
-они соответствуют `data/sample/dev-mini/ml/risk-features-v1.json`. Для другого
-графа задайте полный `VITE_MAP_ROUTE_REQUEST` с контекстом его собственного
-feature source. Dashboard и карта отправляют один и тот же запрос; дороги
-по умолчанию загружаются для его `data_pack`. Настройка и ограничения описаны в
-[`week-7-routing-integration.md`](../docs/planning/week-7-routing-integration.md).
+Database calculation and lineage semantics are documented in the
+[impact guide](../database/docs/week-6-calculation.md) and
+[data dictionary](../database/docs/week-15-data-dictionary.md).
+ML methodology and configuration are in [README-ML](../README-ML.md).

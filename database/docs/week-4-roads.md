@@ -51,10 +51,8 @@ psql "$MIGRATED_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/tests/migrated_r
 геометрию, длины, FK снимка, связь зоны с релизом и состояния коннекторов. Они не подтверждают реальный OSM import, проезжаемость, согласованность
 концов линий или производительность.
 
-## Следующая интеграция
+## Экспорт и API
 
-№3: review и Alembic upgrade/downgrade/upgrade, OSM preprocessing, контроль концов
-линий и реальные данные. №2: согласовать экспорт directed edges в GraphSnapshot.
-№1: слои дорог/маршрута и loading/error/empty реализованы на versioned fixture;
-инструкция и API adapter — docs/planning/week-4-map.md. Reference GeoJSON query
-в database/queries/road_features.sql проверен SQL runner; подключение к API ожидает №3.
+[Reference GeoJSON query](../queries/road_features.sql) описывает экспорт геометрии.
+Актуальная HTTP-схема — в [OpenAPI](../../contracts/openapi-v1.json);
+устройство графа и native-граница — в [routing guide](../../docs/routing/algorithms.md).

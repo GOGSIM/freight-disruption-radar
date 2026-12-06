@@ -14,7 +14,7 @@
 №2 сообщил о проверке исходных координат через HTTP → C++; это сообщение участника,
 а не повторная проверка №1. Photon-кандидат Houston 2 даёт unreachable и остаётся
 открытым. Совместная UI/map-приёмка и production policy не закрыты.
-Реализация adapter описана в [части 2](../week-17-participant-1-part2.md).
+Реализация adapter описана в [исторической части 2](https://github.com/GOGSIM/freight-disruption-radar/blob/a91f01a11a5a4bd9901916ff71f096ec6365e400/docs/planning/week-17-participant-1-part2.md).
 
 Ниже сохранены исходные предложения и результаты аудита; их прежние pending
 формулировки относятся к состоянию до этих подтверждений.

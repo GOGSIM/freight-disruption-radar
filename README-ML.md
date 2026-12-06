@@ -529,7 +529,7 @@ The following paths are inputs the data owner must supply; they are not bundled 
 uv run --frozen --no-sync python -m ml.cli week12-final --dataset data/processed/houston-history.jsonl --manifest data/processed/houston-manifest.json --artifact-dir ml/artifacts/houston-candidate --features-output data/processed/houston-heldout.json --report data/processed/houston-training.json
 ```
 
-The external export must satisfy the [Houston contract](docs/planning/week-12-participant3-implementation.md). Do not use the synthetic fixture to claim real-Houston acceptance or change checksums to make an incompatible export pass.
+The external export must satisfy the [export requirements](#external-export-requirements) and the [executable validator](ml/training/week12.py). Do not use the synthetic fixture to claim real-Houston acceptance or change checksums to make an incompatible export pass.
 
 ## Testing and failure diagnosis
 

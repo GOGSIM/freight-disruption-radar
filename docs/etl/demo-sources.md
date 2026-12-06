@@ -36,5 +36,5 @@ failure means the bytes are not the approved release; obtain the saved original
 archive or make a new reviewed source version. A `409` from `/international`
 means one of the pinned releases or mappings is missing or inconsistent. A
 `503` means a required service is unavailable. Do not substitute synthetic
-values into the EU response. The original W10 source selection and meaning are
-recorded in `docs/planning/week-10-participant3.md`.
+values into the EU response. The source manifest records the pinned selection,
+period, reporting country and commodity categories used by this import.

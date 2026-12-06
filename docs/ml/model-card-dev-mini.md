@@ -44,7 +44,7 @@ W16 reproduction confirmed a serialization distinction: the values above were
 generated on Windows with CRLF feature JSONL. The unchanged Linux image writes LF,
 giving dataset SHA-256 `9f02d6f7bd25c9a62b17c1cfa2e7b63603ca5017314b03d3d341841f7b4ce1ec`
 and model `logistic_regression-risk-features-v1-dcba55ddd2bb`. The normalized LF
-content is identical. See [freeze policy](../release/backend-freeze.md); reports
+content is identical. See [source integrity](../release/week17-freeze.md); reports
 record the actual byte identity rather than claiming one cross-platform model ID.
 
 The proxy label shares ingredients with some input features, and the tiny
@@ -54,5 +54,5 @@ the country-level annual Eurostat total cannot be assigned to an event-time
 road edge without reviewed route and temporal evidence. A real Houston W12
 artifact requires its own external historical export, checksum, calibrated
 model, held-out evaluation and integration acceptance; those materials are
-not part of this demo artifact. See `docs/planning/week-12-participant3-implementation.md`
-and `docs/ml/week-10-eu-compatibility.md`.
+not part of this demo artifact. See the [Houston evaluation requirements](../../README-ML.md#calibration-and-the-houston-pipeline)
+and [EU feature compatibility](week-10-eu-compatibility.md).

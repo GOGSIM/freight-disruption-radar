@@ -115,6 +115,6 @@ real-Houston ML acceptance remain unavailable/separate gates.
 
 Build targets are `freight_router_core`, `freight_router_py`,
 `freight_router_tests` and `freight_router_benchmark`. See the
-[build index](../../cpp-router/README.md), [benchmark evidence](../benchmarks/week-15-router.md)
+[build index](../../cpp-router/README.md), [benchmark evidence](../benchmarks/week-16-router.md)
 and [rehearsal](scenario-rehearsal.md). No production kernel, graph format,
 bindings, DDL, model registry or endpoint changes are introduced by W15.

@@ -4,7 +4,7 @@ C++20 routing core, optional pybind11 module, Catch2 regressions and benchmark.
 
 - [Architecture and ownership](../docs/routing/cpp-architecture.md)
 - [Dijkstra, A*, risk and numerical contracts](../docs/routing/algorithms.md)
-- [W15 benchmark and raw evidence](../docs/benchmarks/week-15-router.md)
+- [Routing benchmark and raw evidence](../docs/benchmarks/week-16-router.md)
 - [Scenario rehearsal and startup modes](../docs/routing/scenario-rehearsal.md)
 
 Run from the repository root. Prerequisites: Python 3.11–3.13, uv, CMake ≥3.25,

@@ -318,15 +318,17 @@ For the ML demonstration: **Demo → Route → “Заполнить прове�
 
 ## Documentation and repository structure
 
+The [documentation index](docs/README.md) lists the maintained guides and verification inputs.
+
 | Topic | Further reading |
 |---|---|
 | Complete ML methodology | **[README-ML.md](README-ML.md)** — models, evaluation, inference, explanations, reproduction, and limitations |
-| ML definitions and code | [Target](docs/ml/target-definition.md) · [Features](docs/ml/week-6-7-feature-pipeline.md) · [Model card](docs/ml/model-card-dev-mini.md) · [Training/comparison](ml/training/pipeline.py) |
+| ML definitions and code | [Target](docs/ml/target-definition.md) · [Features](README-ML.md#features-and-preprocessing) · [Model card](docs/ml/model-card-dev-mini.md) · [Training/comparison](ml/training/pipeline.py) |
 | Calibration and inference | [Houston pipeline](ml/training/week12.py) · [Inference](ml/inference) · [Explanation contract](contracts/risk-explanations-v1.md) |
 | Routing | [Algorithms](docs/routing/algorithms.md) · [C++ module/build](cpp-router/README.md) · [Benchmarks](docs/benchmarks/week-16-router.md) |
 | Data and import reproducibility | [EU sources](docs/etl/demo-sources.md) · [Manifests](contracts/data-packs/eu-nl-de-be-2024) · [ETL providers](etl/providers) |
 | API and integration | [OpenAPI](contracts/openapi-v1.json) · [API guide](docs/api/openapi.md) · [Geocoding/snap policy](docs/api/geocoding.md) |
-| Database and scenarios | [Domain model](database/docs/domain-model.md) · [Scenario contract](contracts/scenario-v1.md) · [Migrations](migrations) |
+| Database and scenarios | [Data dictionary](database/docs/week-15-data-dictionary.md) · [Scenario contract](contracts/scenario-v1.md) · [Migrations](migrations) |
 | Interface and acceptance | [Frontend](frontend) · [Visual acceptance](docs/review/pr73-final-participant-3-2026-12-05/a27/acceptance.json) |
 
 ```text

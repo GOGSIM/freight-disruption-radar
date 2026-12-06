@@ -104,6 +104,5 @@ The W16 script publishes test scenarios and requires an initialized model and
 writable DB. Run it only on a disposable rehearsal target after the original W14
 verification; do not run negative fixtures or remove user volumes. Recheck the
 downloaded artifact with `node frontend/scripts/verify-week16-checkpoint.mjs FILE`.
-Actual run/artifact links and remaining shared gates are in the
-[report](../planning/week-16-participant-2-report.md). No backup/model/raw source
-or native build output is committed.
+Capture the actual run/artifact links and tested source identity with each
+rehearsal result. No backup/model/raw source or native build output is committed.

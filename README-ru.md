@@ -318,14 +318,16 @@ Python отвечает за данные, ML и orchestration; поиск пу�
 
 ## Документация и состав проекта
 
+Актуальные руководства и проверочные материалы собраны в [оглавлении документации](docs/README.md).
+
 | Тема | Где изучить подробнее |
 |---|---|
-| ML: постановка, признаки и качество | [Target](docs/ml/target-definition.md) · [Feature pipeline](docs/ml/week-6-7-feature-pipeline.md) · [Model card](docs/ml/model-card-dev-mini.md) · [Training / comparison](ml/training/pipeline.py) |
+| ML: постановка, признаки и качество | [Target](docs/ml/target-definition.md) · [Feature pipeline](README-ML.md#features-and-preprocessing) · [Model card](docs/ml/model-card-dev-mini.md) · [Training / comparison](ml/training/pipeline.py) |
 | ML: калибровка и inference | [Houston training pipeline](ml/training/week12.py) · [Inference](ml/inference) · [Explanation contract](contracts/risk-explanations-v1.md) |
 | Маршрутизация | [Алгоритмы](docs/routing/algorithms.md) · [C++ module и сборка](cpp-router/README.md) · [Benchmarks](docs/benchmarks/week-16-router.md) |
 | Данные и воспроизводимость импорта | [Источники EU](docs/etl/demo-sources.md) · [Manifests](contracts/data-packs/eu-nl-de-be-2024) · [ETL providers](etl/providers) |
 | API и интеграция | [OpenAPI](contracts/openapi-v1.json) · [API guide](docs/api/openapi.md) · [Geocoding и snap policy](docs/api/geocoding.md) |
-| База данных и сценарии | [Domain model](database/docs/domain-model.md) · [Scenario contract](contracts/scenario-v1.md) · [Миграции](migrations) |
+| База данных и сценарии | [Словарь данных](database/docs/week-15-data-dictionary.md) · [Scenario contract](contracts/scenario-v1.md) · [Миграции](migrations) |
 | Интерфейс и приёмка | [Frontend](frontend) · [Visual acceptance](docs/review/pr73-final-participant-3-2026-12-05/a27/acceptance.json) |
 
 Основные каталоги репозитория:

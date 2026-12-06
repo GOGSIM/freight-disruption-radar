@@ -1,21 +1,17 @@
-# W17 API drafts — участник №3, День 1
+# Geocoding contract fixtures
 
-Статус: **draft, не согласовано**. Эти файлы не добавляют endpoints и не меняют текущий OpenAPI. Все ответы — fixtures, не наблюдение live среды.
+The active endpoint definitions are in [OpenAPI](../openapi-v1.json) and the
+[geocoding guide](../../docs/api/geocoding.md).
 
-После Д1 подготовлена реализация-кандидат Д2: [текущее поведение API](../../docs/api/geocoding.md) и Pydantic → OpenAPI. Данный каталог сохраняет историю предложений; он не подтверждает согласование участниками или принятие thresholds. Координатные policies включаются только явной server config.
+This directory retains [JSON fixtures](examples/) used by
+[backend contract tests](../../backend/tests/test_w17_draft_contracts.py) and the
+frontend analytics-shell checks. The directory and fixture names are stable
+consumer paths; the earlier design proposals have been removed.
 
-- [Capabilities](w17-capabilities.md)
-- [Search](w17-geocoding.md)
-- [Resolve и совместимость](w17-route-endpoints.md)
-- [Конфигурация и передача](w17-config-handoff.md)
+Fixtures cover capabilities, search, coordinate resolution, identity conflicts,
+invalid requests, and unavailable services. Provider examples explicitly marked
+synthetic are test payloads, not observed live addresses. Error status codes
+appear in the relevant filenames.
 
-JSON находятся в `examples/`, статус HTTP указан в имени для ошибок. `photon-synthetic-fixture-search` — вымышленный provider payload, а не проверенный адрес. EU/Houston thresholds остаются гипотезами.
-
-### 6.1 Общие правила
-
-- JSON objects новых request/response моделей: `extra=forbid`; никаких необъявленных полей. В словаре «обяз.» означает присутствует, даже если допускает null; «опц.» — можно опустить с указанным default.
-- Coordinate: object с обязательными **числовыми** `lat` и `lon`; конечные значения, lat ∈ [−90,90], lon ∈ [−180,180]. Новые модели отвергают bool, NaN/Infinity и numeric strings; усиление текущего Coordinate обсуждается как совместимость отдельно. GeoJSON/MapLibre — `[lon,lat]`.
-- Новый network release ID — canonical decimal string, положительный signed int64; node/edge/physical IDs — canonical signed int64 strings, допускают 0 и отрицательные. Не UUID и не JS Number. Candidate ID — opaque namespaced string, **не router node ID**.
-- Все ошибки используют действующий `ApiErrorEnvelope`: `error.code`, `message`, `details`, `request_id`; `X-Request-ID` соответствует body. Сохранить lowercase текущие общие codes; машинная специализация — `details.reason_code`. Для нового 429 расширить mapping/OpenAPI в последующей реализации явно, иначе текущий handler даст `http_error`.
-- Причина: object `{code: string, message: string}`. Программная логика по code; message можно локализовать. Никаких DB URLs, exception internals или полного upstream response.
-- Удачный resolve не вычисляет путь, не обещает связность и не сохраняет scenario/result. Search не даёт разрешение на маршрут. Повторная backend validation обязательна.
+Test thresholds are not production defaults. Enabling Photon or endpoint
+policies requires explicit server configuration as described in the guide.

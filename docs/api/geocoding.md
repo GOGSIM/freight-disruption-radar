@@ -1,12 +1,10 @@
-# W17 endpoint discovery: search, resolve and capabilities
+# Endpoint discovery: search, resolve and capabilities
 
-Implementation candidate in the cumulative Draft PR. Public schemas are in
-[OpenAPI](../../contracts/openapi-v1.json). The [D1 drafts](../../contracts/drafts/README.md)
-remain the design history. Participant 1 supplied address pairs, coverage and
-proposed test thresholds in [PR #69, pinned head](https://github.com/GOGSIM/freight-disruption-radar/tree/3d466c8fdcda11a144fdc93408a15791e6369d76/docs/planning/week-17-participant-1-part1).
-Participant 3 confirmed isolated testing; participant 2's acceptance, joint UI/map
-acceptance and production policy activation remain pending. Prepared offline
-inputs do not establish HTTP/native/live outcomes by themselves.
+The implemented source of truth is Pydantic → [OpenAPI](../../contracts/openapi-v1.json).
+[Contract fixtures](../../contracts/drafts/README.md) support regression checks.
+The [pinned address evidence](../planning/week-17-participant-1-part1/README.md)
+contains offline measurements and proposed test thresholds; these do not establish
+HTTP/native/live outcomes or activate a production policy.
 
 ## Configuration and lifecycle
 
@@ -237,9 +235,8 @@ backend readiness responses. Default snap policies remain empty. Participant 1's
 `w17-p1-test-bbox-v1` is for explicitly isolated testing, with participant 2's
 acceptance still pending. Build and API consumers now share the base normalizer;
 relative Scenario requests and explicit absolute development overrides are supported.
-Shared frontend review and joint UI/map acceptance remain open team gates.
-See the [Day 2 plan](../planning/week-17-participant-3-day-2-plan.md)
-for ownership, acceptance and manual live prerequisites.
+Manual provider checks use the isolated [address smoke matrix](#address-smoke-matrix-v2).
+Record actual selected candidates and HTTP/native outcomes separately from offline fixtures.
 
 The isolated `native` verifier checks real PostgreSQL constraints, MVP isolation,
 installed DB catalog, and rejected demo coordinates with a valid ML context and
