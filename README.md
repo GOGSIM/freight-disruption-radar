@@ -9,7 +9,7 @@
 An educational and research geospatial information system<br>
 Geospatial Analytics · Machine Learning · Graph Algorithms · Scenario Analysis
 
-[Overview](#project-overview) · [Machine Learning](#machine-learning) · [Results](#results-and-verification) · [Quick Start](#quick-start)
+[Overview](#project-overview) · [Interface](#interface-tour) · [Machine Learning](#machine-learning) · [Results](#results-and-verification) · [Quick Start](#quick-start)
 
 </div>
 
@@ -35,6 +35,7 @@ The ML component estimates the probability of a **high-impact proxy label** for 
 
 - [Project overview](#project-overview)
 - [System capabilities](#system-capabilities)
+- [Interface tour](#interface-tour)
 - [Data and geographic coverage](#data-and-geographic-coverage)
 - [Machine learning](#machine-learning)
 - [Routing and scenarios](#routing-and-scenarios)
@@ -86,6 +87,50 @@ The application has three workspaces sharing one map and a geographic data-pack 
 The map displays layers available for the selected territory: roads, routes, hazards, freight zones, and scenario changes. The interface supports desktop, tablet, and mobile layouts, keyboard operation, and polygon controls on narrow screens.
 
 Address search through **Photon** and coordinate-to-graph resolution are separately configured capabilities. Both are off in the default quick start; the educational example uses node IDs. Enabling them requires an explicit policy defining geographic bounds and maximum snap distance. See the [geocoding guide](docs/api/geocoding.md).
+
+## Interface tour
+
+These screenshots show the running application without requiring a local installation. The interface is in Russian; the same map serves all three workspaces. The synthetic Demo route is shown above; the examples below cover real road networks, scenario comparison, and analytics.
+
+### Houston: routing on city streets
+
+![Houston workspace with a calculated 1.08 km route on the pinned OpenStreetMap downtown network](docs/images/interface/houston-route.jpg)
+
+*A calculated **1.08 km** route through the Houston downtown extract. The panel shows the route result and layer controls. This pack uses a real OSM road graph; its displayed base risk is not an ML prediction, and a real-data risk model has not been accepted.*
+
+### Europe: a cross-border route
+
+![European workspace showing a calculated 456.83 km route from Rotterdam to Frankfurt am Main](docs/images/interface/europe-route.jpg)
+
+*Rotterdam → Frankfurt am Main: **456.83 km** on the prepared NL–DE major-road corridor. The orange line is the calculated route; the road network and geographic context remain visible. Houston and Europe examples use graph node IDs, so address search is not required. EU ML risk is unavailable.*
+
+### Scenarios: before and after a closure
+
+![Scenario workspace comparing the original 3 km route with a 3.6 km detour after closing a directed edge](docs/images/interface/scenario-comparison.jpg)
+
+*Closing directed edge **101** changes the Demo shortest route from **3 km to 3.6 km**. Reference cards and the dashed original route remain available for comparison; the closed segment is red and the selected detour is orange. The scenario and its calculation result have been saved. This example uses synthetic geometry and risk scores.*
+
+### Analytics: freight flows and events
+
+![EU analytics showing 44000 tonnes of freight, three GDACS events, commodity totals, and geographic layers](docs/images/interface/europe-analytics.jpg)
+
+*The EU workspace combines the map, commodity filter, summary cards, and freight breakdown. The selected Eurostat dataset contains **44,000 tonnes**, including **13,000 tonnes of Food**, for 2024 NL → DE freight carried by Belgian operators. Three GDACS event centroids are shown; they are not flood extents. Unknown monetary values remain “No data”; these totals do not represent all NL–DE freight or measured disruption losses.*
+
+<details>
+<summary><strong>More views: detailed tables and mobile controls</strong></summary>
+
+The detailed table uses the same commodity filters as the summary and keeps unavailable monetary values explicit.
+
+![Detailed EU freight table with 31000 tonnes of agricultural products and 13000 tonnes of Food](docs/images/interface/analytics-table.jpg)
+
+On mobile, the work panel can be collapsed to expose the map. Polygon selection keeps its **Finish polygon** and **Cancel** controls on the map. Both mobile examples below show the synthetic Demo pack.
+
+<p align="center">
+  <img src="docs/review/pr73-final-participant-3-2026-12-05/a27/route-map-390.jpg" width="280" alt="Mobile Demo route with the work panel collapsed and the map visible">
+  <img src="docs/review/pr73-final-participant-3-2026-12-05/a27/drawing-390.jpg" width="280" alt="Mobile polygon selection with visible Finish polygon and Cancel controls">
+</p>
+
+</details>
 
 ## Data and geographic coverage
 
