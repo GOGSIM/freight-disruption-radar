@@ -111,6 +111,8 @@ Address search through **Photon** and coordinate-to-graph resolution are separat
 
 These screenshots show the running application without requiring a local installation. The interface is in Russian; the same map serves all three workspaces. The synthetic Demo route is shown above; the examples below cover real road networks, scenario comparison, and analytics.
 
+Map credits: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright); **© EuroGeographics for the administrative boundaries** supplied by GISCO. GISCO administrative boundaries are subject to [non-commercial use and attribution conditions](https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units); publishing this educational project does not remove those conditions. Source datasets retain their respective terms.
+
 *Click any screenshot to inspect it at full resolution.*
 
 ### Houston: routing on city streets
@@ -397,7 +399,7 @@ Start **Docker with Compose**, supporting `--wait` / `--wait-timeout` and Linux 
 
 After the build, import, and checks succeed, open **[http://localhost:8080/](http://localhost:8080/)**. No host Python/Node/C++ installation is required.
 
-**First EU import:** provide `GITHUB_TOKEN` with `Contents: read`, or place the pinned `w15-eu-sources.zip` in `data/processed/quickstart/`. Add `basic` to start without that archive. Subsequent full starts reuse the verified cache. The initial build requires internet access.
+**First EU import:** the launcher downloads the pinned release archive. If GitHub access or rate limits block the download, provide `GITHUB_TOKEN` with `Contents: read`, or place the pinned `w15-eu-sources.zip` in `data/processed/quickstart/`. Add `basic` to start without that archive. Subsequent full starts reuse the verified cache. The initial build requires internet access.
 
 For the ML demonstration: **Demo → Route → “Заполнить проверенный учебный пример A → Б” → “Построить маршрут”** (the UI currently uses Russian labels). Stop while retaining data: `.\radar.cmd stop` or `sh ./radar.sh stop`.
 

@@ -529,7 +529,7 @@ The 20% distance increase and lower score demonstrate the cost trade-off. They d
 
 ### Run the integrated application
 
-Use the [one-command quick start](README.md#quick-start). The Docker build generates the trusted demo artifact from the committed fixture. The `basic` mode is sufficient for synthetic ML and does not require the private EU source archive.
+Use the [one-command quick start](README.md#quick-start). The Docker build generates the trusted demo artifact from the committed fixture. The `basic` mode is sufficient for synthetic ML and does not require the EU source archive.
 
 ### Reproduce training with the locked development environment
 

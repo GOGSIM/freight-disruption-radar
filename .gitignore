@@ -4,6 +4,20 @@
 !.env.example
 *.pem
 *.key
+*.p8
+*.p12
+*.pfx
+*.ppk
+id_rsa
+id_ed25519
+.envrc
+.direnv/
+.aws/
+.ssh/
+.codex/
+.netrc
+.pgpass
+.pg_service.conf
 
 # Python
 __pycache__/
@@ -61,5 +75,11 @@ checkpoints/
 backups/
 *.dump
 *.sql.gz
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
 *.log
 logs/
