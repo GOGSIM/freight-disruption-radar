@@ -1,10 +1,23 @@
 <div align="center">
 
+<img src="docs/images/brand/freight-radar-mark.svg" alt="Freight Disruption Radar project mark" width="80" height="80">
+
 # Machine Learning in Freight Disruption Radar
 
-**[Project overview](README.md) · [Обзор на русском](README-ru.md)**
+**From versioned features to explainable edge scores and risk-aware routes**
 
-**Problem formulation · Features · Models · Evaluation · Inference · Explainability · Reproducibility**
+Problem formulation · Temporal evaluation · Inference · Explainability · Reproducibility
+
+<p>
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&amp;logo=python&amp;logoColor=white" alt="Python" height="28">
+  <img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&amp;logo=scikitlearn&amp;logoColor=white" alt="scikit-learn" height="28">
+  <img src="https://img.shields.io/badge/XGBoost-274E40?style=for-the-badge" alt="XGBoost" height="28">
+  <img src="https://img.shields.io/badge/NumPy-4D77CF?style=for-the-badge&amp;logo=numpy&amp;logoColor=white" alt="NumPy" height="28">
+</p>
+
+**[Project overview](README.md) · [Обзор на русском](README-ru.md) · ML deep dive**
+
+[Model summary](#model-at-a-glance) · [See the integration](#ml-in-the-application) · **[Evaluation](#evaluation-results)** · [Reproduce](#reproduce-the-experiment)
 
 </div>
 
@@ -14,8 +27,13 @@ This document describes the ML implementation and its evidence. It distinguishes
 
 **The deployed demonstration uses Logistic Regression on 15 synthetic observations.** On three held-out test observations it achieves **Average Precision = 1.0, ROC AUC = 1.0, and Brier score ≈ 0.000412**. These results establish a reproducible working example; they are insufficient to establish real-world predictive quality. No accepted real-Houston or EU ML evaluation is published as part of this demonstration.
 
+| **15 synthetic observations** | **11 input features** | **3 candidate families** | **3 held-out test rows** |
+|:---:|:---:|:---:|:---:|
+| 7 positive · 8 negative | 3 categorical · 8 numeric | LR · Random Forest · XGBoost | Demo evidence only |
+
 ## Contents
 
+- [ML in the application](#ml-in-the-application)
 - [Model at a glance](#model-at-a-glance)
 - [Prediction problem and target](#prediction-problem-and-target)
 - [Data and provenance](#data-and-provenance)
@@ -33,6 +51,20 @@ This document describes the ML implementation and its evidence. It distinguishes
 - [Testing and failure diagnosis](#testing-and-failure-diagnosis)
 - [Requirements for real-world validation](#requirements-for-real-world-validation)
 - [Code and reference documents](#code-and-reference-documents)
+
+## ML in the application
+
+These are actual application screens from the synthetic Demo workflow. They show how edge scores reach route comparison and diagnostics; the evaluation methodology and numerical evidence follow below. The interface currently uses Russian labels.
+
+[![Demo route comparison: 3 km shortest route and 3.6 km risk-aware alternative with synthetic risk scores](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)
+
+*The risk-aware objective selects a longer path with a lower weighted score. Edges without a model prediction inherit base risk, so a displayed route score can combine different sources. The scores are not probabilities of an entire trip failing.*
+
+[![Edge-risk diagnostics for the Demo shortest route, with separate base, model, manual, and effective scores](docs/images/interface/risk-diagnostics.jpg)](docs/images/interface/risk-diagnostics.jpg)
+
+*The shortest-route edges show which model scores are applied. The dialog also reports **incomplete lineage** and **unconfirmed SHAP explanations** for this calculation. A working score-to-route integration does not establish complete explanations or external predictive validity.*
+
+Click either screen for full resolution. [Explore Houston, Europe, scenarios, and analytics →](README.md#interface-tour)
 
 ## Model at a glance
 
@@ -587,3 +619,7 @@ These are validation requirements, not completed experimental claims. The curren
 | Scientific scope | [Model card](docs/ml/model-card-dev-mini.md) · [EU feature-compatibility audit](docs/ml/week-10-eu-compatibility.md) |
 
 Historical notes may describe integration gates that have since changed. For current behavior, use the source and contracts linked above; for scientific claims, preserve the experiment's actual data, environment, and evidence.
+
+---
+
+[↑ Back to top](#machine-learning-in-freight-disruption-radar) · [Project overview](README.md) · [Обзор на русском](README-ru.md)

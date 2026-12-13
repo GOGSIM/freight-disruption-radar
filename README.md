@@ -1,19 +1,38 @@
 <div align="center">
 
-# Freight Disruption Radar
+<img src="docs/images/brand/freight-radar-mark.svg" alt="Freight Disruption Radar: freight truck, route, and radar" width="88" height="88">
 
-**English · [Русский](README-ru.md) · [ML documentation](README-ML.md)**
+# Freight Disruption Radar
 
 **Freight disruption analysis, explainable machine learning, and risk-aware routing**
 
 An educational and research geospatial information system<br>
 Geospatial Analytics · Machine Learning · Graph Algorithms · Scenario Analysis
 
-[Overview](#project-overview) · [Interface](#interface-tour) · [Machine Learning](#machine-learning) · [Results](#results-and-verification) · [Quick Start](#quick-start)
+<p>
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&amp;logo=python&amp;logoColor=white" alt="Python" height="28">
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&amp;logo=fastapi&amp;logoColor=white" alt="FastAPI" height="28">
+  <img src="https://img.shields.io/badge/C%2B%2B20-00599C?style=for-the-badge&amp;logo=cplusplus&amp;logoColor=white" alt="C++20" height="28">
+  <img src="https://img.shields.io/badge/PostGIS-4169E1?style=for-the-badge&amp;logo=postgresql&amp;logoColor=white" alt="PostgreSQL and PostGIS" height="28">
+</p>
+<p>
+  <img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&amp;logo=scikitlearn&amp;logoColor=white" alt="scikit-learn" height="28">
+  <img src="https://img.shields.io/badge/XGBoost-274E40?style=for-the-badge" alt="XGBoost" height="28">
+  <img src="https://img.shields.io/badge/MapLibre-396CB2?style=for-the-badge&amp;logo=maplibre&amp;logoColor=white" alt="MapLibre" height="28">
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&amp;logo=docker&amp;logoColor=white" alt="Docker Compose" height="28">
+</p>
+
+**English · [Русский](README-ru.md) · [ML deep dive →](README-ML.md)**
+
+**[Quick start](#quick-start)** · [Explore the interface](#interface-tour) · [Read the ML study](README-ML.md)
 
 </div>
 
 ---
+
+| **3 territories** | **3 workspaces** | **11 ML features** | **One-command launch** |
+|:---:|:---:|:---:|:---:|
+| Demo · Houston · Europe | Route · Scenarios · Analytics | Versioned edge-risk pipeline | Docker Compose |
 
 **Freight Disruption Radar** brings road networks, freight flows, and hazardous events into a single system. Users can inspect threats on a map, compare the shortest route with a risk-aware alternative, and explore how road closures affect connectivity.
 
@@ -27,7 +46,7 @@ The ML component estimates the probability of a **high-impact proxy label** for 
 | Explore intervention effects | Immutable road-closure and manual-risk scenarios, with baseline-versus-modified route comparison |
 | Make results verifiable | API contracts, data provenance, artifact checks, automated tests, and browser acceptance |
 
-![Route comparison interface showing a synthetic risk-aware example](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)
+[![Route comparison interface showing a synthetic risk-aware example](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)
 
 *Demonstration graph: the shortest route is 3 km; the risk-aware route is 3.6 km. The geometry, events, and ML scores in this example are synthetic. The basemap is OpenStreetMap.*
 
@@ -92,45 +111,66 @@ Address search through **Photon** and coordinate-to-graph resolution are separat
 
 These screenshots show the running application without requiring a local installation. The interface is in Russian; the same map serves all three workspaces. The synthetic Demo route is shown above; the examples below cover real road networks, scenario comparison, and analytics.
 
+*Click any screenshot to inspect it at full resolution.*
+
 ### Houston: routing on city streets
 
-![Houston workspace with a calculated 1.08 km route on the pinned OpenStreetMap downtown network](docs/images/interface/houston-route.jpg)
+[![Houston workspace with a calculated 1.08 km route on the pinned OpenStreetMap downtown network](docs/images/interface/houston-route.jpg)](docs/images/interface/houston-route.jpg)
 
 *A calculated **1.08 km** route through the Houston downtown extract. The panel shows the route result and layer controls. This pack uses a real OSM road graph; its displayed base risk is not an ML prediction, and a real-data risk model has not been accepted.*
 
 ### Europe: a cross-border route
 
-![European workspace showing a calculated 456.83 km route from Rotterdam to Frankfurt am Main](docs/images/interface/europe-route.jpg)
+[![European workspace showing a calculated 456.83 km route from Rotterdam to Frankfurt am Main](docs/images/interface/europe-route.jpg)](docs/images/interface/europe-route.jpg)
 
 *Rotterdam → Frankfurt am Main: **456.83 km** on the prepared NL–DE major-road corridor. The orange line is the calculated route; the road network and geographic context remain visible. Houston and Europe examples use graph node IDs, so address search is not required. EU ML risk is unavailable.*
 
 ### Scenarios: before and after a closure
 
-![Scenario workspace comparing the original 3 km route with a 3.6 km detour after closing a directed edge](docs/images/interface/scenario-comparison.jpg)
+[![Scenario workspace comparing the original 3 km route with a 3.6 km detour after closing a directed edge](docs/images/interface/scenario-comparison.jpg)](docs/images/interface/scenario-comparison.jpg)
 
 *Closing directed edge **101** changes the Demo shortest route from **3 km to 3.6 km**. Reference cards and the dashed original route remain available for comparison; the closed segment is red and the selected detour is orange. The scenario and its calculation result have been saved. This example uses synthetic geometry and risk scores.*
 
 ### Analytics: freight flows and events
 
-![EU analytics showing 44000 tonnes of freight, three GDACS events, commodity totals, and geographic layers](docs/images/interface/europe-analytics.jpg)
+[![EU analytics showing 44000 tonnes of freight, three GDACS events, commodity totals, and geographic layers](docs/images/interface/europe-analytics.jpg)](docs/images/interface/europe-analytics.jpg)
 
 *The EU workspace combines the map, commodity filter, summary cards, and freight breakdown. The selected Eurostat dataset contains **44,000 tonnes**, including **13,000 tonnes of Food**, for 2024 NL → DE freight carried by Belgian operators. Three GDACS event centroids are shown; they are not flood extents. Unknown monetary values remain “No data”; these totals do not represent all NL–DE freight or measured disruption losses.*
+
+<table>
+<tr>
+<td width="50%" align="center">
+<strong>Inspect edge-risk diagnostics</strong><br><br>
+<a href="docs/images/interface/risk-diagnostics.jpg"><img src="docs/images/interface/risk-diagnostics.jpg" alt="Demo edge diagnostics showing base, model, manual, and effective risk with their source" width="100%"></a>
+<p><sub>Lengths, model scores, effective risk, and provenance for each directed edge.</sub></p>
+</td>
+<td width="50%" align="center">
+<strong>Understand the data context</strong><br><br>
+<a href="docs/images/interface/data-context.jpg"><img src="docs/images/interface/data-context.jpg" alt="Data information dialog explaining the Demo graph, risk objective, and limitations" width="100%"></a>
+<p><sub>Territory coverage, routing semantics, synthetic data, and interpretation limits.</sub></p>
+</td>
+</tr>
+</table>
+
+Both views use the synthetic Demo pack. The diagnostics explicitly report incomplete lineage and unconfirmed SHAP explanations for this calculation; displaying edge scores does not certify explanation completeness or real-world predictive quality.
 
 <details>
 <summary><strong>More views: detailed tables and mobile controls</strong></summary>
 
 The detailed table uses the same commodity filters as the summary and keeps unavailable monetary values explicit.
 
-![Detailed EU freight table with 31000 tonnes of agricultural products and 13000 tonnes of Food](docs/images/interface/analytics-table.jpg)
+[![Detailed EU freight table with 31000 tonnes of agricultural products and 13000 tonnes of Food](docs/images/interface/analytics-table.jpg)](docs/images/interface/analytics-table.jpg)
 
 On mobile, the work panel can be collapsed to expose the map. Polygon selection keeps its **Finish polygon** and **Cancel** controls on the map. Both mobile examples below show the synthetic Demo pack.
 
 <p align="center">
-  <img src="docs/review/pr73-final-participant-3-2026-12-05/a27/route-map-390.jpg" width="280" alt="Mobile Demo route with the work panel collapsed and the map visible">
-  <img src="docs/review/pr73-final-participant-3-2026-12-05/a27/drawing-390.jpg" width="280" alt="Mobile polygon selection with visible Finish polygon and Cancel controls">
+  <a href="docs/review/pr73-final-participant-3-2026-12-05/a27/route-map-390.jpg"><img src="docs/review/pr73-final-participant-3-2026-12-05/a27/route-map-390.jpg" width="280" alt="Mobile Demo route with the work panel collapsed and the map visible"></a>
+  <a href="docs/review/pr73-final-participant-3-2026-12-05/a27/drawing-390.jpg"><img src="docs/review/pr73-final-participant-3-2026-12-05/a27/drawing-390.jpg" width="280" alt="Mobile polygon selection with visible Finish polygon and Cancel controls"></a>
 </p>
 
 </details>
+
+[↑ Back to top](#freight-disruption-radar)
 
 ## Data and geographic coverage
 
@@ -403,3 +443,7 @@ Raw datasets, downloaded ZIPs, model binaries, dumps, and build outputs are not 
 The standard contribution process uses branches, pull requests, cross-component review, passing checks, and another participant's approval. See [CONTRIBUTING.md](CONTRIBUTING.md). Shared frontend changes are reviewed by participants 1/2; database-schema changes by participants 1/3.
 
 Roads: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Analytics sources: [Eurostat](https://ec.europa.eu/eurostat), [GISCO](https://ec.europa.eu/eurostat/web/gisco), and [GDACS](https://www.gdacs.org/). GISCO © EuroGeographics; manifests record file-specific terms and identities. Using these sources does not imply provider endorsement.
+
+---
+
+[↑ Back to top](#freight-disruption-radar) · [Русская версия](README-ru.md) · **[ML deep dive →](README-ML.md)**

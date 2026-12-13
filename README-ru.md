@@ -1,19 +1,38 @@
 <div align="center">
 
-# Freight Disruption Radar
+<img src="docs/images/brand/freight-radar-mark.svg" alt="Freight Disruption Radar: грузовик, маршрут и радар" width="88" height="88">
 
-**[English](README.md) · Русский · [ML documentation](README-ML.md)**
+# Freight Disruption Radar
 
 **Анализ угроз грузоперевозкам, объяснимое машинное обучение и маршрутизация с учётом риска**
 
 Учебно-исследовательская геоинформационная система<br>
 Geospatial Analytics · Machine Learning · Graph Algorithms · Scenario Analysis
 
-[Суть проекта](#суть-проекта) · [Интерфейс](#обзор-интерфейса) · [Машинное обучение](#машинное-обучение) · [Результаты](#результаты-и-проверка) · [Быстрый запуск](#быстрый-запуск)
+<p>
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&amp;logo=python&amp;logoColor=white" alt="Python" height="28">
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&amp;logo=fastapi&amp;logoColor=white" alt="FastAPI" height="28">
+  <img src="https://img.shields.io/badge/C%2B%2B20-00599C?style=for-the-badge&amp;logo=cplusplus&amp;logoColor=white" alt="C++20" height="28">
+  <img src="https://img.shields.io/badge/PostGIS-4169E1?style=for-the-badge&amp;logo=postgresql&amp;logoColor=white" alt="PostgreSQL и PostGIS" height="28">
+</p>
+<p>
+  <img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&amp;logo=scikitlearn&amp;logoColor=white" alt="scikit-learn" height="28">
+  <img src="https://img.shields.io/badge/XGBoost-274E40?style=for-the-badge" alt="XGBoost" height="28">
+  <img src="https://img.shields.io/badge/MapLibre-396CB2?style=for-the-badge&amp;logo=maplibre&amp;logoColor=white" alt="MapLibre" height="28">
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&amp;logo=docker&amp;logoColor=white" alt="Docker Compose" height="28">
+</p>
+
+**[English](README.md) · Русский · [Подробнее о ML →](README-ML.md)**
+
+**[Быстрый запуск](#быстрый-запуск)** · [Посмотреть интерфейс](#обзор-интерфейса) · [Разобрать ML](README-ML.md)
 
 </div>
 
 ---
+
+| **3 территории** | **3 рабочих режима** | **11 ML-признаков** | **Запуск одной командой** |
+|:---:|:---:|:---:|:---:|
+| Демо · Хьюстон · Европа | Маршрут · Сценарии · Аналитика | Версионируемый pipeline риска рёбер | Docker Compose |
 
 **Freight Disruption Radar** объединяет дорожную сеть, грузопотоки и сведения об опасных событиях в одной системе. Пользователь видит пространственное положение угроз, сравнивает кратчайший маршрут с маршрутом с учётом риска и проверяет, как перекрытия дорог меняют доступность пути.
 
@@ -27,7 +46,7 @@ ML-компонент оценивает вероятность высокого
 | Проверить последствия решений | Неизменяемые сценарии перекрытий и ручных оценок риска, сравнение исходного и изменённого маршрутов |
 | Сделать результат проверяемым | Контракты API, происхождение данных, проверки артефактов, автоматические и браузерные тесты |
 
-![Интерфейс сравнения маршрутов: учебный пример с оценкой риска](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)
+[![Интерфейс сравнения маршрутов: учебный пример с оценкой риска](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)](docs/review/pr73-final-participant-3-2026-12-05/a27/route-risk-1280.jpg)
 
 *Демонстрационный граф: кратчайший маршрут — 3 км, маршрут с учётом риска — 3,6 км. Геометрия, события и ML-оценки этого примера учебные; подложка карты — OpenStreetMap.*
 
@@ -92,45 +111,66 @@ ML-компонент оценивает вероятность высокого
 
 Эти скриншоты показывают работающее приложение без необходимости запускать его локально. Общая карта используется во всех трёх рабочих режимах. Учебный маршрут Демо показан выше; ниже — реальные дорожные сети, сравнение сценариев и аналитика.
 
+*Нажми на скриншот, чтобы открыть его в полном разрешении.*
+
 ### Хьюстон: маршрут по городским улицам
 
-![Хьюстон: построенный маршрут длиной 1,08 км на закреплённой дорожной сети OpenStreetMap](docs/images/interface/houston-route.jpg)
+[![Хьюстон: построенный маршрут длиной 1,08 км на закреплённой дорожной сети OpenStreetMap](docs/images/interface/houston-route.jpg)](docs/images/interface/houston-route.jpg)
 
 *Маршрут длиной **1,08 км** по фрагменту центра Хьюстона. В интерфейсе видны результат расчёта и управление слоями. Используется реальный дорожный граф OSM; базовая оценка риска не является ML-прогнозом, а модель для реальных данных этой территории пока не принята.*
 
 ### Европа: маршрут между странами
 
-![Европа: построенный маршрут Роттердам — Франкфурт-на-Майне длиной 456,83 км](docs/images/interface/europe-route.jpg)
+[![Европа: построенный маршрут Роттердам — Франкфурт-на-Майне длиной 456,83 км](docs/images/interface/europe-route.jpg)](docs/images/interface/europe-route.jpg)
 
 *Роттердам → Франкфурт-на-Майне: **456,83 км** по подготовленному коридору основных дорог NL–DE. Оранжевым выделен рассчитанный маршрут; дорожная сеть и географический контекст остаются видимыми. Примеры Хьюстона и Европы используют ID узлов графа и не требуют адресного поиска. ML-риск для EU недоступен.*
 
 ### Сценарии: до и после перекрытия
 
-![Сценарии: сравнение исходного маршрута 3 км с объездом 3,6 км после перекрытия направленного ребра](docs/images/interface/scenario-comparison.jpg)
+[![Сценарии: сравнение исходного маршрута 3 км с объездом 3,6 км после перекрытия направленного ребра](docs/images/interface/scenario-comparison.jpg)](docs/images/interface/scenario-comparison.jpg)
 
 *Перекрытие направленного ребра **101** меняет кратчайший маршрут Демо с **3 км на 3,6 км**. Исходные карточки и пунктирный маршрут остаются для сравнения; закрытый участок выделен красным, выбранный объезд — оранжевым. Сценарий и результат расчёта сохранены. Геометрия и оценки риска в этом примере учебные.*
 
 ### Аналитика: грузопотоки и события
 
-![EU-аналитика: 44 000 тонн грузов, три события GDACS, товарные категории и географические слои](docs/images/interface/europe-analytics.jpg)
+[![EU-аналитика: 44 000 тонн грузов, три события GDACS, товарные категории и географические слои](docs/images/interface/europe-analytics.jpg)](docs/images/interface/europe-analytics.jpg)
 
 *На одном экране — карта, фильтр товаров, сводные показатели и распределение грузов. Выбранные данные Eurostat содержат **44 000 т**, в том числе **13 000 т Food**, за 2024 год для направления NL → DE у бельгийских операторов. Три события GDACS показаны центроидами, а не контурами наводнений. Неизвестная стоимость отображается как «Нет данных»; объёмы не представляют весь поток NL–DE или фактический ущерб.*
+
+<table>
+<tr>
+<td width="50%" align="center">
+<strong>Диагностика риска на рёбрах</strong><br><br>
+<a href="docs/images/interface/risk-diagnostics.jpg"><img src="docs/images/interface/risk-diagnostics.jpg" alt="Диагностика Демо: базовый, модельный, ручной и итоговый риск с указанием источника" width="100%"></a>
+<p><sub>Длина, прогноз модели, итоговая оценка и источник для каждого направленного ребра.</sub></p>
+</td>
+<td width="50%" align="center">
+<strong>Контекст и ограничения данных</strong><br><br>
+<a href="docs/images/interface/data-context.jpg"><img src="docs/images/interface/data-context.jpg" alt="Окно О данных с пояснениями учебного графа, функции стоимости и ограничений" width="100%"></a>
+<p><sub>Покрытие территории, семантика маршрутов, учебные данные и границы выводов.</sub></p>
+</td>
+</tr>
+</table>
+
+Оба экрана используют учебный набор Демо. Диагностика явно сообщает о неполном lineage и неподтверждённых SHAP-объяснениях этого расчёта; наличие оценок рёбер не подтверждает полноту объяснений или качество прогноза на реальных перевозках.
 
 <details>
 <summary><strong>Ещё экраны: подробные таблицы и мобильное управление</strong></summary>
 
 Подробная таблица использует те же товарные фильтры, что и сводка, и явно показывает отсутствие денежных показателей.
 
-![Подробная таблица EU: 31 000 тонн сельскохозяйственной продукции и 13 000 тонн Food](docs/images/interface/analytics-table.jpg)
+[![Подробная таблица EU: 31 000 тонн сельскохозяйственной продукции и 13 000 тонн Food](docs/images/interface/analytics-table.jpg)](docs/images/interface/analytics-table.jpg)
 
 На телефоне рабочую панель можно свернуть, чтобы открыть карту. При выделении области кнопки **«Замкнуть полигон»** и **«Отмена»** остаются поверх карты. Оба мобильных примера ниже используют учебный набор Демо.
 
 <p align="center">
-  <img src="docs/review/pr73-final-participant-3-2026-12-05/a27/route-map-390.jpg" width="280" alt="Мобильный экран Демо: рабочая панель свёрнута, видна карта маршрута">
-  <img src="docs/review/pr73-final-participant-3-2026-12-05/a27/drawing-390.jpg" width="280" alt="Мобильное выделение области с видимыми кнопками Замкнуть полигон и Отмена">
+  <a href="docs/review/pr73-final-participant-3-2026-12-05/a27/route-map-390.jpg"><img src="docs/review/pr73-final-participant-3-2026-12-05/a27/route-map-390.jpg" width="280" alt="Мобильный экран Демо: рабочая панель свёрнута, видна карта маршрута"></a>
+  <a href="docs/review/pr73-final-participant-3-2026-12-05/a27/drawing-390.jpg"><img src="docs/review/pr73-final-participant-3-2026-12-05/a27/drawing-390.jpg" width="280" alt="Мобильное выделение области с видимыми кнопками Замкнуть полигон и Отмена"></a>
 </p>
 
 </details>
+
+[↑ К началу](#freight-disruption-radar)
 
 ## Данные и территории
 
@@ -404,3 +444,7 @@ docs/         методика, model card, benchmarks и review evidence
 Разработка ведётся в отдельных ветках через PR и межмодульное review; изменения требуют зелёных проверок и approval другого участника. Правила — в [CONTRIBUTING.md](CONTRIBUTING.md). Shared frontend проверяется №1/№2; изменения схемы БД — №1/№3.
 
 Дороги: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Аналитические источники: [Eurostat](https://ec.europa.eu/eurostat), [GISCO](https://ec.europa.eu/eurostat/web/gisco), [GDACS](https://www.gdacs.org/); GISCO © EuroGeographics — условия и идентичность конкретных файлов приведены в manifests. Использование внешних данных не означает одобрение проекта их поставщиками.
+
+---
+
+[↑ К началу](#freight-disruption-radar) · [English](README.md) · **[Подробнее о ML →](README-ML.md)**
